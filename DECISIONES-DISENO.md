@@ -187,6 +187,7 @@ Cada decisión lleva su fecha y su estado. Lo que no está aquí no está decidi
 - **Fecha:** 2026-11-24
 - **Decisión:** "Sin box: tarjeta grafito con botón ancho de cobre y texto carbón; la ventana para unirse sigue el mismo estilo (grafito, campos #232428 con foco de cobre); solo cambia la apariencia."
 - **Estado:** VIGENTE. Aprobada por Pía el 2026-11-24 (incluida su aprobación explícita para editar este archivo). Solo cambia la apariencia: mismos textos, mismas validaciones, mismos envíos y mismos mensajes de error (la ventana sigue siendo el ingreso por código de invitación). Para la ventana, Pía aprobó editar `components/JoinBoxModal.tsx` (`DESIGN_SENSITIVE_OK=artifacts/wodplace/components/JoinBoxModal.tsx`, solo para la presentación y solo para ese archivo). El botón de cobre #B98250 lleva texto carbón #0D0F10 (5,83:1) y, al presionar, pasa al cobre claro #C79A6B sólido. Reemplaza a la tarjeta "Todavía no tienes un box" anterior (fondo claro) y a la ventana anterior (blanca con botón violeta).
+- **Ajuste (2026-12-02, aprobado por Pía, incluida su aprobación explícita para editar este archivo):** fondo con textura de concreto (foto de František G., Unsplash) en tono grafito, con tope de claridad para mantener el contraste.
 
 ## (ad) Ventana de aviso importante
 
