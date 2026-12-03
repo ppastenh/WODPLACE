@@ -2488,16 +2488,16 @@ describe('cumpleaños V3 (pedidos 54 a 57): componentes aparte, solo en "Ver avi
     assert.deepEqual([V3.OWN_RADIUS, V3.OWN_PADDING, V3.OWN_MIN_HEIGHT, V3.OWN_BORDER_WIDTH, V3.OWN_BORDER_ALPHA, V3.OWN_ICON_BOX, V3.OWN_ICON_BOX_RADIUS, V3.OWN_ICON_BOX_BORDER, V3.OWN_ICON_SIZE, V3.OWN_TITLE_SIZE, V3.OWN_SUBTITLE_SIZE], [16, 16, 72, 1, 0.4, 40, 10, 1.5, 20, 13, 11]);
     assert.deepEqual([V3.BALLOONS_SIZE.w, V3.BALLOONS_SIZE.h], [104, 78]);
   });
-  it('las medidas de la lista son las pedidas (tarjeta, banderín, encabezado, destellos, filas, avatar, fecha y cápsula)', () => {
-    assert.deepEqual([V3.LIST_RADIUS, V3.LIST_BORDER_WIDTH, V3.LIST_PADDING_BOTTOM], [16, 1, 8]);
-    assert.deepEqual([V3.FLAG_SIZE.w, V3.FLAG_SIZE.h, V3.FLAG_LEFT, V3.FLAG_TOP, V3.FLAG_ICON_SIZE.w, V3.FLAG_ICON_SIZE.h, V3.FLAG_ICON_OFFSET.left, V3.FLAG_ICON_OFFSET.top], [40, 56, 16, 0, 26, 30, 7, 8]);
-    assert.deepEqual([V3.HEAD_MIN_HEIGHT, V3.HEAD_TEXT_LEFT, V3.HEAD_TEXT_RIGHT, V3.HEAD_TEXT_TOP, V3.HEAD_TITLE_SIZE, V3.HEAD_TITLE_LINE, V3.HEAD_SUBTITLE_SIZE, V3.HEAD_SUBTITLE_LINE, V3.HEAD_SUBTITLE_GAP], [72, 72, 16, 14, 17, 22, 12, 17, 2]);
+  it('las medidas de la lista COMPACTA (pedido 60, alrededor de 15 % menos; el subtítulo sigue en 12 sp) son las pedidas (tarjeta, banderín, encabezado, destellos, filas, avatar, fecha y cápsula)', () => {
+    assert.deepEqual([V3.LIST_RADIUS, V3.LIST_BORDER_WIDTH, V3.LIST_PADDING_BOTTOM], [14, 1, 7]);
+    assert.deepEqual([V3.FLAG_SIZE.w, V3.FLAG_SIZE.h, V3.FLAG_LEFT, V3.FLAG_TOP, V3.FLAG_ICON_SIZE.w, V3.FLAG_ICON_SIZE.h, V3.FLAG_ICON_OFFSET.left, V3.FLAG_ICON_OFFSET.top], [34, 48, 16, 0, 22, 26, 6, 7]);
+    assert.deepEqual([V3.HEAD_MIN_HEIGHT, V3.HEAD_TEXT_LEFT, V3.HEAD_TEXT_RIGHT, V3.HEAD_TEXT_TOP, V3.HEAD_TITLE_SIZE, V3.HEAD_TITLE_LINE, V3.HEAD_SUBTITLE_SIZE, V3.HEAD_SUBTITLE_LINE, V3.HEAD_SUBTITLE_GAP], [62, 66, 16, 12, 15, 19, 12, 17, 2]);
     assert.equal(V3.HEAD_TEXT_LEFT, V3.FLAG_LEFT + V3.FLAG_SIZE.w + 16, 'el texto empieza en 16 + 40 + 16');
-    assert.deepEqual([V3.SPARKLES_SIZE.w, V3.SPARKLES_SIZE.h, V3.SPARKLES_OFFSET.right, V3.SPARKLES_OFFSET.top], [52, 60, 14, 8]);
-    assert.deepEqual([V3.ROW_MIN_HEIGHT, V3.ROW_PADDING_H, V3.ROW_GAP, V3.SEPARATOR_WIDTH, V3.SEPARATOR_LEFT, V3.SEPARATOR_RIGHT], [52, 16, 16, 1, 72, 16]);
-    assert.deepEqual([V3.AVATAR_SIZE, V3.AVATAR_RING, V3.AVATAR_TEXT_SIZE, V3.NAME_SIZE, V3.DATE_SIZE, V3.DATE_SPACING], [40, 2, 13, 15, 13, 0.5]);
+    assert.deepEqual([V3.SPARKLES_SIZE.w, V3.SPARKLES_SIZE.h, V3.SPARKLES_OFFSET.right, V3.SPARKLES_OFFSET.top], [44, 51, 12, 7]);
+    assert.deepEqual([V3.ROW_MIN_HEIGHT, V3.ROW_PADDING_H, V3.ROW_GAP, V3.SEPARATOR_WIDTH, V3.SEPARATOR_LEFT, V3.SEPARATOR_RIGHT], [46, 16, 16, 1, 66, 16]);
+    assert.deepEqual([V3.AVATAR_SIZE, V3.AVATAR_RING, V3.AVATAR_TEXT_SIZE, V3.NAME_SIZE, V3.DATE_SIZE, V3.DATE_SPACING], [34, 2, 12, 14, 12, 0.5]);
     assert.equal(V3.ROW_PADDING_H + V3.AVATAR_SIZE + V3.ROW_GAP, V3.HEAD_TEXT_LEFT, 'el nombre empieza en left 72');
-    assert.deepEqual([V3.TODAY_HEIGHT, V3.TODAY_PADDING_H, V3.TODAY_RADIUS, V3.TODAY_ICON_SIZE, V3.TODAY_TEXT_SIZE, V3.TODAY_GAP], [24, 10, 999, 13, 13, 6]);
+    assert.deepEqual([V3.TODAY_HEIGHT, V3.TODAY_PADDING_H, V3.TODAY_RADIUS, V3.TODAY_ICON_SIZE, V3.TODAY_TEXT_SIZE, V3.TODAY_GAP], [22, 9, 999, 12, 12, 5]);
     assert.equal(V3.LIST_SUBTITLE, 'En los próximos días celebramos\u00A0a:');
     assert.equal(V3.LIST_SUBTITLE.replace(/\u00A0/g, ' '), 'En los próximos días celebramos a:', 'el texto no cambia: solo el último espacio no se parte');
     assert.ok(V3.LIST_SUBTITLE.includes('celebramos\u00A0a:') && !V3.LIST_SUBTITLE.includes('celebramos a:'), '"celebramos a:" va unido con espacio no separable');

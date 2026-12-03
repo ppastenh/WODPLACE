@@ -41,49 +41,49 @@ export function balloonsBrightestPoint(cardBg: string, opacity: number = BALLOON
   return mixHex(brightest, cardBg, opacity);
 }
 
-// --- Próximos cumpleaños (sin botones; pedido 57) ---
-export const LIST_RADIUS = 16;
+// --- Próximos cumpleaños (sin botones; pedido 57; COMPACTA desde el pedido 60: todo reducido alrededor de un 15 %, el subtítulo se queda en 12 sp) ---
+export const LIST_RADIUS = 14;
 export const LIST_BORDER_WIDTH = 1;
 /** Sin relleno arriba (el banderín toca el borde superior) y 8 dp abajo. */
-export const LIST_PADDING_BOTTOM = 8;
-export const FLAG_SIZE = { w: 40, h: 56 } as const;
+export const LIST_PADDING_BOTTOM = 7;
+export const FLAG_SIZE = { w: 34, h: 48 } as const;
 export const FLAG_LEFT = 16;
 export const FLAG_TOP = 0;
-export const FLAG_ICON_SIZE = { w: 26, h: 30 } as const;
-export const FLAG_ICON_OFFSET = { left: 7, top: 8 } as const;
-export const HEAD_MIN_HEIGHT = 72;
+export const FLAG_ICON_SIZE = { w: 22, h: 26 } as const;
+export const FLAG_ICON_OFFSET = { left: 6, top: 7 } as const;
+export const HEAD_MIN_HEIGHT = 62;
 /** El texto del encabezado empieza en left 72 (16 + 40 + 16), termina en right 16 y arranca a 14 dp de arriba. */
-export const HEAD_TEXT_LEFT = 72;
+export const HEAD_TEXT_LEFT = 66;
 export const HEAD_TEXT_RIGHT = 16;
-export const HEAD_TEXT_TOP = 14;
-export const HEAD_TITLE_SIZE = 17;
-export const HEAD_TITLE_LINE = 22;
+export const HEAD_TEXT_TOP = 12;
+export const HEAD_TITLE_SIZE = 15;
+export const HEAD_TITLE_LINE = 19;
 export const HEAD_SUBTITLE_SIZE = 12;
 export const HEAD_SUBTITLE_LINE = 17;
 export const HEAD_SUBTITLE_GAP = 2;
 /** Texto aprobado por Pía: subtítulo de la lista. "celebramos a:" va unido con un espacio NO separable (\u00A0) para que, si no cabe en una línea, "a:" nunca quede solo en la segunda. */
 export const LIST_SUBTITLE = 'En los próximos días celebramos\u00A0a:';
 export const LIST_TITLE = 'Próximos cumpleaños';
-export const SPARKLES_SIZE = { w: 52, h: 60 } as const;
-export const SPARKLES_OFFSET = { right: 14, top: 8 } as const;
-export const ROW_MIN_HEIGHT = 52;
+export const SPARKLES_SIZE = { w: 44, h: 51 } as const;
+export const SPARKLES_OFFSET = { right: 12, top: 7 } as const;
+export const ROW_MIN_HEIGHT = 46;
 export const ROW_PADDING_H = 16;
 export const ROW_GAP = 16;
 export const SEPARATOR_WIDTH = 1;
-export const SEPARATOR_LEFT = 72;
+export const SEPARATOR_LEFT = 66;
 export const SEPARATOR_RIGHT = 16;
-export const AVATAR_SIZE = 40;
+export const AVATAR_SIZE = 34;
 export const AVATAR_RING = 2;
-export const AVATAR_TEXT_SIZE = 13;
-export const NAME_SIZE = 15;
-export const DATE_SIZE = 13;
+export const AVATAR_TEXT_SIZE = 12;
+export const NAME_SIZE = 14;
+export const DATE_SIZE = 12;
 export const DATE_SPACING = 0.5;
-export const TODAY_HEIGHT = 24;
-export const TODAY_PADDING_H = 10;
+export const TODAY_HEIGHT = 22;
+export const TODAY_PADDING_H = 9;
 export const TODAY_RADIUS = 999;
-export const TODAY_ICON_SIZE = 13;
-export const TODAY_TEXT_SIZE = 13;
-export const TODAY_GAP = 6;
+export const TODAY_ICON_SIZE = 12;
+export const TODAY_TEXT_SIZE = 12;
+export const TODAY_GAP = 5;
 
 /** Cada color del diseño, por token de la paleta clara de Inicio (las pruebas miden los mismos pares). El subtítulo del propio usa NOTICE_BODY_COLOR (#BDB6A8, aún sin token: pendiente de la ronda de color). */
 export const V3_TOKENS = {
