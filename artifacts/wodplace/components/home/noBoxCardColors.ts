@@ -17,9 +17,6 @@ export type NoBoxPalette = {
   success: string;
 };
 
-/** Opacidad de los rombos del moleteado: casi invisibles (adorno decorativo; el peor punto bajo el texto se mide). */
-export const NOBOX_TEXTURE_ALPHA = 0.05;
-
 export type NoBoxColors = {
   background: string;
   /** Superficie interna (campo de la ventana). */
@@ -74,13 +71,9 @@ export type NoBoxMeasure = {
   focusBorderOnInner: number;
   errorOnBg: number;
   successOnBg: number;
-  /** Peor punto de la textura (crema al 5 % sobre el grafito) bajo el gris cálido y la crema. */
-  textureSecondaryWorst: number;
-  texturePrimaryWorst: number;
 };
 
 export function noBoxMeasure(c: NoBoxColors): NoBoxMeasure {
-  const worst = mixHex(c.primary, c.background, NOBOX_TEXTURE_ALPHA);
   return {
     primaryOnBg: contrastRatio(c.primary, c.background),
     secondaryOnBg: contrastRatio(c.secondary, c.background),
@@ -93,7 +86,5 @@ export function noBoxMeasure(c: NoBoxColors): NoBoxMeasure {
     focusBorderOnInner: contrastRatio(c.focusBorder, c.inner),
     errorOnBg: contrastRatio(c.error, c.background),
     successOnBg: contrastRatio(c.success, c.background),
-    textureSecondaryWorst: contrastRatio(c.secondary, worst),
-    texturePrimaryWorst: contrastRatio(c.primary, worst),
   };
 }

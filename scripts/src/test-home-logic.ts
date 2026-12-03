@@ -6,16 +6,19 @@
  * Corre con: pnpm --filter @workspace/scripts test:home-logic
  */
 import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import colorsModule from '../../artifacts/wodplace/constants/colors';
 import { readLayout, readLines } from '../../artifacts/wodplace/components/home/layoutEvents';
 import { monthlyProgressA11yLabel, monthlyProgressBarValue } from '../../artifacts/wodplace/components/home/monthlyProgressText';
 import { PHOTO_GRAYS, minVeilFor, quoteContrast } from '../../artifacts/wodplace/components/home/quoteCopper';
 import { CATALOG_WOD_IDS, WOD_A11Y_HINT, blocksVisible, formatLabelOf, isCatalogWodId, timeCapLabelOf, todayKeyInChile, wodCardView, wodNameFontSize, wodStatusFrom, wodSummaryOf } from '../../artifacts/wodplace/components/home/wodCardModel';
-import { NOBOX_TEXTURE_ALPHA, noBoxColors, noBoxMeasure } from '../../artifacts/wodplace/components/home/noBoxCardColors';
+import { noBoxColors, noBoxMeasure } from '../../artifacts/wodplace/components/home/noBoxCardColors';
+import { NOBOX_BACKDROP, noBoxBackdropContrasts } from '../../artifacts/wodplace/components/home/noBoxBackdropSpec';
 import { WOD_TEXTURE_ALPHA, wodColors, wodMeasure } from '../../artifacts/wodplace/components/home/wodCardColors';
 import { MOVEMENT_ICONS, NEUTRAL_MOVEMENT_ICON, movementIconFor } from '../../artifacts/wodplace/components/home/wodMovementIcons';
 import { NOTICE_BORDER_WIDTH as NOTICE_BORDER_W } from '../../artifacts/wodplace/components/ui/noticeBannerSpec';
@@ -1524,12 +1527,17 @@ describe('Tarjeta "Medallas" (MedalsCard.tsx): estructura, toque, accesibilidad,
     assert.ok(!existsSync(new URL('../../artifacts/wodplace/components/home/devLaurelCompare.ts', import.meta.url)));
     assert.ok(!('medalRibbonDeep' in light));
   });
-  it('ningún archivo del código depende de archivos que git ignora: las imágenes de los estudios (referencias-diseno, textura, paisaje, prueba-fondos) no se piden desde components/', () => {
+  it('ningún archivo del código depende de archivos que git ignora (referencias-diseno, textura*, paisaje*, fondo-progreso*, fondo-medalla*, prueba-fondos, prueba-texturas): nada de components/ los pide, y todo asset pedido NO está ignorado (git check-ignore), sin excepciones', () => {
     const dir = new URL('../../artifacts/wodplace/components/', import.meta.url);
     const walk = (d: URL): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(new URL(e.name + '/', d)) : e.name.endsWith('.ts') || e.name.endsWith('.tsx') ? [new URL(e.name, d).pathname] : []));
+    const ignorado = (rel: string): boolean => { try { execSync('git check-ignore -q -- ' + JSON.stringify('artifacts/wodplace/' + rel), { cwd: fileURLToPath(new URL('../../', import.meta.url)), stdio: 'ignore' }); return true; } catch { return false; } };
     for (const f of walk(dir)) {
-      const code = readFileSync(decodeURIComponent(f).replace(/^\//, ''), 'utf8');
-      for (const m of code.matchAll(/require\(['"]([^'"]+)['"]\)/g)) assert.ok(!/referencias-diseno|textura|paisaje|prueba-fondos/.test(m[1]!), f + ' pide ' + m[1]);
+      const file = decodeURIComponent(f).replace(/^\//, '');
+      const code = readFileSync(file, 'utf8');
+      for (const m of code.matchAll(/require\(['"]([^'"]+)['"]\)/g)) {
+        assert.ok(!/referencias-diseno|textura|paisaje|prueba-fondos|prueba-texturas|\/fondo-progreso\d|\/fondo-medalla\d/.test(m[1]!), file + ' pide ' + m[1]);
+        if (m[1]!.startsWith('@/assets/')) assert.ok(!ignorado(m[1]!.slice(2)), file + ' pide un asset que git ignora: ' + m[1]);
+      }
     }
   });
   it('toda la tarjeta es UN botón con la frase completa, presionado SÓLIDO (sin opacidad), flecha lineal discreta; el degradado y el brillo se apagan al presionar', () => {
@@ -2172,15 +2180,15 @@ describe('Tarjeta "Todavía no tienes un box" nueva (NoBoxCard.tsx y noBoxCardCo
     assert.ok(card.includes("title: { flex: 1, fontSize: 20, lineHeight: 24, fontFamily: 'Anton_400Regular' }") && card.includes("subtitle: { fontSize: 11, lineHeight: 17,") && card.includes('{ color: c.primary }') && card.includes('{ color: c.secondary }'));
     assert.ok(card.includes('minHeight: 48') && card.includes('borderRadius: 999'));
     assert.ok(card.includes('pressed ? c.buttonPressed : c.button') && card.includes('{ color: c.buttonText }'));
-    assert.ok(card.includes('<Pattern id={id} width={12} height={12} patternUnits="userSpaceOnUse">') && card.includes('strokeOpacity={NOBOX_TEXTURE_ALPHA}') && NOBOX_TEXTURE_ALPHA <= 0.06);
-    assert.ok(card.includes("texture: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '60%' }"), 'la textura va a la derecha');
-    assert.ok(card.includes('<View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.texture}>'));
+    assert.ok(card.includes("const FONDO_SIN_BOX = require('@/assets/images/home/home-fondo-sin-box.jpg');") && card.includes('<Fondo />') && card.includes('contentFit="cover"') && !/Pattern|LinearGradient|rombos/.test(code(card)), 'la foto reemplaza al grafito liso y a los rombos');
+    assert.ok(card.includes('<View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>'), 'la foto va en un contenedor sin toques ni lectura');
+    assert.ok(card.includes('card: { borderRadius: RADIUS.xl, padding: SPACING.xl, gap: SPACING.sm2, overflow: \'hidden\'') , 'esquinas redondeadas con recorte');
     assert.ok(!/<Text[^>]*pointerEvents/.test(card), 'pointerEvents en un Text');
-    assert.ok(!/opacity/i.test(code(card).replace(/strokeOpacity=\{NOBOX_TEXTURE_ALPHA\}|rgba\(0,0,0,0\.75\)/g, '')), 'opacidad en la tarjeta');
+    assert.ok(!/opacity/i.test(code(card).replace(/rgba\(0,0,0,0\.75\)/g, '')), 'opacidad en la tarjeta');
     assert.deepEqual(code(card).replace(/'#FFFFFF'|rgba\(0,0,0,0\.75\)/g, '').match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano en NoBoxCard.tsx');
     assert.deepEqual(code(readFileSync(new URL('../../artifacts/wodplace/components/home/noBoxCardColors.ts', import.meta.url), 'utf8')).match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], []);
   });
-  it('MEDIDO: crema y gris cálido sobre grafito y #232428 (≥ 4,5:1), texto carbón sobre el cobre y sobre el cobre claro del presionado (≥ 4,5:1), borde del círculo, ícono y borde con foco (≥ 3:1), texto de error y de enviado sobre el grafito (≥ 4,5:1) y el peor punto de la textura', () => {
+  it('MEDIDO: crema y gris cálido sobre grafito y #232428 (≥ 4,5:1), texto carbón sobre el cobre y sobre el cobre claro del presionado (≥ 4,5:1), borde del círculo, ícono y borde con foco (≥ 3:1), texto de error y de enviado sobre el grafito (≥ 4,5:1) y la foto de fondo en su peor punto', () => {
     const c = noBoxColors(light);
     const m = noBoxMeasure(c);
     const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -2192,10 +2200,14 @@ describe('Tarjeta "Todavía no tienes un box" nueva (NoBoxCard.tsx y noBoxCardCo
     assert.deepEqual([m.buttonTextOnButton, m.buttonTextOnPressed].map(r2), [5.83, 7.56]);
     assert.deepEqual([m.circleBorderOnBg, m.iconOnBg, m.focusBorderOnInner].map(r2), [5.34, 6.93, 4.7]);
     assert.deepEqual([m.errorOnBg, m.successOnBg].map(r2), [4.59, 5.15]);
-    assert.deepEqual([m.textureSecondaryWorst, m.texturePrimaryWorst].map(r2), [5.82, 13.83]);
+    const fondo = noBoxBackdropContrasts(c);
+    assert.deepEqual([fondo.primary, fondo.secondary, fondo.circleBorder, fondo.icon, fondo.button].map(r2), [10.96, 4.61, 3.74, 4.85, 3.74], 'contra el peor píxel real de la foto (#333536)');
+    const tope = noBoxBackdropContrasts(c, NOBOX_BACKDROP.tope);
+    assert.deepEqual([tope.primary, tope.secondary, tope.circleBorder, tope.icon, tope.button].map(r2), [10.9, 4.59, 3.72, 4.83, 3.72], 'contra el tope de la rampa (#353535)');
+    assert.ok(fondo.primary >= 4.5 && fondo.secondary >= 4.5 && tope.primary >= 4.5 && tope.secondary >= 4.5 && fondo.circleBorder >= 3 && fondo.icon >= 3 && fondo.button >= 3 && tope.circleBorder >= 3 && tope.icon >= 3 && tope.button >= 3);
     assert.ok(m.primaryOnBg >= 4.5 && m.secondaryOnBg >= 4.5 && m.primaryOnInner >= 4.5 && m.secondaryOnInner >= 4.5 && m.buttonTextOnButton >= 4.5 && m.buttonTextOnPressed >= 4.5);
     assert.ok(m.circleBorderOnBg >= 3 && m.iconOnBg >= 3 && m.focusBorderOnInner >= 3);
-    assert.ok(m.errorOnBg >= 4.5 && m.successOnBg >= 4.5 && m.textureSecondaryWorst >= 4.5 && m.texturePrimaryWorst >= 4.5);
+    assert.ok(m.errorOnBg >= 4.5 && m.successOnBg >= 4.5);
     assert.equal(c.error, light.destructive, 'el error usa el token destructive (4,59:1 sobre el grafito)');
   });
   it('Inicio usa NoBoxCard con la MISMA condición (hasBoxMembership === false) y el mismo evento; la tarjeta anterior y el chip "Sin box: actual / nuevo" ya no existen (pedido 51)', () => {
@@ -2406,6 +2418,59 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
     assert.ok(dev.includes("{ id: 'todos', label: 'Todos los avisos' }") && dev.includes('<DevTodosAvisosView />'));
     for (const f of ['HomeView.tsx', 'NextClassCard.tsx', 'WodCard.tsx', 'MedalsCard.tsx']) assert.ok(!/DevTodosAvisosView/.test(home(f)), f);
     assert.ok(!/AvisoLook|avisoLook/.test(app('app/home.tsx')), 'Inicio real no menciona el ajuste');
+  });
+});
+
+describe('Fondo con textura de "Todavía no tienes un box" (pedido 62; decisión (ac)): foto de concreto en tono grafito, versionada, medida y con hash fijo', () => {
+  const home = (f: string) => readFileSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const img = new URL('../../artifacts/wodplace/assets/images/home/' + NOBOX_BACKDROP.file, import.meta.url);
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  it('NoBoxCard usa la foto como fondo FIJO (ya no es una propiedad de prueba), recortada por sus esquinas, en un contenedor con pointerEvents="none"; mismo alto, textos, ícono y botón; no quedan restos de la prueba', () => {
+    const card = home('NoBoxCard.tsx');
+    assert.ok(card.includes("const FONDO_SIN_BOX = require('@/assets/images/home/home-fondo-sin-box.jpg');") && card.includes('<Fondo />'));
+    assert.ok(card.includes('<Image source={FONDO_SIN_BOX} style={StyleSheet.absoluteFill} contentFit="cover" />'));
+    assert.ok(!/backdrop|prueba-texturas|NoBoxBackdrop/.test(card), 'restos de la prueba en NoBoxCard');
+    for (const f of ['devSinBoxTexturas.tsx']) assert.ok(!existsSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url)), f + ' sigue existiendo');
+    for (const f of ['DevAvisosView.tsx', 'DevTodosAvisosView.tsx']) assert.ok(!/Fondo sin box|Tono: grafito|Comparar:|useSinBoxPrueba|devSinBoxTexturas/.test(home(f)), 'restos de la prueba en ' + f);
+    assert.ok(/<NoBoxCard onPress=\{\(\) => events\.onJoinBox\(\)\} \/>/.test(home('HomeView.tsx')), 'Inicio usa NoBoxCard con el mismo evento');
+    assert.ok(card.includes('minHeight: 48') && card.includes('Todavía no tienes un box') && card.includes('Ingresa el código de invitación que te dio tu box para unirte y desbloquear el resto de la app.') && card.includes('Ingresar código de invitación'), 'mismos textos y botón');
+  });
+  it('el archivo versionado está FIJO: hash, tamaño (≤ 120 KB), medidas 1116 × 597, solo los segmentos JPEG básicos (sin EXIF, XMP, perfil ni comentarios) y NO está ignorado por git', () => {
+    const b = readFileSync(img);
+    assert.equal(createHash('sha256').update(b).digest('hex'), NOBOX_BACKDROP.sha256, 'el archivo cambió: hay que volver a medir');
+    assert.equal(b.length, NOBOX_BACKDROP.bytes);
+    assert.ok(b.length <= NOBOX_BACKDROP.maxBytes);
+    const segs: number[] = [];
+    let i = 2;
+    let dims: [number, number] | null = null;
+    while (i < b.length && b[i] === 0xff) {
+      const m = b[i + 1]!;
+      segs.push(m);
+      if (m === 0xc0) dims = [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+      if (m === 0xda) break;
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+    assert.deepEqual(segs, [0xe0, 0xdb, 0xc0, 0xc4, 0xda], 'solo JFIF, tablas y datos (sin EXIF/XMP/ICC/comentarios)');
+    assert.deepEqual(dims, [NOBOX_BACKDROP.width, NOBOX_BACKDROP.height]);
+    assert.equal(b.indexOf('Exif'), -1);
+    let ignored = true;
+    try { execSync('git check-ignore -q -- artifacts/wodplace/assets/images/home/' + NOBOX_BACKDROP.file, { cwd: fileURLToPath(new URL('../../', import.meta.url)), stdio: 'ignore' }); } catch { ignored = false; }
+    assert.equal(ignored, false, 'el nombre coincide con una exclusión de git');
+  });
+  it('MEDIDO con el archivo final: crema y gris cálido ≥ 4,5:1 y borde de cobre del círculo, ícono y botón contra el fondo ≥ 3:1, en el peor píxel real (#333536) y en el tope de la rampa (#353535); antes, con el grafito liso, eran 15,65 / 6,59 / 5,34 / 6,93', () => {
+    const c = noBoxColors(light);
+    assert.equal(NOBOX_BACKDROP.tope, '#353535');
+    assert.equal(NOBOX_BACKDROP.peor, '#333536');
+    const peor = noBoxBackdropContrasts(c);
+    assert.deepEqual([peor.primary, peor.secondary, peor.circleBorder, peor.icon, peor.button].map(r2), [10.96, 4.61, 3.74, 4.85, 3.74]);
+    assert.ok(peor.primary >= 4.5 && peor.secondary >= 4.5 && peor.circleBorder >= 3 && peor.icon >= 3 && peor.button >= 3);
+    assert.equal(r2(ratio(c.buttonText, c.button)), 5.83, 'el texto carbón del botón sobre el cobre no cambia');
+    assert.ok(ratio(NOBOX_BACKDROP.tope, NOBOX_BACKDROP.peor) < 1.05 && ratio(c.secondary, NOBOX_BACKDROP.tope) >= 4.5);
+  });
+  it('créditos de la foto en CREDITOS-IMAGENES.md: título, autor con enlace, página, Licencia Unsplash con enlace, fecha de consulta, medidas del original y qué se le hizo', () => {
+    const t = readFileSync(new URL('../../CREDITOS-IMAGENES.md', import.meta.url), 'utf8');
+    const sec = t.slice(t.indexOf('## `artifacts/wodplace/assets/images/home/home-fondo-sin-box.jpg`'));
+    for (const piece of ['Gray concrete floor', 'František G.', 'https://unsplash.com/es/@fandyus', 'https://unsplash.com/es/fotos/gray-concrete-floor-XXuVXLy5gHU', 'Licencia Unsplash', 'https://unsplash.com/es/licencia', '2026-12-02', '2432 × 3248 px', '#0D0F10', '#353535', 'sin metadatos', NOBOX_BACKDROP.sha256]) assert.ok(sec.includes(piece), 'falta en los créditos: ' + piece);
   });
 });
 

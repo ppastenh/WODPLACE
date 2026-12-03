@@ -298,7 +298,12 @@ export const PAIRS_LIGHT: Pair[] = [
   t('nextClassCardForeground', '#232428', 'sin box: texto escrito en el campo (crema) sobre #232428'),
   t('charcoalMuted', 'nextClassCard', 'sin box: subtítulo (gris cálido) sobre el grafito'),
   t('charcoalMuted', '#232428', 'sin box: marcador del campo (gris cálido) sobre #232428'),
-  { ...t('charcoalMuted', 'nextClassCard', 'sin box: peor punto de la textura (rombos de crema al 5 %) bajo el gris cálido'), bgLiteral: { hex: '#F6F1E8', over: 'nextClassCard', alpha: 0.05 } },
+  // Fondo con textura (pedido 62; home-fondo-sin-box.jpg): rampa grafito con tope #353535; el peor píxel real del archivo es #333536. Se mide contra el TOPE (que es más claro: peor caso).
+  t('nextClassCardForeground', '#353535', 'sin box: título (crema) sobre el peor punto de la foto de fondo (tope #353535)'),
+  t('charcoalMuted', '#353535', 'sin box: subtítulo (gris cálido) sobre el peor punto de la foto de fondo (tope #353535)'),
+  ui('charcoalAccent', '#353535', 'sin box: borde de cobre del círculo del ícono sobre el peor punto de la foto de fondo'),
+  ui('charcoalAccentLight', '#353535', 'sin box: ícono de la llave (cobre claro) sobre el peor punto de la foto de fondo'),
+  ui('charcoalAccent', '#353535', 'sin box: botón de cobre contra el peor punto de la foto de fondo (se distingue del fondo)'),
   t('charcoal', 'charcoalAccent', 'sin box: texto carbón del botón sobre el cobre'),
   t('charcoal', 'charcoalAccentLight', 'sin box: texto carbón del botón sobre el cobre claro (presionado sólido)'),
   ui('charcoalAccent', 'nextClassCard', 'sin box: borde de cobre del círculo del ícono sobre el grafito'),
