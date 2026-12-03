@@ -645,12 +645,12 @@ describe('tarjeta de frases del día (DailyQuoteCard.tsx)', () => {
     assert.ok((editorial.match(/\{\.\.\.hidden\}/g) ?? []).length >= 3, 'capas, comilla de apertura y de cierre');
     assert.doesNotMatch(quote, /<Text[^>]*pointerEvents=/);
   });
-  it('tamaño: 100 dp como mínimo (3 líneas de 22 + 2 × 16 + 2 de borde; antes 113), igual para las frases cortas y medianas, que se centran; sin texto fantasma; solo crece, sin "…"', () => {
+  it('tamaño ORIGINAL: 113 dp como mínimo (3 líneas de 27 + 2 × 15 + 2 de borde; el pedido 59 lo había bajado a 100 y el 60 lo devolvió), igual para las frases cortas y medianas, que se centran; sin texto fantasma; solo crece, sin "…"', () => {
     assert.match(quote, /export const EDITORIAL_MIN_LINES = 3;/);
-    assert.match(quote, /const PAD_V = 16;/);
-    assert.match(quote, /const TEXT_LINE = 22;/);
-    assert.match(quote, /const TEXT_SIZE = 16;/);
-    assert.ok(quote.includes('export const EDITORIAL_MIN_H = EDITORIAL_MIN_LINES * TEXT_LINE + 2 * PAD_V + 2;')); // 3 × 22 + 32 + 2 = 100
+    assert.match(quote, /const PAD_V = 15;/);
+    assert.match(quote, /const TEXT_LINE = 27;/);
+    assert.match(quote, /const TEXT_SIZE = 19;/);
+    assert.ok(quote.includes('export const EDITORIAL_MIN_H = EDITORIAL_MIN_LINES * TEXT_LINE + 2 * PAD_V + 2;')); // 3 × 27 + 30 + 2 = 113
     assert.ok(quote.includes("minHeight: EDITORIAL_MIN_H, justifyContent: 'center'"));
     assert.ok(quote.includes("textSlot: { justifyContent: 'center' }"));
     assert.ok(!/ghost|Ghost|fantasma|LONGEST_REAL_QUOTE|FIXED_HEIGHT/.test(quote), 'el texto fantasma se retiró');
@@ -706,8 +706,8 @@ describe('tarjeta de frases del día (DailyQuoteCard.tsx)', () => {
     assert.ok(!quote.includes('styles.glyph'));
     assert.ok(quote.includes('function DrawnMark('));
     assert.ok(quote.includes("from 'react-native-svg'"));
-    assert.match(quote, /const MARK_OPEN_H = 24;/);
-    assert.match(quote, /const MARK_CLOSE_H = 14;/);
+    assert.match(quote, /const MARK_OPEN_H = 30;/);
+    assert.match(quote, /const MARK_CLOSE_H = 18;/);
   });
 });
 
@@ -1702,7 +1702,7 @@ describe('Flechas pequeñas: la MISMA posición y el MISMO margen en "Tu nivel",
   });
 });
 
-describe('Frase del día: letra y comillas en cobre claro #E8B781 con el velo del 74 %, versión final y tamaño reducido (quoteCopper.ts, 2026-12-02)', () => {
+describe('Frase del día: letra y comillas en cobre claro #E8B781 con el velo del 74 %, versión final y TAMAÑO ORIGINAL (quoteCopper.ts, 2026-12-02)', () => {
   const r = (n: number | null) => (n === null ? null : Math.round(n * 100) / 100);
   const veil = light.charcoal;
   const src = readFileSync(new URL('../../artifacts/wodplace/components/home/DailyQuoteCard.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');

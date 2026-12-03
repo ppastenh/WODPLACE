@@ -59,22 +59,22 @@ const MARKER_PAD_V = 2;
 const MARKER_R = 4;
 const SHARE_AREA = 48;
 const SHARE_ICON = 20;
-const TEXT_SIZE = 16;
-const TEXT_LINE = 22;
-// Relleno de arriba y abajo: 16 dp; con el borde de 1 dp, 3 líneas dan EXACTAMENTE 100 dp en total (3 × 22 + 2 × 16 + 2 = 100). Antes: letra 19/27, relleno 15 y 113 dp.
-const PAD_V = 16;
-// TAMAÑO: la tarjeta mide 100 dp como mínimo (3 líneas; antes 113), igual para todas las frases cortas y medianas, que se centran en vertical. Solo CRECE
+const TEXT_SIZE = 19;
+const TEXT_LINE = 27;
+// Relleno de arriba y abajo: 15 dp (no 16) para que, con el borde de 1 dp, 3 líneas den EXACTAMENTE 113 dp en total (3 × 27 + 2 × 15 + 2 = 113). Es el tamaño original de la tarjeta (el pedido 59 lo redujo a 16/22 y 100 dp; el 60 lo devolvió).
+const PAD_V = 15;
+// TAMAÑO: la tarjeta mide 113 dp como mínimo (3 líneas), igual para todas las frases cortas y medianas, que se centran en vertical. Solo CRECE
 // cuando una frase necesita más líneas, sin "…" ni cortes. LÍMITE de diseño: 214 dp (ninguna frase del banco debe pasarlo con letra 1,0 a 320, 360 y
 // 412 dp; el largo máximo en caracteres está en ESTADO.md). QUOTE_MAX_FONT_MULT limita cuánto crece la letra del sistema para respetar ese límite.
 export const EDITORIAL_MIN_LINES = 3;
 export const EDITORIAL_MIN_H = EDITORIAL_MIN_LINES * TEXT_LINE + 2 * PAD_V + 2;
 export const EDITORIAL_MAX_H = 214;
 export const QUOTE_MAX_FONT_MULT = 1.3;
-// Comillas dobles dibujadas: la de apertura mide 24 dp de alto (antes 30) y la de cierre 14 dp (antes 18). MARK_COL es el ancho de la columna de la comilla
-// de apertura (30,5 / 26 × 24 = 28,2 dp, redondeado a 29): el texto se sangra esa columna más 8 dp para no pisarla.
-const MARK_OPEN_H = 24;
-const MARK_CLOSE_H = 14;
-const MARK_COL = 29;
+// Comillas dobles dibujadas: la de apertura mide 30 dp de alto y la de cierre 18 dp. MARK_COL es el ancho de la columna de la comilla
+// de apertura (30,5 / 26 × 30 = 35,2 dp, redondeado a 36): el texto se sangra esa columna más 8 dp para no pisarla.
+const MARK_OPEN_H = 30;
+const MARK_CLOSE_H = 18;
+const MARK_COL = 36;
 
 type Props = {
   quote: string;
