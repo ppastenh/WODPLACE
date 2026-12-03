@@ -6,6 +6,7 @@ import {
   WodTodayCard,
 } from '@/components/home/ConditionalCards';
 import { OwnBirthdayCardNew, UpcomingBirthdaysSectionNew } from '@/components/home/BirthdayCardsNew';
+import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';
 import { NoBoxCard } from '@/components/home/NoBoxCard';
 import { WodCard } from '@/components/home/WodCard';
 import { todayKeyInChile, wodCardView, type WodInput } from '@/components/home/wodCardModel';
@@ -132,6 +133,10 @@ export function DevAvisosView() {
           <VersionLabel text="Diseño en Inicio (nombre corto y nombre largo)" />
           <OwnBirthdayCardNew name="Camila Rojas" />
           <OwnBirthdayCardNew name="Anastasia-Valentina Rojas" />
+          <VersionLabel text="Diseño V3 (aún no está en Inicio): nombre completo corto, largo y muy largo (puede pasar a una tercera línea)" />
+          <OwnBirthdayCardV3 name="Camila Rojas" />
+          <OwnBirthdayCardV3 name="Anastasia-Valentina Rojas" />
+          <OwnBirthdayCardV3 name="María José Fernanda Contreras Valenzuela" />
         </Item>
 
         <Item n={next()} name={AVISOS_NAMES[1]} kind="Tarjeta" buttons='1 botón: "Ingresar código de invitación" (abre la ventana de abajo)' when="la alumna no pertenece a ningún box">
@@ -208,6 +213,16 @@ export function DevAvisosView() {
           <UpcomingBirthdaysSectionNew birthdays={[birthdayIn('Ana López', 9)]} />
           <UpcomingBirthdaysSectionNew birthdays={[birthdayIn('Valentina Soto', 0), birthdayIn('Matías Pérez Rojas', 3), birthdayIn('Ana López', 9)]} />
           <UpcomingBirthdaysSectionNew birthdays={[birthdayIn('Isabella Fernanda Contreras Valenzuela de la Rosa', 2)]} />
+          <VersionLabel text="Diseño V3 (aún no está en Inicio): 1 persona; 3 personas con una de Hoy; nombre muy largo" />
+          <UpcomingBirthdaysSectionV3 birthdays={[birthdayIn('Ana López', 9)]} />
+          <UpcomingBirthdaysSectionV3 birthdays={[birthdayIn('Valentina Soto', 0), birthdayIn('Matías Pérez Rojas', 3), birthdayIn('Ana López', 9)]} />
+          <UpcomingBirthdaysSectionV3 birthdays={[birthdayIn('Isabella Fernanda Contreras Valenzuela de la Rosa', 2)]} />
+          <VersionLabel text="Diseño V3 dentro de un Inicio de ejemplo (sobre la superficie crema, con tarjetas de alrededor)" />
+          <View style={[styles.surfaceDemo, { backgroundColor: colors.cream }]}>
+            <PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} />
+            <UpcomingBirthdaysSectionV3 birthdays={[birthdayIn('Valentina Soto', 0), birthdayIn('Matías Pérez Rojas', 3), birthdayIn('Ana López', 9)]} />
+            <PendingContractBanner onPress={simulated('Aquí se abriría Contratos Activos.')} />
+          </View>
         </Item>
 
         <Item n={next()} name={AVISOS_NAMES[10]} kind="Alerta del sistema (no es un componente diseñable)" buttons='1 botón: "OK" (el del sistema)' when="el dueño del box entra por primera vez después de que su box fue aprobado (una sola vez)">
@@ -230,6 +245,7 @@ const styles = StyleSheet.create({
   itemMeta: { fontSize: FONT_SIZE.xs, fontFamily: 'Inter_600SemiBold', lineHeight: 16 },
   itemBody: { gap: 11, marginTop: SPACING.sm },
   versionLabel: { fontSize: FONT_SIZE.xs, fontFamily: 'Inter_700Bold', marginTop: SPACING.xs2 },
+  surfaceDemo: { borderRadius: RADIUS.xl, paddingVertical: SPACING.xl, gap: 11 },
   modeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   modeChip: { borderRadius: RADIUS.full, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
   modeChipText: { fontSize: FONT_SIZE.xs, fontFamily: 'Inter_600SemiBold' },

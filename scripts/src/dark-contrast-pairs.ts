@@ -417,6 +417,12 @@ export const PAIRS_LIGHT: Pair[] = [
   t('creamMuted', 'warningBackgroundPressed', 'etiqueta del aviso importante presionado'),
   t('accentForeground', 'accent', 'WOD de hoy y frase'),
   t('accentForeground', 'accentPressed', 'WOD de hoy presionado'),
+  // Lista "Próximos cumpleaños" V3 (pedido 57): tarjeta durazno #F2E0D0, texto #18191A y #4C3D33, "Hoy" crema sobre #754522, torta crema sobre la parte superior del banderín (#A86C3C, mínimo 3:1) e iniciales sobre #B98250.
+  t('nextClassCard', 'birthdayListBg', 'cumpleaños V3: título y nombres sobre el fondo de la lista (13,7:1)'),
+  t('birthdayListMuted', 'birthdayListBg', 'cumpleaños V3: subtítulo y fechas sobre el fondo de la lista (8,1:1)'),
+  t('nextClassCardForeground', 'medalCopperDeep', 'cumpleaños V3: "Hoy" y su calendario sobre la cápsula (7,1:1)'),
+  ui('nextClassCardForeground', 'medalCopper', 'cumpleaños V3: torta crema sobre la parte superior del banderín (3,8:1)'),
+  t('nextClassCard', 'charcoalAccent', 'cumpleaños V3: iniciales del avatar (5,3:1)'),
 ];
 
 const parse = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

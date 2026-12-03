@@ -182,6 +182,9 @@ const LIGHT_AGREGADOS_VALOR: Record<string, string> = {
   accentPressed: '#E4CB93',
   successBackgroundPressed: '#D3EDDB',
   warningBackgroundPressed: '#FFE2B0',
+  birthdayListBg: '#F2E0D0',
+  birthdayListBorder: '#DAC5B3',
+  birthdayListMuted: '#4C3D33',
 };
 
 describe('tema: el claro NO cambió (valores de antes del modo oscuro)', () => {

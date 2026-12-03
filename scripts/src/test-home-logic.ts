@@ -21,6 +21,10 @@ import { WOD_TEXTURE_ALPHA, wodColors, wodMeasure } from '../../artifacts/wodpla
 import { MOVEMENT_ICONS, NEUTRAL_MOVEMENT_ICON, movementIconFor } from '../../artifacts/wodplace/components/home/wodMovementIcons';
 import { NOTICE_BORDER_WIDTH as NOTICE_BORDER_W } from '../../artifacts/wodplace/components/ui/noticeBannerSpec';
 import { AVISO_BORDER_WIDTH, AVISO_KIND_TOKEN, avisoBorderColor, avisoBorderContrasts } from '../../artifacts/wodplace/components/home/avisoBorderSpec';
+import * as ART from '../../artifacts/wodplace/components/home/birthdayV3ArtData';
+import { GLOBOS_DATA, GLOBOS_VIEWBOX } from '../../artifacts/wodplace/components/home/birthdayV3ArtData';
+import * as V3 from '../../artifacts/wodplace/components/home/birthdayV3Spec';
+import { NOTICE_BODY_COLOR as V3_SUBTITLE_COLOR } from '../../artifacts/wodplace/components/ui/noticeBannerSpec';
 import { planNoticeLines } from '../../artifacts/wodplace/components/home/planNoticeModel';
 import { COPPER_TEXTURE_RAMP } from '../../artifacts/wodplace/components/home/copperSurface';
 import { contrastRatio as ratio } from '../../artifacts/wodplace/components/home/colorMath';
@@ -1855,7 +1859,7 @@ describe('Avisos y tarjetas condicionales de Inicio: ConditionalCards.tsx y el m
   it('"Ver avisos" no llama al servidor ni a la base y no toca lo sensible: el canje de código es falso y los textos de la alerta del box aprobado son los de home.tsx', () => {
     // todos los módulos que nombra el archivo entre comillas simples: los alias de la app (@/...) y react / react-native
     const imports = [...avisos.matchAll(/'(@\/[^']+|react(?:-native)?)'/g)].map((m) => m[1]!);
-    const allowed = ['react', 'react-native', '@/components/AnnouncementModal', '@/components/JoinBoxModal', '@/components/home/ConditionalCards', '@/components/home/NoticeBanners', '@/components/home/NoBoxCard', '@/components/home/WodCard', '@/components/home/wodCardModel', '@/components/home/BirthdayCardsNew', '@/components/home/devHomeStates', '@/hooks/useColors', '@/constants/typography', '@/constants/spacing', '@/constants/radius'];
+    const allowed = ['react', 'react-native', '@/components/AnnouncementModal', '@/components/JoinBoxModal', '@/components/home/ConditionalCards', '@/components/home/NoticeBanners', '@/components/home/NoBoxCard', '@/components/home/WodCard', '@/components/home/wodCardModel', '@/components/home/BirthdayCardsNew', '@/components/home/BirthdayCardsV3', '@/components/home/birthdayV3Spec', '@/components/home/devHomeStates', '@/hooks/useColors', '@/constants/typography', '@/constants/spacing', '@/constants/radius'];
     assert.deepEqual(imports.filter((i) => !allowed.includes(i)), [], 'DevAvisosView importa algo fuera de la lista: nada de red, cuenta ni almacenamiento');
     assert.ok(avisos.includes('const fakeRedeemFor = (mode: FakeMode): Redeem =>') && avisos.includes('onRedeem={fakeRedeemFor(fakeMode)}'));
     const real = app('app/home.tsx');
@@ -2488,5 +2492,185 @@ describe('app/home.tsx abre la hoja de solo lectura del aviso fijo sin tocar nad
     assert.ok(home.includes('onConfirmRead={() => {\n          const current = pushQueue[0];\n          if (current && user?.id) markAnnouncementRead(current.id, user.id).catch(() => {});\n        }}'), 'la ventana de aviso importante cambió');
     assert.ok(home.includes('visible={pushQueue.length > 0}') && home.includes('onClose={() => setPushQueue((q) => q.slice(1))}'));
     assert.ok(home.includes('onOpenPinnedAviso: () => setPinnedOpen(true),') && home.includes('const [pinnedOpen, setPinnedOpen] = useState(false);'));
+  });
+});
+
+describe('cumpleaños V3 (pedidos 54 a 57): componentes aparte, solo en "Ver avisos"; Inicio real no cambia', () => {
+  const read = (rel: string) => readFileSync(new URL('../../artifacts/wodplace/' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const pal = colors.light as unknown as Record<string, string>;
+  const v3 = (token: keyof typeof V3.V3_TOKENS) => pal[V3.V3_TOKENS[token]]!;
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  it('cada color del diseño es un token con el valor pedido; los tres colores nuevos (aprobados por Pía) son tokens con nombre claro y no cambian ningún valor existente', () => {
+    assert.deepEqual(
+      Object.fromEntries(Object.entries(V3.V3_TOKENS).map(([k, t]) => [k, pal[t]])),
+      { ownBackground: '#18191A', ownBorder: '#B98250', ownIconBorder: '#B98250', ownIcon: '#C79A6B', ownTitle: '#F6F1E8', listBackground: '#F2E0D0', listBorder: '#DAC5B3', separator: '#DAC5B3', headTitle: '#18191A', headSubtitle: '#4C3D33', flagTop: '#A86C3C', flagBottom: '#754522', flagIcon: '#F6F1E8', sparkle: '#B98250', avatarBackground: '#B98250', avatarRing: '#F6F1E8', avatarText: '#18191A', name: '#18191A', date: '#4C3D33', todayBackground: '#754522', todayContent: '#F6F1E8' },
+    );
+    assert.deepEqual([pal.birthdayListBg, pal.birthdayListBorder, pal.birthdayListMuted], ['#F2E0D0', '#DAC5B3', '#4C3D33']);
+    assert.equal(V3_SUBTITLE_COLOR, '#BDB6A8');
+  });
+  it('las medidas del cumpleaños propio son las aprobadas', () => {
+    assert.deepEqual([V3.OWN_RADIUS, V3.OWN_PADDING, V3.OWN_MIN_HEIGHT, V3.OWN_BORDER_WIDTH, V3.OWN_BORDER_ALPHA, V3.OWN_ICON_BOX, V3.OWN_ICON_BOX_RADIUS, V3.OWN_ICON_BOX_BORDER, V3.OWN_ICON_SIZE, V3.OWN_TITLE_SIZE, V3.OWN_SUBTITLE_SIZE], [16, 16, 72, 1, 0.4, 40, 10, 1.5, 20, 13, 11]);
+    assert.deepEqual([V3.BALLOONS_SIZE.w, V3.BALLOONS_SIZE.h], [104, 78]);
+  });
+  it('las medidas de la lista son las pedidas (tarjeta, banderín, encabezado, destellos, filas, avatar, fecha y cápsula)', () => {
+    assert.deepEqual([V3.LIST_RADIUS, V3.LIST_BORDER_WIDTH, V3.LIST_PADDING_BOTTOM], [16, 1, 8]);
+    assert.deepEqual([V3.FLAG_SIZE.w, V3.FLAG_SIZE.h, V3.FLAG_LEFT, V3.FLAG_TOP, V3.FLAG_ICON_SIZE.w, V3.FLAG_ICON_SIZE.h, V3.FLAG_ICON_OFFSET.left, V3.FLAG_ICON_OFFSET.top], [40, 56, 16, 0, 26, 30, 7, 8]);
+    assert.deepEqual([V3.HEAD_MIN_HEIGHT, V3.HEAD_TEXT_LEFT, V3.HEAD_TEXT_RIGHT, V3.HEAD_TEXT_TOP, V3.HEAD_TITLE_SIZE, V3.HEAD_TITLE_LINE, V3.HEAD_SUBTITLE_SIZE, V3.HEAD_SUBTITLE_LINE, V3.HEAD_SUBTITLE_GAP], [72, 72, 16, 14, 17, 22, 12, 17, 2]);
+    assert.equal(V3.HEAD_TEXT_LEFT, V3.FLAG_LEFT + V3.FLAG_SIZE.w + 16, 'el texto empieza en 16 + 40 + 16');
+    assert.deepEqual([V3.SPARKLES_SIZE.w, V3.SPARKLES_SIZE.h, V3.SPARKLES_OFFSET.right, V3.SPARKLES_OFFSET.top], [52, 60, 14, 8]);
+    assert.deepEqual([V3.ROW_MIN_HEIGHT, V3.ROW_PADDING_H, V3.ROW_GAP, V3.SEPARATOR_WIDTH, V3.SEPARATOR_LEFT, V3.SEPARATOR_RIGHT], [52, 16, 16, 1, 72, 16]);
+    assert.deepEqual([V3.AVATAR_SIZE, V3.AVATAR_RING, V3.AVATAR_TEXT_SIZE, V3.NAME_SIZE, V3.DATE_SIZE, V3.DATE_SPACING], [40, 2, 13, 15, 13, 0.5]);
+    assert.equal(V3.ROW_PADDING_H + V3.AVATAR_SIZE + V3.ROW_GAP, V3.HEAD_TEXT_LEFT, 'el nombre empieza en left 72');
+    assert.deepEqual([V3.TODAY_HEIGHT, V3.TODAY_PADDING_H, V3.TODAY_RADIUS, V3.TODAY_ICON_SIZE, V3.TODAY_TEXT_SIZE, V3.TODAY_GAP], [24, 10, 999, 13, 13, 6]);
+    assert.equal(V3.LIST_SUBTITLE, 'En los próximos días celebramos\u00A0a:');
+    assert.equal(V3.LIST_SUBTITLE.replace(/\u00A0/g, ' '), 'En los próximos días celebramos a:', 'el texto no cambia: solo el último espacio no se parte');
+    assert.ok(V3.LIST_SUBTITLE.includes('celebramos\u00A0a:') && !V3.LIST_SUBTITLE.includes('celebramos a:'), '"celebramos a:" va unido con espacio no separable');
+    assert.equal(V3.LIST_TITLE, 'Próximos cumpleaños');
+  });
+  it('MEDIDO: los contrastes pedidos (textos >= 4,5:1 y la torta del banderín >= 3:1)', () => {
+    assert.equal(r1(ratio(v3('headTitle'), v3('listBackground'))), 13.7, '#18191A sobre #F2E0D0');
+    assert.equal(r1(ratio(v3('headSubtitle'), v3('listBackground'))), 8.1, '#4C3D33 sobre #F2E0D0');
+    assert.equal(r1(ratio(v3('todayContent'), v3('todayBackground'))), 7.1, '#F6F1E8 sobre #754522');
+    assert.equal(r1(ratio(v3('flagIcon'), v3('flagTop'))), 3.8, 'torta crema sobre #A86C3C');
+    assert.ok(ratio(v3('flagIcon'), v3('flagTop')) >= 3 && ratio(v3('flagIcon'), v3('flagBottom')) >= 3);
+    assert.equal(r1(ratio(v3('avatarText'), v3('avatarBackground'))), 5.3, 'iniciales #18191A sobre #B98250');
+    assert.ok(ratio(v3('name'), v3('listBackground')) >= 4.5 && ratio(v3('date'), v3('listBackground')) >= 4.5);
+    assert.ok(ratio(v3('ownTitle'), v3('ownBackground')) >= 4.5 && ratio(V3_SUBTITLE_COLOR, v3('ownBackground')) >= 4.5);
+    assert.ok(ratio(v3('ownIcon'), v3('ownBackground')) >= 3 && ratio(v3('ownIconBorder'), v3('ownBackground')) >= 3);
+  });
+  it('DECORATIVOS (solo números): la tarjeta se parece mucho al crema de Inicio (1,07:1); el borde #DAC5B3 contra la tarjeta 1,30:1 y contra el crema 1,38:1; los destellos al 45 % 1,48:1 contra la tarjeta', () => {
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    assert.equal(r2(ratio(v3('listBackground'), pal.cream!)), 1.07);
+    assert.equal(r2(ratio(v3('listBorder'), v3('listBackground'))), 1.3);
+    assert.equal(r2(ratio(v3('listBorder'), pal.cream!)), 1.38);
+    const sparkle = V3.hexWithAlpha(v3('sparkle'), 0.45);
+    assert.equal(sparkle, 'rgba(185, 130, 80, 0.45)');
+    assert.equal(r2(ratio('#D8B696', v3('listBackground'))), 1.48);
+  });
+  it('el borde del propio es #B98250 al 40 % (decorativo) y hexWithAlpha lo escribe bien', () => {
+    assert.equal(V3.hexWithAlpha('#B98250', V3.OWN_BORDER_ALPHA), 'rgba(185, 130, 80, 0.4)');
+  });
+  it('los dibujos son datos propios del código: mismas coordenadas, colores, grosores, opacidades y degradado de los SVG de origen, sin leer archivos', () => {
+    assert.deepEqual([GLOBOS_VIEWBOX.w, GLOBOS_VIEWBOX.h], [96, 72]);
+    assert.equal(GLOBOS_DATA.balloons.length, 3);
+    assert.deepEqual(GLOBOS_DATA.gradient.stops.map((x) => x.color), ['#F3D3AA', '#C79A6B', '#6B4122']);
+    assert.equal(GLOBOS_DATA.threads.paths.length, 3);
+    assert.equal(GLOBOS_DATA.shines.items.length, 3);
+    assert.equal(GLOBOS_DATA.sparkles.circles.length, 3);
+    // banderín
+    assert.deepEqual([ART.BANDERIN_VIEWBOX.w, ART.BANDERIN_VIEWBOX.h], [40, 56]);
+    assert.equal(ART.BANDERIN_DATA.path, 'M0 0H40V56L20 48L0 56Z');
+    assert.deepEqual([ART.BANDERIN_DATA.gradient.x1, ART.BANDERIN_DATA.gradient.y1, ART.BANDERIN_DATA.gradient.x2, ART.BANDERIN_DATA.gradient.y2], ['0', '0', '0', '1']);
+    assert.deepEqual(ART.BANDERIN_DATA.gradient.stops.map((s) => [s.offset, s.color]), [[0, '#A86C3C'], [1, '#754522']]);
+    // torta del banderín
+    assert.deepEqual([ART.TORTA_BANDERIN_VIEWBOX.w, ART.TORTA_BANDERIN_VIEWBOX.h], [52, 60]);
+    assert.deepEqual([ART.TORTA_BANDERIN_DATA.stroke, ART.TORTA_BANDERIN_DATA.strokeWidth, ART.TORTA_BANDERIN_DATA.sparkleFill], ['#F6F1E8', 2.4, '#F6F1E8']);
+    assert.equal(ART.TORTA_BANDERIN_DATA.lines.length, 7);
+    assert.equal(ART.TORTA_BANDERIN_DATA.sparkles.length, 4);
+    assert.equal(ART.TORTA_BANDERIN_DATA.lines[0], 'M6 57h40');
+    // destellos de la esquina
+    assert.deepEqual([ART.DESTELLOS_VIEWBOX.w, ART.DESTELLOS_VIEWBOX.h, ART.DESTELLOS_DATA.fill, ART.DESTELLOS_DATA.fillOpacity], [52, 60, '#B98250', 0.45]);
+    assert.equal(ART.DESTELLOS_DATA.paths.length, 4);
+    assert.deepEqual([...ART.DESTELLOS_DATA.paths], [...ART.TORTA_BANDERIN_DATA.sparkles], 'los destellos son los mismos de la torta');
+    // la torta grande de la esquina ya no se usa: sus datos se retiraron
+    assert.ok(!('TORTA_DATA' in ART) && !('TORTA_VIEWBOX' in ART));
+    assert.ok(!/TORTA_DATA|TORTA_VIEWBOX|CAKE_SIZE|CAKE_OFFSET|Cake\b/.test(read('components/home/BirthdayCardsV3.tsx') + read('components/home/birthdayV3Spec.ts')));
+    for (const f of ['birthdayV3Spec.ts', 'BirthdayCardsV3.tsx']) {
+      assert.ok(!/referencias-diseno|\.png|\.svg/.test(read('components/home/' + f)), f + ' depende de un archivo externo');
+    }
+    assert.ok(!/require\(|import .*\.(png|svg)/.test(read('components/home/birthdayV3ArtData.ts')));
+  });
+  it('los dibujos son decorativos: accessible={false}, ocultos al lector y dentro de un contenedor con pointerEvents="none" (globos, banderín y destellos)', () => {
+    const t = read('components/home/BirthdayCardsV3.tsx');
+    const bloques = t.split('<View pointerEvents="none"').slice(1);
+    assert.equal(bloques.length, 3, 'globos, banderín y destellos');
+    for (const b of bloques) assert.ok(b.slice(0, 200).includes('accessible={false}') && b.slice(0, 200).includes('importantForAccessibility="no-hide-descendants"'));
+    assert.ok(/balloons: \{ position: 'absolute', right: BALLOONS_OFFSET\.right, top: BALLOONS_OFFSET\.top/.test(t));
+    assert.ok(/flag: \{ position: 'absolute', left: FLAG_LEFT, top: FLAG_TOP/.test(t) && /sparkles: \{ position: 'absolute', right: SPARKLES_OFFSET\.right, top: SPARKLES_OFFSET\.top/.test(t));
+    assert.ok(/overflow: 'hidden'/.test(t));
+  });
+  it('estructura de la lista: sin relleno arriba (el banderín toca el borde), destellos detrás del texto, separador solo ENTRE filas y avatar con aro de 2 dp', () => {
+    const t = read('components/home/BirthdayCardsV3.tsx');
+    const list = t.slice(t.indexOf('export function UpcomingBirthdaysSectionV3'));
+    assert.ok(list.indexOf('<Sparkles />') > 0 && list.indexOf('<Sparkles />') < list.indexOf('<Flag />') && list.indexOf('<Flag />') < list.indexOf('styles.head'), 'destellos y banderín antes (debajo) del texto');
+    assert.ok(/list: \{ borderRadius: LIST_RADIUS, borderWidth: LIST_BORDER_WIDTH, overflow: 'hidden', paddingBottom: LIST_PADDING_BOTTOM \}/.test(t), 'sin relleno arriba y 8 dp abajo');
+    assert.ok(list.includes('{i > 0 ? <View style={[styles.separator'), 'separador solo entre filas');
+    assert.ok(/avatar: \{ width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE \/ 2, borderWidth: AVATAR_RING/.test(t));
+    assert.ok(t.includes("date: { fontSize: DATE_SIZE, letterSpacing: DATE_SPACING, fontFamily: 'Inter_500Medium' }"));
+    assert.ok(t.includes('numberOfLines={1} ellipsizeMode="tail"') && list.includes('{birthday.name}'), 'nombre completo en 1 línea con "…"');
+    assert.ok(!/headTitle[^>]*numberOfLines/.test(t), 'el título del encabezado nunca se corta');
+  });
+  it('lectura de cada fila y avatar con iniciales (la lista no trae foto); nunca edad ni año; sin botones', () => {
+    assert.equal(V3.birthdayRowA11yLabel({ name: 'Ana López', month: 11, day: 29, daysUntil: 3 }), 'Ana López, cumpleaños 29 de noviembre');
+    assert.equal(V3.birthdayRowA11yLabel({ name: 'Ana López', month: 11, day: 29, daysUntil: 0 }), 'Ana López, cumpleaños hoy');
+    assert.equal(V3.dayLabelOf(11, 29), '29 NOV');
+    assert.equal(V3.initialsOf('Matías Pérez Rojas'), 'MR');
+    const t = read('components/home/BirthdayCardsV3.tsx');
+    assert.ok(!/birthYear|birthdate|\bage\b/i.test(t), 'el componente no maneja edad ni año');
+    assert.ok(!/Pressable|onPress|Haptics/.test(t), 'sin botones');
+    const ownTitleTag = t.slice(t.indexOf('styles.ownTitle'), t.indexOf('>', t.indexOf('styles.ownTitle')));
+    assert.ok(ownTitleTag.length > 0 && !ownTitleTag.includes('numberOfLines'), 'el nombre del cumpleaños propio nunca se corta: sin tope de líneas');
+    assert.ok(!/OWN_TEXT_RESERVE|OWN_TEXT_PADDING_RIGHT/.test(t + read('components/home/birthdayV3Spec.ts')), 'el texto ya no reserva espacio a la derecha');
+    assert.ok(/ownTextCol: \{ flex: 1, gap: 2 \}/.test(t), 'el texto usa el ancho completo');
+  });
+  it('Inicio real NO cambia: solo "Ver avisos" importa los componentes V3, y Inicio sigue usando BirthdayCardsNew', () => {
+    const files = readdirSync(new URL('../../artifacts/wodplace/components/home/', import.meta.url)).filter((f) => /\.tsx?$/.test(f));
+    const quienes = files.filter((f) => /BirthdayCardsV3|birthdayV3/.test(read('components/home/' + f))).sort();
+    assert.deepEqual(quienes, ['BirthdayCardsV3.tsx', 'DevAvisosView.tsx', 'birthdayV3ArtData.ts', 'birthdayV3Spec.ts']);
+    assert.ok(!/BirthdayCardsV3|birthdayV3/.test(read('app/home.tsx')));
+    assert.ok(/UpcomingBirthdaysSectionNew|OwnBirthdayCardNew/.test(read('components/home/HomeView.tsx')));
+    assert.ok(read('components/home/DevAvisosView.tsx').includes('Diseño V3 dentro de un Inicio de ejemplo'), 'la lista V3 también se ve sobre la superficie crema con tarjetas de alrededor');
+  });
+});
+
+describe('cumpleaños propio V3: nombre completo y globos de FONDO más chicos y de tono propio detrás del texto (pedidos 55 y 56)', () => {
+  const read = (rel: string) => readFileSync(new URL('../../artifacts/wodplace/' + rel, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const pal = colors.light as unknown as Record<string, string>;
+  const bg = pal[V3.V3_TOKENS.ownBackground]!;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  it('medidas: letra 13/11 (mínimo 11 sp), globos 104 x 78 a 14 dp del borde derecho y a 12 dp de arriba, opacidad 25 %, tono cobre cálido', () => {
+    assert.deepEqual([V3.OWN_TITLE_SIZE, V3.OWN_TITLE_LINE, V3.OWN_SUBTITLE_SIZE, V3.OWN_SUBTITLE_LINE], [13, 17, 11, 15]);
+    assert.ok(V3.OWN_TITLE_SIZE >= 11 && V3.OWN_SUBTITLE_SIZE >= 11);
+    assert.deepEqual([V3.BALLOONS_SIZE.w, V3.BALLOONS_SIZE.h, V3.BALLOONS_OFFSET.right, V3.BALLOONS_OFFSET.top, V3.BALLOONS_OPACITY], [104, 78, 14, 12, 0.25]);
+    assert.deepEqual([...V3.BALLOONS_TONE.stops], ['#F0B97A', '#E0995A', '#C9783A']);
+    assert.equal(V3.BALLOONS_TONE.shineOpacity, 0.25);
+  });
+  it('los globos van DETRÁS del texto (primer hijo, el texto después), con opacidad pareja en un solo grupo y en un contenedor sin toques ni lectura; no queda ningún chip de tono', () => {
+    const t = read('components/home/BirthdayCardsV3.tsx');
+    const own = t.slice(t.indexOf('export function OwnBirthdayCardV3'), t.indexOf('export function UpcomingBirthdaysSectionV3'));
+    assert.ok(own.indexOf('<Balloons />') > 0 && own.indexOf('<Balloons />') < own.indexOf('styles.ownIconBox') && own.indexOf('styles.ownIconBox') < own.indexOf('styles.ownTextCol'), 'globos primero, texto encima');
+    assert.equal((t.match(/<G opacity=\{BALLOONS_OPACITY\}>/g) ?? []).length, 1);
+    assert.ok(!/opacity: BALLOONS/.test(t));
+    const dev = read('components/home/DevAvisosView.tsx');
+    assert.ok(!dev.includes('Globos:') && !/BalloonsLook|BALLOONS_CHIPS/.test(dev + t), 'el chip de tono de globos se retiró');
+  });
+  it('MEDIDO en el peor punto de TODO el dibujo (el brillo, aunque no quede bajo el texto): subtítulo #BDB6A8 y título #F6F1E8 >= 4,5:1', () => {
+    const worst = V3.balloonsBrightestPoint(bg);
+    assert.equal(worst.toLowerCase(), '#4f463a');
+    assert.equal(r2(ratio(V3_SUBTITLE_COLOR, worst)), 4.59);
+    assert.equal(r2(ratio(pal[V3.V3_TOKENS.ownTitle]!, worst)), 8.22);
+    assert.ok(ratio(V3_SUBTITLE_COLOR, worst) >= 4.5 && ratio(pal[V3.V3_TOKENS.ownTitle]!, worst) >= 4.5);
+  });
+  it('la opacidad es la máxima (en pasos de 1 %) que cumple en el peor punto teórico: con 26 % el subtítulo baja de 4,5:1', () => {
+    const ok = (a: number) => ratio(V3_SUBTITLE_COLOR, V3.balloonsBrightestPoint(bg, a)) >= 4.5 && ratio(pal[V3.V3_TOKENS.ownTitle]!, V3.balloonsBrightestPoint(bg, a)) >= 4.5;
+    assert.ok(ok(0.25));
+    assert.ok(!ok(0.26));
+  });
+  it('los globos NUNCA llegan al ícono de regalo ni a su contorno (el ícono queda al menos 100 dp a la izquierda del dibujo con la tarjeta más angosta, 280 dp): sus pares se miden contra el fondo liso', () => {
+    const cardW = 280;
+    const svgLeft = cardW - 1 - V3.BALLOONS_OFFSET.right - V3.BALLOONS_SIZE.w;
+    const iconRight = 1 + V3.OWN_PADDING + V3.OWN_ICON_BOX;
+    assert.ok(svgLeft - iconRight >= 100, 'distancia ' + (svgLeft - iconRight));
+    assert.ok(ratio(pal[V3.V3_TOKENS.ownIcon]!, bg) >= 3 && ratio(pal[V3.V3_TOKENS.ownIconBorder]!, bg) >= 3);
+  });
+  it('NOMBRE COMPLETO tal como viene en name (sin cortar a la primera palabra; "Atleta" si viene vacío) en el título y en la frase de lectura del propio; la lista ya mostraba el nombre entero', () => {
+    assert.equal(V3.fullNameOf('María José Fernanda  Contreras'), 'María José Fernanda Contreras');
+    assert.equal(V3.fullNameOf('  Camila Rojas '), 'Camila Rojas');
+    assert.equal(V3.fullNameOf(''), 'Atleta');
+    assert.ok(!('firstNameOf' in V3), 'la regla de primera palabra se retiró de V3');
+    const t = read('components/home/BirthdayCardsV3.tsx');
+    assert.ok(t.includes('const title = `¡Feliz cumpleaños, ${fullNameOf(name)}!`;') && t.includes('accessibilityLabel={`${title} ${subtitle}`}'));
+    assert.ok(t.includes('{birthday.name}') && !/initialsOf\(birthday\.name\)\.|split\(/.test(t.replace(/initialsOf\(birthday\.name\)/g, '')), 'la lista muestra birthday.name sin cortar');
+    assert.equal(V3.birthdayRowA11yLabel({ name: 'María José Fernanda Contreras', month: 11, day: 29, daysUntil: 3 }), 'María José Fernanda Contreras, cumpleaños 29 de noviembre');
   });
 });

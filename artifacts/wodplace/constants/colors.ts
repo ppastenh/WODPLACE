@@ -175,6 +175,10 @@ const colors = {
     quoteInk: '#292724',
     quoteCream: '#F6F1E8',
     quoteCopperText: '#8B5E34',
+    // Lista "Próximos cumpleaños" V3 (pedido 57; colores aprobados por Pía el 2026-12-02). Tokens NUEVOS: no cambian ningún valor existente. Valen lo mismo en las dos paletas (Inicio es de claro fijo).
+    birthdayListBg: '#F2E0D0', // fondo de la tarjeta de la lista (muy cercano al crema de Inicio #F2E9DB: 1,07:1)
+    birthdayListBorder: '#DAC5B3', // borde de la tarjeta y separadores (decorativos)
+    birthdayListMuted: '#4C3D33', // subtítulo y fechas (8,08:1 sobre birthdayListBg)
   },
 
   // Border radius (in px) applied to cards, buttons, inputs, and modals.
