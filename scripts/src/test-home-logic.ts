@@ -646,11 +646,12 @@ describe('tarjeta de frases del día (DailyQuoteCard.tsx)', () => {
     assert.ok((editorial.match(/\{\.\.\.hidden\}/g) ?? []).length >= 3, 'capas, comilla de apertura y de cierre');
     assert.doesNotMatch(quote, /<Text[^>]*pointerEvents=/);
   });
-  it('tamaño: 113 dp como mínimo (3 líneas de 27 + 2 × 15 + 2 de borde), igual para las frases cortas y medianas, que se centran; sin texto fantasma; solo crece, sin "…"', () => {
+  it('tamaño: 100 dp como mínimo (3 líneas de 22 + 2 × 16 + 2 de borde; antes 113), igual para las frases cortas y medianas, que se centran; sin texto fantasma; solo crece, sin "…"', () => {
     assert.match(quote, /export const EDITORIAL_MIN_LINES = 3;/);
-    assert.match(quote, /const PAD_V = 15;/);
-    assert.match(quote, /const TEXT_LINE = 27;/);
-    assert.ok(quote.includes('export const EDITORIAL_MIN_H = EDITORIAL_MIN_LINES * TEXT_LINE + 2 * PAD_V + 2;')); // 3 × 27 + 30 + 2 = 113
+    assert.match(quote, /const PAD_V = 16;/);
+    assert.match(quote, /const TEXT_LINE = 22;/);
+    assert.match(quote, /const TEXT_SIZE = 16;/);
+    assert.ok(quote.includes('export const EDITORIAL_MIN_H = EDITORIAL_MIN_LINES * TEXT_LINE + 2 * PAD_V + 2;')); // 3 × 22 + 32 + 2 = 100
     assert.ok(quote.includes("minHeight: EDITORIAL_MIN_H, justifyContent: 'center'"));
     assert.ok(quote.includes("textSlot: { justifyContent: 'center' }"));
     assert.ok(!/ghost|Ghost|fantasma|LONGEST_REAL_QUOTE|FIXED_HEIGHT/.test(quote), 'el texto fantasma se retiró');
@@ -665,7 +666,7 @@ describe('tarjeta de frases del día (DailyQuoteCard.tsx)', () => {
     assert.ok(editorial.includes('{__DEV__ ? ('));
     assert.ok(editorial.includes('Alto: '));
   });
-  it('por defecto la frase y las comillas van en COBRE y las palabras resaltadas en CREMA (excepción aceptada al contraste); el marcador (con texto oscuro) y el subrayado quedan para comparar, medidos por línea y dibujado DEBAJO del texto; sin marcas manuales en el texto mostrado', () => {
+  it('por defecto la frase y las comillas van en COBRE y las palabras resaltadas en CREMA (ya sin excepción: cobre claro #E8B781 con el velo del 74 %); el marcador (con texto oscuro) y el subrayado quedan para comparar, medidos por línea y dibujado DEBAJO del texto; sin marcas manuales en el texto mostrado', () => {
     assert.ok(quote.includes("const style = look.highlightStyle ?? 'cobre';"));
     assert.ok(editorial.includes("const bodyColor = style === 'cobre' ? copperHex : cream;"), 'la frase en cobre');
     const hl = editorial.slice(editorial.indexOf('const highlightStyle ='), editorial.indexOf('const markColor ='));
@@ -683,10 +684,11 @@ describe('tarjeta de frases del día (DailyQuoteCard.tsx)', () => {
     assert.ok(quote.includes('displayText(quote)'));
     assert.match(quote, /export type QuoteHighlight = 'marcador' \| 'cobre' \| 'subrayado';/);
   });
-  it('el fondo es la foto en grises con un velo oscuro UNIFORME del 62 % (una constante, sin degradado) y texto crema', () => {
+  it('el fondo es la foto en grises con un velo oscuro UNIFORME del 74 % (una constante, sin degradado) y texto crema; el 62 % de antes solo existe en desarrollo', () => {
     assert.ok(quote.includes("require('@/assets/images/home/home-fondo-frase.jpg')"));
-    assert.match(quote, /export const QUOTE_VEIL = 0\.62;/);
+    assert.match(quote, /export const QUOTE_VEIL = 0\.74;/);
     assert.ok(editorial.includes('opacity: QUOTE_VEIL'));
+    assert.ok(!/contrastActual|QUOTE_VEIL_ACTUAL_DEV|look\.contrast/.test(editorial + quote), 'ya no existe el velo de 62 % ni la opción de antes: solo la versión final');
     assert.ok(!/LinearGradient/.test(editorial), 'ningún degradado en la editorial');
     assert.ok(editorial.includes('colors.nextClassCardForeground'));
   });
@@ -705,8 +707,8 @@ describe('tarjeta de frases del día (DailyQuoteCard.tsx)', () => {
     assert.ok(!quote.includes('styles.glyph'));
     assert.ok(quote.includes('function DrawnMark('));
     assert.ok(quote.includes("from 'react-native-svg'"));
-    assert.match(quote, /const MARK_OPEN_H = 30;/);
-    assert.match(quote, /const MARK_CLOSE_H = 18;/);
+    assert.match(quote, /const MARK_OPEN_H = 24;/);
+    assert.match(quote, /const MARK_CLOSE_H = 14;/);
   });
 });
 
@@ -1701,41 +1703,44 @@ describe('Flechas pequeñas: la MISMA posición y el MISMO margen en "Tu nivel",
   });
 });
 
-describe('Frase del día: letra y comillas en cobre (quoteCopper.ts, ajuste de la decisión (s), 2026-11-14)', () => {
+describe('Frase del día: letra y comillas en cobre claro #E8B781 con el velo del 74 %, versión final y tamaño reducido (quoteCopper.ts, 2026-12-02)', () => {
   const r = (n: number | null) => (n === null ? null : Math.round(n * 100) / 100);
   const veil = light.charcoal;
-  const src = readFileSync(new URL('../../artifacts/wodplace/components/home/DailyQuoteCard.tsx', import.meta.url), 'utf8');
-  const dev = readFileSync(new URL('../../artifacts/wodplace/components/home/DevHomeScreen.tsx', import.meta.url), 'utf8');
-  it('el cobre es charcoalAccent #B98250 y el fondo NO cambió: foto y velo del 62 %, sin chip de velo', () => {
-    assert.equal(light.charcoalAccent, '#B98250');
-    assert.ok(src.includes('const copperHex = colors.charcoalAccent;'), 'el cobre de la frase es charcoalAccent');
-    assert.match(src, /export const QUOTE_VEIL = 0.62;/);
-    assert.ok(!/Velo:|veilChip|VEIL_CHIPS/i.test(dev), 'no hay chip de velo');
-    assert.ok(!src.includes('minVeilFor') && !src.includes('look.veil'), 'el componente no cambia nada del fondo (el velo es la constante QUOTE_VEIL)');
+  const src = readFileSync(new URL('../../artifacts/wodplace/components/home/DailyQuoteCard.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const dev = readFileSync(new URL('../../artifacts/wodplace/components/home/DevHomeScreen.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  it('el cobre es medalCopperLight #E8B781 y el velo es 0,74; ya no queda el cobre #B98250 ni el 62 % de antes (ni chip para compararlos)', () => {
+    assert.equal(light.medalCopperLight, '#E8B781');
+    assert.ok(src.includes('const copperHex = colors.medalCopperLight;'), 'el cobre de la frase es medalCopperLight');
+    assert.match(src, /export const QUOTE_VEIL = 0.74;/);
+    assert.ok(!/contrastActual|QUOTE_VEIL_ACTUAL_DEV|look\.contrast/.test(src), 'lo de antes se retiró');
+    assert.ok(!src.includes('minVeilFor') && !src.includes('look.veil'), 'el componente no calcula nada del velo (es la constante QUOTE_VEIL)');
+    assert.ok(!dev.includes('Frase: actual (cobre') && !dev.includes('Frase: corregida') && !dev.includes('QUOTE_CONTRAST_CHIPS') && !dev.includes('quoteContrast'), 'el chip actual / corregida se retiró');
+    assert.ok(!src.includes('EXCEPCIÓN consciente'), 'la frase ya no es una excepción');
   });
-  it('NO quedan el chip de cobres ni la línea de depuración de la frase (retirados el 2026-11-14); solo #B98250', () => {
+  it('NO quedan el chip de cobres ni la línea de depuración de la frase (retirados el 2026-11-14)', () => {
     assert.ok(!dev.includes('Cobre de la frase'), 'chip retirado');
     assert.ok(!/devCopper|en el peor punto|quoteCopperDebugText|QuoteCopperChoice|look.copper/.test(src + dev), 'línea de depuración retirada');
-    assert.equal(r(quoteContrast('#B98250', veil, 0.62, PHOTO_GRAYS.claro)), 1.64);
   });
   it('el ícono de compartir sigue en crema', () => {
     assert.ok(src.includes('<Feather name="share-2" size={SHARE_ICON} color={cream} />'));
   });
-  it('tabla de contraste con el velo del 62 % (peor punto = gris 255 de la foto; medio = 128; más oscuro = 0)', () => {
-    const row = (hex: string) => (['claro', 'medio', 'oscuro'] as const).map((g) => r(quoteContrast(hex, veil, 0.62, PHOTO_GRAYS[g])));
-    assert.deepEqual(row('#B98250'), [1.64, 3.46, 6.05]);
-    assert.deepEqual(row('#C79A6B'), [2.13, 4.49, 7.84]);
-    assert.deepEqual(row('#E8B781'), [2.97, 6.25, 10.93]);
-    assert.equal(r(quoteContrast(light.nextClassCardForeground, veil, 0.62, '#FFFFFF')), 4.82, 'las palabras resaltadas en crema');
+  it('tabla de contraste con el velo del 74 % (peor punto = gris 255 de la foto; medio = 128; más oscuro = 0)', () => {
+    const row = (hex: string, v: number) => (['claro', 'medio', 'oscuro'] as const).map((g) => r(quoteContrast(hex, veil, v, PHOTO_GRAYS[g])));
+    assert.deepEqual(row('#E8B781', 0.74), [4.65, 7.68, 10.81]);
+    assert.ok(row('#E8B781', 0.74)[0]! >= 4.5, 'el cobre claro cumple 4,5:1 en el peor punto');
+    assert.equal(r(quoteContrast(light.nextClassCardForeground, veil, 0.74, '#FFFFFF')), 7.53, 'las palabras resaltadas en crema');
+    // lo de antes (solo para comparar en desarrollo): 62 % con #B98250
+    assert.deepEqual(row('#B98250', 0.62), [1.64, 3.46, 6.05]);
+    assert.equal(r(quoteContrast('#E8B781', veil, 0.62, '#FFFFFF')), 2.97, 'el cobre claro con el velo de antes no llegaba');
   });
-  it('velo mínimo por cobre (sobre el punto más claro de la foto) para 3:1 y 4,5:1', () => {
+  it('velo mínimo por cobre (sobre el punto más claro de la foto) para 3:1 y 4,5:1: el 74 % es el mínimo para #E8B781', () => {
     const need = (hex: string, t: number) => minVeilFor(hex, veil, '#FFFFFF', t);
+    assert.equal(need('#E8B781', 4.5), 0.74);
+    assert.ok(quoteContrast('#E8B781', veil, 0.73, '#FFFFFF') < 4.5, 'con 73 % no llega');
+    assert.equal(need('#E8B781', 3), 0.63);
     assert.equal(need('#B98250', 3), 0.79);
     assert.equal(need('#B98250', 4.5), 0.9);
-    assert.equal(need('#C79A6B', 3), 0.72);
     assert.equal(need('#C79A6B', 4.5), 0.83);
-    assert.equal(need('#E8B781', 3), 0.63);
-    assert.equal(need('#E8B781', 4.5), 0.74);
   });
 });
 

@@ -2,7 +2,7 @@ import { contrastRatio, mixHex } from './colorMath';
 
 /**
  * Medición del contraste de la letra de la frase del día sobre la foto con el velo (decisión (s)). Lógica pura, SOLO para las pruebas y las notas de diseño: la tarjeta no la importa.
- * La letra va en cobre #B98250 (charcoalAccent), una EXCEPCIÓN consciente al mínimo de 4,5:1 aceptada por Pía el 2026-11-14 (1,64:1 en el peor punto); las palabras resaltadas, en crema.
+ * La letra va en cobre claro #E8B781 (medalCopperLight) con el velo del 74 %, el mínimo que llega a 4,5:1 en el peor punto (4,65:1); las palabras resaltadas, en crema. Ya no hay excepción al contraste (la de 1,64:1 con #B98250 y 62 % se retiró el 2026-12-02).
  */
 
 /** Grises de la foto que se miden: el punto más claro (peor caso), uno medio y el más oscuro. */

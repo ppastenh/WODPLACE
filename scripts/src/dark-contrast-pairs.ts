@@ -236,17 +236,17 @@ export const PAIRS_LIGHT: Pair[] = [
   ui('quoteInk', 'border', 'ícono de compartir presionado (círculo sólido border)'),
   t('quoteCopperText', 'quoteCream', 'resaltado final en cobre oscuro sobre el crema'),
   t('quoteCopperText', 'cream', 'resaltado final en cobre oscuro sobre el beige (extremo oscuro del degradado)'),
-  // Tarjeta de frases con foto: velo oscuro #0D0F10 UNIFORME del 62 % sobre el punto más claro de la foto (gris 255); el texto va en crema, el resaltado en un
-  // marcador de cobre claro con texto oscuro y el ícono de compartir sobre un disco rgba(0,0,0,0.6) (a 60 % el crema daba 4,48:1, por eso 62 %).
-  { ...t('nextClassCardForeground', 'charcoal', 'frase con foto: texto crema sobre el velo del 62 % y el punto más claro de la foto'), bgLiteral: { hex: '#0D0F10', over: '#FFFFFF', alpha: 0.62 } },
+  // Tarjeta de frases con foto: velo oscuro #0D0F10 UNIFORME del 74 % sobre el punto más claro de la foto (gris 255); el texto va en crema, el resaltado en un
+  // marcador de cobre claro con texto oscuro y el ícono de compartir sobre un disco rgba(0,0,0,0.6). (El 74 % es el mínimo con el que el cobre claro de la letra llega a 4,5:1; a 62 % daba 2,97:1.)
+  { ...t('nextClassCardForeground', 'charcoal', 'frase con foto: texto crema sobre el velo del 74 % y el punto más claro de la foto'), bgLiteral: { hex: '#0D0F10', over: '#FFFFFF', alpha: 0.74 } },
   t('charcoal', 'charcoalAccentLight', 'frase con foto: texto oscuro sobre el marcador de cobre claro'),
   // Ícono de compartir SIN círculo visible: crema directo sobre la foto con el velo del 62 % (peor caso: gris 255), mínimo 3:1; al presionar, sobre el círculo sólido nextClassCardPressed.
-  { ...ui('nextClassCardForeground', 'charcoal', 'frase con foto: ícono de compartir crema sin círculo, sobre el velo del 62 % y el punto más claro de la foto'), bgLiteral: { hex: '#0D0F10', over: '#FFFFFF', alpha: 0.62 } },
+  { ...ui('nextClassCardForeground', 'charcoal', 'frase con foto: ícono de compartir crema sin círculo, sobre el velo del 74 % y el punto más claro de la foto'), bgLiteral: { hex: '#0D0F10', over: '#FFFFFF', alpha: 0.74 } },
   ui('nextClassCardForeground', 'nextClassCardPressed', 'frase con foto: ícono de compartir crema sobre el círculo sólido al presionar'),
-  // EXCEPCIÓN ACEPTADA (Pía, 2026-11-14; reemplaza a la del resaltado en cobre claro, 2,13:1 del 2026-11-08): la frase y sus dos comillas en cobre medio #B98250 (charcoalAccent) sobre la foto con el velo
-  // del 62 %. Peor punto (gris 255, igual a 320, 360 y 412 dp): 1,64:1; con la foto media (gris 128) 3,46:1; con la más oscura (gris 0) 6,05:1. Las palabras resaltadas van en crema (4,82:1, el par de arriba).
-  { ...t('charcoalAccent', 'charcoal', 'frase con foto: letra y comillas en cobre #B98250 sobre el velo del 62 % y el punto más claro de la foto (EXCEPCIÓN ACEPTADA)'), bgLiteral: { hex: '#0D0F10', over: '#FFFFFF', alpha: 0.62 }, accepted: { value: 1.64, date: '2026-11-14', by: 'Pía' } },
-  { ...t('charcoalAccent', 'charcoal', 'frase con foto: letra en cobre #B98250 sobre el velo del 62 % y el punto MÁS OSCURO de la foto (gris 0)'), bgLiteral: { hex: '#0D0F10', over: '#000000', alpha: 0.62 } },
+  // Corrección de contraste (2026-12-02; retira la EXCEPCIÓN ACEPTADA de Pía del 2026-11-14, 1,64:1): la frase y sus dos comillas en cobre claro #E8B781 (medalCopperLight) sobre la foto con el velo del 74 %, el MÍNIMO que llega a 4,5:1
+  // en el peor punto (gris 255, igual a 320, 360 y 412 dp): 4,65:1; con la foto media (gris 128) 7,68:1; con la más oscura (gris 0) 10,81:1. Las palabras resaltadas van en crema (7,53:1, el par de arriba).
+  { ...t('medalCopperLight', 'charcoal', 'frase con foto: letra y comillas en cobre claro #E8B781 sobre el velo del 74 % y el punto más claro de la foto'), bgLiteral: { hex: '#0D0F10', over: '#FFFFFF', alpha: 0.74 } },
+  { ...t('medalCopperLight', 'charcoal', 'frase con foto: letra en cobre claro #E8B781 sobre el velo del 74 % y el punto MÁS OSCURO de la foto (gris 0)'), bgLiteral: { hex: '#0D0F10', over: '#000000', alpha: 0.74 } },
   // Tarjeta "Progreso mensual" (decisión (v), ajuste del 2026-11-15): el MISMO fondo de cobre oscuro de Medallas (degradado #754522 → #8B5E34 con brillo) con TODO el texto en crema; barra como la
   // de Medallas (relleno medalProgress sobre la pista café); cápsula "Plan ilimitado" de carbón con texto crema y borde de cobre claro. Reemplaza al cobre claro con letra oscura. Vale igual a 320, 360 y 412 dp.
   t('nextClassCardForeground', '#85552f', 'progreso mensual: título y número (crema) sobre el brillo del extremo izquierdo'),
