@@ -16,7 +16,7 @@ import type {
 import { MedalBadge } from '@/components/MedalBadge';
 import { DailyQuoteCard, QUOTE_LOOK, type QuoteLook } from '@/components/home/DailyQuoteCard';
 import { NEXT_CLASS_LOOK, NextClassCard, type NextClassLook } from '@/components/home/NextClassCard';
-import { OwnBirthdayCardNew, UpcomingBirthdaysSectionNew } from '@/components/home/BirthdayCardsNew';
+import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';
 import { WodTodayCard, getFirstName } from '@/components/home/ConditionalCards';
 import { PendingContractBanner, PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';
 import { MonthlyProgressCard } from '@/components/home/MonthlyProgressCard';
@@ -413,7 +413,7 @@ function HomeViewInner({
         </View>
 
         <View style={[styles.surface, { backgroundColor: colors.cream }]}>
-        {isOwnBirthdayToday ? <OwnBirthdayCardNew name={user.name} /> : null}
+        {isOwnBirthdayToday ? <OwnBirthdayCardV3 name={user.name} /> : null}
 
         {hasBoxMembership === false ? (
           <NoBoxCard onPress={() => events.onJoinBox()} />
@@ -473,7 +473,7 @@ function HomeViewInner({
           screenWidth={medalsWidth}
         />
 
-        {hasBoxMembership && birthdays.length > 0 ? <UpcomingBirthdaysSectionNew birthdays={birthdays} /> : null}
+        {hasBoxMembership && birthdays.length > 0 ? <UpcomingBirthdaysSectionV3 birthdays={birthdays} /> : null}
         </View>
       </ScrollView>
 

@@ -81,7 +81,7 @@ import { NOTICE_BODY_COLOR } from '@/components/ui/noticeBannerSpec';
 import { useColors } from '@/hooks/useColors';
 
 /**
- * CUMPLEAÑOS V3 (pedidos 54 a 57), en el estilo de Inicio de claro fijo. Por ahora solo se ven en "Estados de Inicio (dev)" → "Ver avisos", junto al diseño actual (BirthdayCardsNew.tsx, el de Inicio real); NO están conectados a Inicio.
+ * CUMPLEAÑOS V3 (pedidos 54 a 57), en el estilo de Inicio de claro fijo. Conectados a Inicio real (pedido 59; HomeView) con las mismas condiciones y datos de antes, y también en "Estados de Inicio (dev)" → "Ver avisos" y "Todos los avisos". Reemplazan a BirthdayCardsNew.tsx, que se retiró.
  * Mismos datos de siempre (nombre y día/mes; nunca edad ni año; los menores llegan del servidor solo con su primer nombre). Sin botones y sin sombras. El avatar usa iniciales: UpcomingBirthday no trae foto.
  * Todos los dibujos (globos, banderín, torta del banderín y destellos) son decorativos: no los lee el lector de pantalla y van dentro de un contenedor con pointerEvents="none".
  */

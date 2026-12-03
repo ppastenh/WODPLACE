@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AnnouncementCard } from '@/components/AnnouncementModal';
-import { OwnBirthdayCardNew, UpcomingBirthdaysSectionNew } from '@/components/home/BirthdayCardsNew';
+import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';
 import { NoBoxCard } from '@/components/home/NoBoxCard';
 import { PendingContractBanner, PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';
 import { AVISO, DEMO_ANNOUNCEMENT, birthdayIn, planDemo } from '@/components/home/devHomeStates';
@@ -12,7 +12,7 @@ import { RADIUS } from '@/constants/radius';
 
 /**
  * "TODOS LOS AVISOS" (solo desarrollo; pedidos 51 y 52): todos los avisos de Inicio juntos, uno debajo del otro y en el orden en que aparecen en Inicio, con datos de ejemplo y un rótulo pequeño con su nombre, con el diseño FINAL
- * (letra reducida y borde por tipo, decisión (ae)). Dibuja los MISMOS componentes que usa Inicio. No toca la lógica real ni ningún archivo sensible. Nadie lo importa fuera de DevHomeScreen, que solo se carga con __DEV__: no llega a producción.
+ * (letra reducida y borde por tipo, decisión (ae); cumpleaños V3, decisión (aa)). Dibuja los MISMOS componentes que usa Inicio. No toca la lógica real ni ningún archivo sensible. Nadie lo importa fuera de DevHomeScreen, que solo se carga con __DEV__: no llega a producción.
  */
 
 function Tag({ text }: { text: string }) {
@@ -29,7 +29,7 @@ export function DevTodosAvisosView() {
         <Text style={[styles.title, { color: colors.foreground }]}>Todos los avisos (dev) · datos inventados</Text>
         <View style={styles.stack}>
           <Tag text="1. Cumpleaños propio" />
-          <OwnBirthdayCardNew name="Camila Rojas" />
+          <OwnBirthdayCardV3 name="Camila Rojas" />
           <Tag text="2. Sin box" />
           <NoBoxCard onPress={noop} />
           <Tag text="3. Aviso del plan: te quedan N clases" />
@@ -43,7 +43,7 @@ export function DevTodosAvisosView() {
           <Tag text="7. Aviso fijo del box (con imagen)" />
           <PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT} onPress={noop} />
           <Tag text="8. Próximos cumpleaños" />
-          <UpcomingBirthdaysSectionNew birthdays={[birthdayIn('Valentina Soto', 0), birthdayIn('Matías Pérez Rojas', 3), birthdayIn('Ana López', 9)]} />
+          <UpcomingBirthdaysSectionV3 birthdays={[birthdayIn('Valentina Soto', 0), birthdayIn('Matías Pérez Rojas', 3), birthdayIn('Ana López', 9)]} />
           <Tag text="9. Ventana de aviso importante, paso 1 (vista previa)" />
           <View style={[styles.scrim, { backgroundColor: colors.charcoal }]}>
             <AnnouncementCard announcement={{ ...AVISO, imageUrl: null }} confirming={false} onRequestClose={noop} onConfirm={noop} onBack={noop} />

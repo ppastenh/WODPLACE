@@ -14,7 +14,6 @@ import colorsModule from '../../artifacts/wodplace/constants/colors';
 import { readLayout, readLines } from '../../artifacts/wodplace/components/home/layoutEvents';
 import { monthlyProgressA11yLabel, monthlyProgressBarValue } from '../../artifacts/wodplace/components/home/monthlyProgressText';
 import { PHOTO_GRAYS, minVeilFor, quoteContrast } from '../../artifacts/wodplace/components/home/quoteCopper';
-import { birthdayRowA11yLabel, dayLabelOf, firstNameOf, initialsOf } from '../../artifacts/wodplace/components/home/birthdayNewSpec';
 import { CATALOG_WOD_IDS, WOD_A11Y_HINT, blocksVisible, formatLabelOf, isCatalogWodId, timeCapLabelOf, todayKeyInChile, wodCardView, wodNameFontSize, wodStatusFrom, wodSummaryOf } from '../../artifacts/wodplace/components/home/wodCardModel';
 import { NOBOX_TEXTURE_ALPHA, noBoxColors, noBoxMeasure } from '../../artifacts/wodplace/components/home/noBoxCardColors';
 import { WOD_TEXTURE_ALPHA, wodColors, wodMeasure } from '../../artifacts/wodplace/components/home/wodCardColors';
@@ -1829,17 +1828,17 @@ describe('Avisos y tarjetas condicionales de Inicio: ConditionalCards.tsx y el m
   const view = home('HomeView.tsx');
   const avisos = home('DevAvisosView.tsx');
 
-  it('las tarjetas condicionales viven en ConditionalCards.tsx (las de cumpleaños, desde el pedido 46, en BirthdayCardsNew.tsx) y HomeView las usa con LAS MISMAS condiciones de antes (la condición sigue en HomeView; aquí solo se dibujan)', () => {
+  it('las tarjetas condicionales viven en ConditionalCards.tsx (las de cumpleaños, desde el pedido 59, en BirthdayCardsV3.tsx) y HomeView las usa con LAS MISMAS condiciones de antes (la condición sigue en HomeView; aquí solo se dibujan)', () => {
     for (const name of ['WodTodayCard', 'getFirstName']) assert.ok(cards.includes('export function ' + name + '('), name + ' no está exportada');
     for (const gone of ['OwnBirthdayCard', 'PlanNoticeCard', 'PendingContractCard', 'PinnedAvisoCard', 'UpcomingBirthdaysSection']) assert.ok(!cards.includes(gone), gone + ' (diseño anterior, borrado en el pedido 51) sigue en ConditionalCards.tsx');
     for (const name of ['PlanNoticeBanner', 'PendingContractBanner', 'PinnedAvisoBanner']) assert.ok(view.includes('<' + name + ' '), 'HomeView no usa ' + name + ' (pedido 50: los banners nuevos reemplazaron a las tarjetas)');
     for (const old of ['<PlanNoticeCard ', '<PendingContractCard ', '<PinnedAvisoCard ']) assert.ok(!view.includes(old), 'HomeView todavía usa ' + old);
     for (const cond of [
-      '{isOwnBirthdayToday ? <OwnBirthdayCardNew name={user.name} /> : null}',
+      '{isOwnBirthdayToday ? <OwnBirthdayCardV3 name={user.name} /> : null}',
       '{hasActivePlan && nearPlanLimit ? <PlanNoticeBanner plan={myPlan!} /> : null}',
       '{hasBoxMembership && hasPendingContract ? <PendingContractBanner onPress={() => events.onOpenContracts()} /> : null}',
       '{hasBoxMembership && pinnedPush ? <PinnedAvisoBanner announcement={pinnedPush} onPress={events.onOpenPinnedAviso} /> : null}',
-      '{hasBoxMembership && birthdays.length > 0 ? <UpcomingBirthdaysSectionNew birthdays={birthdays} /> : null}',
+      '{hasBoxMembership && birthdays.length > 0 ? <UpcomingBirthdaysSectionV3 birthdays={birthdays} /> : null}',
     ]) assert.ok(view.includes(cond), 'cambió una condición de HomeView: ' + cond);
     for (const moved of ['pinnedAvisoCard', 'noticeCard', 'ownBirthdayCard', 'styles.wodCard', 'birthdaySection', 'Tienes un contrato pendiente', 'Próximos cumpleaños', 'Feliz cumpleaños']) assert.ok(!view.includes(moved), 'quedó en HomeView: ' + moved);
   });
@@ -1864,7 +1863,7 @@ describe('Avisos y tarjetas condicionales de Inicio: ConditionalCards.tsx y el m
   it('"Ver avisos" no llama al servidor ni a la base y no toca lo sensible: el canje de código es falso y los textos de la alerta del box aprobado son los de home.tsx', () => {
     // todos los módulos que nombra el archivo entre comillas simples: los alias de la app (@/...) y react / react-native
     const imports = [...avisos.matchAll(/'(@\/[^']+|react(?:-native)?)'/g)].map((m) => m[1]!);
-    const allowed = ['react', 'react-native', '@/components/AnnouncementModal', '@/components/JoinBoxModal', '@/components/home/ConditionalCards', '@/components/home/NoticeBanners', '@/components/home/NoBoxCard', '@/components/home/WodCard', '@/components/home/wodCardModel', '@/components/home/BirthdayCardsNew', '@/components/home/BirthdayCardsV3', '@/components/home/birthdayV3Spec', '@/components/home/devHomeStates', '@/hooks/useColors', '@/constants/typography', '@/constants/spacing', '@/constants/radius'];
+    const allowed = ['react', 'react-native', '@/components/AnnouncementModal', '@/components/JoinBoxModal', '@/components/home/ConditionalCards', '@/components/home/NoticeBanners', '@/components/home/NoBoxCard', '@/components/home/WodCard', '@/components/home/wodCardModel', '@/components/home/BirthdayCardsV3', '@/components/home/birthdayV3Spec', '@/components/home/devHomeStates', '@/hooks/useColors', '@/constants/typography', '@/constants/spacing', '@/constants/radius'];
     assert.deepEqual(imports.filter((i) => !allowed.includes(i)), [], 'DevAvisosView importa algo fuera de la lista: nada de red, cuenta ni almacenamiento');
     assert.ok(avisos.includes('const fakeRedeemFor = (mode: FakeMode): Redeem =>') && avisos.includes('onRedeem={fakeRedeemFor(fakeMode)}'));
     const real = app('app/home.tsx');
@@ -1972,61 +1971,42 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
   });
 });
 
-describe('Cumpleaños nuevos (BirthdayCardsNew.tsx, pedido 45): solo en "Ver avisos", junto al diseño actual', () => {
-  const homeF = (f: string) => readFileSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url), 'utf8');
-  const card = homeF('BirthdayCardsNew.tsx');
-  const spec = homeF('birthdayNewSpec.ts');
-  const code = (src: string) => src.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*')).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
-
-  it('cumpleaños propio: cobre oscuro (navActiveTextSmall #8B5E34), radio 16, relleno 16; círculo de 40 dp con contorno crema de 1,5 dp e ícono de regalo de 20; título Inter Bold 13 (2 líneas) y subtítulo Inter Regular 11 (decisión (ae)), los dos en crema; borde arena de 1,5 dp; sin degradado, sombra ni opacidad; no es un botón', () => {
-    for (const line of ['OWN_RADIUS = 16', 'OWN_PADDING = 16', 'OWN_ICON_CIRCLE = 40', 'OWN_ICON_CIRCLE_BORDER = 1.5', 'OWN_ICON_SIZE = 20', 'OWN_TITLE_SIZE = 13', 'OWN_TITLE_MAX_LINES = 2', 'OWN_SUBTITLE_SIZE = 11', 'OWN_TITLE_LINE = 18', 'OWN_SUBTITLE_LINE = 16']) assert.ok(spec.includes(line), line);
-    assert.equal(light.navActiveTextSmall, '#8B5E34');
-    assert.ok(card.includes('{ backgroundColor: colors.navActiveTextSmall, borderColor }') && card.includes('borderColor: colors.nextClassCardForeground') && card.includes('borderWidth: AVISO_BORDER_WIDTH }'));
-    assert.ok(card.includes("ownTitle: { fontSize: OWN_TITLE_SIZE, lineHeight: OWN_TITLE_LINE, fontFamily: 'Inter_700Bold' }") && card.includes("ownSubtitle: { fontSize: OWN_SUBTITLE_SIZE, lineHeight: OWN_SUBTITLE_LINE, fontFamily: 'Inter_400Regular' }"));
-    assert.ok(card.includes('numberOfLines={OWN_TITLE_MAX_LINES}'));
-    assert.equal((card.match(/color: colors\.nextClassCardForeground/g) ?? []).length >= 2, true, 'título y subtítulo en crema');
-    assert.ok(!/LinearGradient|shadow|elevation|opacity|Pressable|onPress/i.test(card), 'degradado, sombra, opacidad o botón en los cumpleaños nuevos');
-    assert.ok(card.includes('const subtitle = \'Que tengas un gran entrenamiento hoy\';') && card.includes('`¡Feliz cumpleaños, ${firstNameOf(name)}!`'), 'los textos de siempre');
+describe('Cumpleaños V3 CONECTADOS a Inicio real (pedido 59; decisión (aa)): mismas condiciones y datos, y el diseño anterior retirado', () => {
+  const homeF = (f: string) => readFileSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const view = homeF('HomeView.tsx');
+  it('HomeView usa BirthdayCardsV3 con LAS MISMAS condiciones y datos de antes (propio solo si hoy es su cumpleaños; lista solo con box y cumpleaños), y ya no usa el diseño anterior', () => {
+    assert.ok(view.includes("import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';"));
+    assert.ok(view.includes('{isOwnBirthdayToday ? <OwnBirthdayCardV3 name={user.name} /> : null}'), 'propio: misma condición y mismo dato');
+    assert.ok(view.includes('{hasBoxMembership && birthdays.length > 0 ? <UpcomingBirthdaysSectionV3 birthdays={birthdays} /> : null}'), 'lista: misma condición y mismos datos');
+    assert.ok(!/OwnBirthdayCardNew|UpcomingBirthdaysSectionNew|BirthdayCardsNew/.test(view), 'HomeView todavía usa el diseño anterior');
   });
-  it('próximos cumpleaños: mismo título de sección; lista en tarjeta grafito (radio 16, relleno horizontal 16); filas de 56 dp mínimo; avatar de 36 dp en cobre con iniciales #18191A Inter SemiBold 11; título de sección 16; nombre 13 crema en una línea con "…"; día 11 con espaciado 1 en #BDB6A8; "Hoy" con contorno cobre de 1 dp, radio 999 y regalo de 14; separador de 1 dp #2E2F35 salvo tras la última', () => {
-    for (const line of ['LIST_RADIUS = 16', 'LIST_PADDING_H = 16', 'ROW_MIN_HEIGHT = 56', 'AVATAR_SIZE = 36', 'AVATAR_TEXT_SIZE = 11', 'NAME_SIZE = 13', 'DATE_SIZE = 11', 'SECTION_TITLE_SIZE = 16', 'DATE_SPACING = 1', 'TODAY_ICON_SIZE = 14', 'TODAY_BORDER = 1', 'SEPARATOR_WIDTH = 1']) assert.ok(spec.includes(line), line);
-    assert.ok(card.includes('>Próximos cumpleaños</Text>') && card.includes("sectionTitle: { fontSize: SECTION_TITLE_SIZE, fontFamily: 'Anton_400Regular' }"), 'el título de siempre, a 16 sp');
-    assert.ok(card.includes('{ backgroundColor: colors.nextClassCard, borderColor }') && card.includes('list: { borderRadius: LIST_RADIUS, paddingHorizontal: LIST_PADDING_H, borderWidth: AVISO_BORDER_WIDTH }'));
-    assert.ok(card.includes("avatarText: { fontSize: AVATAR_TEXT_SIZE, fontFamily: 'Inter_600SemiBold' }") && card.includes('{ backgroundColor: colors.charcoalAccent }') && card.includes('{ color: colors.nextClassCard }'));
-    assert.ok(card.includes("name: { flex: 1, fontSize: NAME_SIZE, fontFamily: 'Inter_600SemiBold' }") && card.includes('numberOfLines={1} ellipsizeMode="tail"'));
-    assert.ok(card.includes("date: { fontSize: DATE_SIZE, letterSpacing: DATE_SPACING, fontFamily: 'Inter_600SemiBold' }") && card.includes('{ color: NOTICE_BODY_COLOR }'));
-    assert.ok(card.includes("borderWidth: TODAY_BORDER, borderRadius: 999") && card.includes('borderColor: colors.charcoalAccent') && card.includes('<Feather name="gift" size={TODAY_ICON_SIZE} color={colors.charcoalAccentLight} />') && card.includes('{ color: colors.charcoalAccentLight }'));
-    assert.ok(card.includes('!last && { borderBottomWidth: SEPARATOR_WIDTH, borderBottomColor: colors.nextClassCardPressed }'), 'separador solo entre filas');
-    assert.equal(light.nextClassCardPressed, '#2E2F35');
-    assert.deepEqual(code(card).match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano en BirthdayCardsNew.tsx');
-    assert.deepEqual(code(spec).match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano en birthdayNewSpec.ts');
-    assert.ok(!/LinearGradient|shadow|elevation|opacity|Pressable|onPress/i.test(card), 'sin botones, sombras ni opacidad');
+  it('BirthdayCardsNew.tsx y birthdayNewSpec.ts se retiraron y NADA los importa (ni en la app ni en las pruebas); el tipo de borde "cumple" también', () => {
+    for (const f of ['BirthdayCardsNew.tsx', 'birthdayNewSpec.ts']) assert.ok(!existsSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url)), f + ' sigue existiendo');
+    const dirs = ['components/home', 'components/ui', 'components', 'app'];
+    for (const d of dirs) {
+      for (const f of readdirSync(new URL('../../artifacts/wodplace/' + d + '/', import.meta.url))) {
+        if (!/\.tsx?$/.test(f)) continue;
+        const t = readFileSync(new URL('../../artifacts/wodplace/' + d + '/' + f, import.meta.url), 'utf8');
+        assert.ok(!/BirthdayCardsNew|birthdayNewSpec|OwnBirthdayCardNew|UpcomingBirthdaysSectionNew/.test(t.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')), d + '/' + f + ' importa o usa los cumpleaños anteriores');
+      }
+    }
+    assert.ok(!homeF('avisoBorderSpec.ts').includes("'cumple'"), 'el tipo de borde cumple quedó sin uso');
+    assert.ok(!homeF('ConditionalCards.tsx').includes('Feliz cumpleaños'), 'el diseño más antiguo de cumpleaños sigue en ConditionalCards.tsx');
   });
-  it('mismos datos de siempre (nombre y día/mes; NUNCA edad ni año), mismos textos: iniciales, "12 NOV" y la frase del lector de pantalla "[Nombre], cumpleaños [hoy / 12 de noviembre]"', () => {
-    assert.equal(initialsOf('Matías Pérez Rojas'), 'MR');
-    assert.equal(initialsOf('Ana'), 'A');
-    assert.equal(initialsOf('  '), '?');
-    assert.equal(firstNameOf('Camila Rojas'), 'Camila');
-    assert.equal(firstNameOf(''), 'Atleta');
-    assert.equal(dayLabelOf(11, 12), '12 NOV');
-    assert.equal(dayLabelOf(2, 29), '29 FEB');
-    assert.equal(birthdayRowA11yLabel({ name: 'Ana López', month: 11, day: 12, daysUntil: 3 }), 'Ana López, cumpleaños 12 de noviembre');
-    assert.equal(birthdayRowA11yLabel({ name: 'Valentina Soto', month: 11, day: 9, daysUntil: 0 }), 'Valentina Soto, cumpleaños hoy');
-    assert.ok(!/\bbirthdate\b|\bage\b|\bedad\b|\byear\b|\bgetAge\b|(?<![a-zñáéíóú])año(?![a-zñáéíóú])/i.test(code(card) + code(spec)), 'edad o año en los cumpleaños nuevos');
-    assert.ok(card.includes('accessibilityElementsHidden importantForAccessibility="no-hide-descendants"') && card.includes('accessibilityLabel={birthdayRowA11yLabel(birthday)}'), 'iniciales decorativas y fila leída completa');
-
-    assert.ok(!homeF('ConditionalCards.tsx').includes('Feliz cumpleaños'), 'el diseño anterior de cumpleaños sigue en ConditionalCards.tsx');
-  });
-  it('ESTÁN conectados a Inicio (HomeView usa los dos con las mismas condiciones y los mismos datos; ya no usa el diseño anterior) y "Ver avisos" muestra el anterior junto al actual: propio con nombre corto y largo; próximos con 1 persona, 3 personas con una de "Hoy" y un nombre muy largo', () => {
-    const view = homeF('HomeView.tsx');
-    assert.ok(view.includes("import { OwnBirthdayCardNew, UpcomingBirthdaysSectionNew } from '@/components/home/BirthdayCardsNew';"));
-    assert.ok(!view.includes('<OwnBirthdayCard ') && !view.includes('<UpcomingBirthdaysSection '), 'HomeView todavía usa el diseño anterior de cumpleaños');
-    for (const f of ['ConditionalCards.tsx']) assert.ok(!/BirthdayCardsNew|birthdayNewSpec/.test(homeF(f)), f + ' no depende de los cumpleaños nuevos');
+  it('"Ver avisos" y "Todos los avisos" muestran el diseño V3 (propio con nombre corto, largo y muy largo; lista con 1 persona, 3 con una de "Hoy" y un nombre muy largo; y la lista dentro de un Inicio de ejemplo)', () => {
     const avisos = homeF('DevAvisosView.tsx');
-    assert.equal((avisos.match(/<OwnBirthdayCardNew /g) ?? []).length, 2);
-    assert.equal((avisos.match(/<UpcomingBirthdaysSectionNew /g) ?? []).length, 3);
-    for (const piece of ['<OwnBirthdayCardNew name="Anastasia-Valentina Rojas" />', "birthdayIn('Valentina Soto', 0)", "birthdayIn('Isabella Fernanda Contreras Valenzuela de la Rosa', 2)"]) assert.ok(avisos.includes(piece), piece);
-    assert.ok(!avisos.includes('<OwnBirthdayCard ') && !avisos.includes('<UpcomingBirthdaysSection '), 'Ver avisos todavía muestra el diseño anterior de cumpleaños');
+    assert.equal((avisos.match(/<OwnBirthdayCardV3 /g) ?? []).length, 3);
+    assert.equal((avisos.match(/<UpcomingBirthdaysSectionV3 /g) ?? []).length, 4);
+    for (const piece of ['<OwnBirthdayCardV3 name="Anastasia-Valentina Rojas" />', '<OwnBirthdayCardV3 name="María José Fernanda Contreras Valenzuela" />', "birthdayIn('Valentina Soto', 0)", "birthdayIn('Isabella Fernanda Contreras Valenzuela de la Rosa', 2)", 'La lista dentro de un Inicio de ejemplo']) assert.ok(avisos.includes(piece), piece);
+    assert.ok(!/OwnBirthdayCardNew|UpcomingBirthdaysSectionNew/.test(avisos), 'Ver avisos todavía muestra el diseño anterior');
+    const todos = homeF('DevTodosAvisosView.tsx');
+    assert.ok(todos.includes('<OwnBirthdayCardV3 ') && todos.includes('<UpcomingBirthdaysSectionV3 ') && !/BirthdayCardsNew|OwnBirthdayCardNew|UpcomingBirthdaysSectionNew/.test(todos));
+  });
+  it('mismos datos de siempre: nunca edad ni año; los menores llegan del servidor solo con su primer nombre y su autorización no cambia (el servidor y app/home.tsx no se tocan)', () => {
+    const t = homeF('BirthdayCardsV3.tsx') + homeF('birthdayV3Spec.ts');
+    assert.ok(!/\bbirthdate\b|\bage\b|\bedad\b|\byear\b|\bgetAge\b|birthYear/i.test(t.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')), 'edad o año en los cumpleaños');
+    const home = readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8');
+    assert.ok(!/BirthdayCards|OwnBirthdayCard|UpcomingBirthdaysSection/.test(home), 'app/home.tsx no se toca');
   });
 });
 
@@ -2366,23 +2346,21 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
   const palette = light as unknown as Record<string, string>;
   const r2 = (n: number) => Math.round(n * 100) / 100;
 
-  it('el borde de cada tipo es un token de la paleta (cumpleaños en arena = el token accent, #F0D9A8, sin crear ni cambiar colores) y mide 1,5 dp en todos', () => {
-    assert.deepEqual(AVISO_KIND_TOKEN, { contrato: 'charcoalAccent', fijo: 'nextClassCardForeground', plan: 'charcoalAccentLight', sinbox: 'charcoalMuted', cumple: 'accent' });
-    assert.deepEqual((['contrato', 'fijo', 'plan', 'sinbox', 'cumple'] as const).map((k) => avisoBorderColor(k, palette)), ['#B98250', '#F6F1E8', '#C79A6B', '#A29E94', '#F0D9A8']);
+  it('el borde de cada tipo es un token de la paleta (sin crear ni cambiar colores) y mide 1,5 dp en todos', () => {
+    assert.deepEqual(AVISO_KIND_TOKEN, { contrato: 'charcoalAccent', fijo: 'nextClassCardForeground', plan: 'charcoalAccentLight', sinbox: 'charcoalMuted' });
+    assert.deepEqual((['contrato', 'fijo', 'plan', 'sinbox'] as const).map((k) => avisoBorderColor(k, palette)), ['#B98250', '#F6F1E8', '#C79A6B', '#A29E94']);
     assert.equal(AVISO_BORDER_WIDTH, 1.5);
-    for (const [f, kind] of [['components/ui/NoticeBanner.tsx', 'kind'], ['components/home/NoBoxCard.tsx', "'sinbox'"], ['components/home/BirthdayCardsNew.tsx', "'cumple'"]] as const) {
+    for (const [f, kind] of [['components/ui/NoticeBanner.tsx', 'kind'], ['components/home/NoBoxCard.tsx', "'sinbox'"]] as const) {
       assert.ok(app(f).includes('avisoBorderColor(' + kind), f + ' no toma su borde del tipo');
     }
     const wrappers = app('components/home/NoticeBanners.tsx');
     assert.ok(wrappers.includes('kind="contrato"') && wrappers.includes('kind="fijo"') && wrappers.includes('kind="plan"'));
   });
-  it('MEDIDO: el borde de cada tipo contra el fondo de su tarjeta llega a 3:1 (contrato 5,34, aviso fijo 15,65, plan 6,93, sin box 6,59; cumpleaños arena 4,05 contra su peor fondo, la tarjeta cobre oscuro del propio cumpleaños)', () => {
+  it('MEDIDO: el borde de cada tipo contra el fondo de su tarjeta llega a 3:1 (contrato 5,34, aviso fijo 15,65, plan 6,93, sin box 6,59)', () => {
     const med = Object.fromEntries(avisoBorderContrasts(palette).map((c) => [c.kind, [r2(c.worst), c.ok]]));
-    assert.deepEqual(med, { contrato: [5.34, true], fijo: [15.65, true], plan: [6.93, true], sinbox: [6.59, true], cumple: [4.05, true] });
-    assert.ok(ratio(palette.accent!, palette.nextClassCard!) >= 3, 'arena contra la lista de próximos cumpleaños');
-    assert.ok(ratio(palette.accent!, palette.navActiveTextSmall!) >= 3, 'arena contra la tarjeta del cumpleaños propio');
+    assert.deepEqual(med, { contrato: [5.34, true], fijo: [15.65, true], plan: [6.93, true], sinbox: [6.59, true] });
   });
-  it('MEDIDO: los textos con sus tamaños nuevos siguen llegando a 4,5:1 sobre su fondo (banners, sin box, cumpleaños, ventana)', () => {
+  it('MEDIDO: los textos con sus tamaños nuevos siguen llegando a 4,5:1 sobre su fondo (banners, sin box, ventana)', () => {
     const c = noBoxColors(light);
     const pares: [string, string, string][] = [
       ['banner título 13', palette.nextClassCardForeground!, palette.nextClassCard!],
@@ -2392,12 +2370,6 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
       ['rótulo IMPORTANTE 11', palette.charcoalAccentLight!, palette.nextClassCard!],
       ['sin box título 20', c.primary, c.background],
       ['sin box subtítulo 11', c.secondary, c.background],
-      ['cumpleaños propio título 13', palette.nextClassCardForeground!, palette.navActiveTextSmall!],
-      ['cumpleaños propio subtítulo 11', palette.nextClassCardForeground!, palette.navActiveTextSmall!],
-      ['próximos: nombre 13', palette.nextClassCardForeground!, palette.nextClassCard!],
-      ['próximos: fecha 11', '#BDB6A8', palette.nextClassCard!],
-      ['próximos: Hoy 11', palette.charcoalAccentLight!, palette.nextClassCard!],
-      ['próximos: iniciales 11', palette.nextClassCard!, palette.charcoalAccent!],
       ['título de sección 16', palette.foreground!, palette.cream!],
       ['ventana título 18', c.primary, c.background],
       ['ventana cuerpo 12', c.primary, c.background],
@@ -2414,17 +2386,16 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
     assert.ok(nobox.includes('fontSize: 20, lineHeight: 24') && nobox.includes('fontSize: 11, lineHeight: 17') && nobox.includes("buttonText: { flexShrink: 1, fontSize: 15, lineHeight: 20, textAlign: 'center',"), 'botón de Sin box: texto de 15 sp que pasa a dos líneas centradas'); assert.ok(!/numberOfLines/.test(nobox.slice(nobox.indexOf('styles.button,'), nobox.indexOf('</Pressable>'))), 'el texto del botón de Sin box no tiene tope de líneas (sin puntos suspensivos)'); assert.ok(nobox.includes('minHeight: 48') && nobox.includes('Ingresar código de invitación'), 'alto mínimo de 48 dp y texto sin cambio');
     const spec = readFileSync(new URL('../../artifacts/wodplace/components/ui/noticeBannerSpec.ts', import.meta.url), 'utf8');
     assert.ok(spec.includes('NOTICE_LABEL_SIZE = 11'), 'el rótulo IMPORTANTE no cambia');
-    for (const f of ['components/AnnouncementModal.tsx', 'components/home/NoBoxCard.tsx', 'components/home/BirthdayCardsNew.tsx', 'components/ui/NoticeBanner.tsx']) {
+    for (const f of ['components/AnnouncementModal.tsx', 'components/home/NoBoxCard.tsx', 'components/ui/NoticeBanner.tsx']) {
       for (const m of app(f).matchAll(/fontSize: (\d+)\b/g)) assert.ok(Number(m[1]) >= 11 || /devBadgeText/.test(app(f).slice(Math.max(0, m.index! - 40), m.index!)), `${f}: letra de ${m[1]} sp (mínimo 11)`);
     }
-    for (const line of ['_SIZE = 13', '_SIZE = 11', 'SECTION_TITLE_SIZE = 16']) assert.ok(app('components/home/birthdayNewSpec.ts').includes(line), line);
   });
   it('el mecanismo de ajuste (desplazamiento de letra y elección de borde) ya no existe y "Todos los avisos" solo muestra los avisos con el diseño final, sin chips de letra ni de borde', () => {
     for (const f of ['components/home/avisoLookSpec.ts', 'components/home/AvisoLookContext.ts']) assert.ok(!existsSync(new URL('../../artifacts/wodplace/' + f, import.meta.url)), f + ' sigue existiendo');
-    for (const f of ['components/AnnouncementModal.tsx', 'components/home/NoBoxCard.tsx', 'components/home/BirthdayCardsNew.tsx', 'components/ui/NoticeBanner.tsx', 'components/home/DevTodosAvisosView.tsx']) assert.ok(!/AvisoLook|avisoLook|avisoSize|avisoLine|avisoBorderPlan|look\.step/.test(app(f)), f + ' conserva algo del ajuste');
+    for (const f of ['components/AnnouncementModal.tsx', 'components/home/NoBoxCard.tsx', 'components/ui/NoticeBanner.tsx', 'components/home/DevTodosAvisosView.tsx']) assert.ok(!/AvisoLook|avisoLook|avisoSize|avisoLine|avisoBorderPlan|look\.step/.test(app(f)), f + ' conserva algo del ajuste');
     const v = home('DevTodosAvisosView.tsx');
     assert.ok(!/Letra de los avisos|Letra: −|Borde de los avisos|franja por tipo|sin borde|Chip|useState/.test(v.replace(/\/\*\*[\s\S]*?\*\//g, '')), 'chips de ajuste en "Todos los avisos"');
-    const order = ['<OwnBirthdayCardNew ', '<NoBoxCard ', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 5', '<PendingContractBanner ', '<PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }}', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT}', '<UpcomingBirthdaysSectionNew ', 'confirming={false}', 'confirming onRequestClose'];
+    const order = ['<OwnBirthdayCardV3 ', '<NoBoxCard ', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 5', '<PendingContractBanner ', '<PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }}', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT}', '<UpcomingBirthdaysSectionV3 ', 'confirming={false}', 'confirming onRequestClose'];
     let at = -1;
     for (const piece of order) {
       const i = v.indexOf(piece);
@@ -2618,13 +2589,12 @@ describe('cumpleaños V3 (pedidos 54 a 57): componentes aparte, solo en "Ver avi
     assert.ok(!/OWN_TEXT_RESERVE|OWN_TEXT_PADDING_RIGHT/.test(t + read('components/home/birthdayV3Spec.ts')), 'el texto ya no reserva espacio a la derecha');
     assert.ok(/ownTextCol: \{ flex: 1, gap: 2 \}/.test(t), 'el texto usa el ancho completo');
   });
-  it('Inicio real NO cambia: solo "Ver avisos" importa los componentes V3, y Inicio sigue usando BirthdayCardsNew', () => {
+  it('V3 está CONECTADO a Inicio real: HomeView lo importa (junto con "Ver avisos" y "Todos los avisos"), app/home.tsx no se toca y el servidor tampoco', () => {
     const files = readdirSync(new URL('../../artifacts/wodplace/components/home/', import.meta.url)).filter((f) => /\.tsx?$/.test(f));
     const quienes = files.filter((f) => /BirthdayCardsV3|birthdayV3/.test(read('components/home/' + f))).sort();
-    assert.deepEqual(quienes, ['BirthdayCardsV3.tsx', 'DevAvisosView.tsx', 'birthdayV3ArtData.ts', 'birthdayV3Spec.ts']);
+    assert.deepEqual(quienes, ['BirthdayCardsV3.tsx', 'DevAvisosView.tsx', 'DevTodosAvisosView.tsx', 'HomeView.tsx', 'birthdayV3ArtData.ts', 'birthdayV3Spec.ts']);
     assert.ok(!/BirthdayCardsV3|birthdayV3/.test(read('app/home.tsx')));
-    assert.ok(/UpcomingBirthdaysSectionNew|OwnBirthdayCardNew/.test(read('components/home/HomeView.tsx')));
-    assert.ok(read('components/home/DevAvisosView.tsx').includes('Diseño V3 dentro de un Inicio de ejemplo'), 'la lista V3 también se ve sobre la superficie crema con tarjetas de alrededor');
+    assert.ok(read('components/home/DevAvisosView.tsx').includes('La lista dentro de un Inicio de ejemplo'), 'la lista V3 también se ve sobre la superficie crema con tarjetas de alrededor');
   });
 });
 

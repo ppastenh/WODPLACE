@@ -4,7 +4,7 @@ import { GLOBOS_DATA, GLOBOS_TONO } from './birthdayV3ArtData';
 
 /**
  * Medidas, colores (por token) y funciones puras de los cumpleaños V3 (pedido 54; BirthdayCardsV3.tsx). Sin React Native, para que las pruebas las lean.
- * Solo se ven en "Estados de Inicio (dev)" → "Ver avisos", junto al diseño actual (BirthdayCardsNew.tsx, que es el de Inicio real); NO están conectados a Inicio.
+ * Conectados a Inicio real (pedido 59; HomeView). Reemplazan a BirthdayCardsNew.tsx y birthdayNewSpec.ts, que se retiraron.
  * Mismos datos de siempre: nombre y día/mes; NUNCA edad ni año.
  */
 

@@ -5,7 +5,6 @@ import { JoinBoxModal } from '@/components/JoinBoxModal';
 import {
   WodTodayCard,
 } from '@/components/home/ConditionalCards';
-import { OwnBirthdayCardNew, UpcomingBirthdaysSectionNew } from '@/components/home/BirthdayCardsNew';
 import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';
 import { NoBoxCard } from '@/components/home/NoBoxCard';
 import { WodCard } from '@/components/home/WodCard';
@@ -19,7 +18,7 @@ import { RADIUS } from '@/constants/radius';
 
 /**
  * "VER AVISOS" (solo desarrollo; pedido 42): cada aviso, tarjeta o ventana de Inicio que NO se ve en un Inicio normal, con datos de ejemplo, uno debajo del otro y con su nombre, para revisarlos
- * en el teléfono sin provocarlos. Dibuja los MISMOS componentes que usa Inicio (HomeView, NoticeBanners, BirthdayCardsNew, NoBoxCard, WodCard, AnnouncementModal, JoinBoxModal); no toca la lógica real, home.tsx
+ * en el teléfono sin provocarlos. Dibuja los MISMOS componentes que usa Inicio (HomeView, NoticeBanners, BirthdayCardsV3, NoBoxCard, WodCard, AnnouncementModal, JoinBoxModal); no toca la lógica real, home.tsx
  * ni ningún archivo sensible (JoinBoxModal solo se importa para abrirlo con un canje falso). Nadie lo importa fuera de DevHomeScreen, que solo se carga con __DEV__: no llega a producción.
  */
 
@@ -130,10 +129,7 @@ export function DevAvisosView() {
         </Text>
 
         <Item n={next()} name={AVISOS_NAMES[0]} kind="Tarjeta" buttons="sin botones" when="hoy es el cumpleaños de la alumna (fecha de nacimiento, hora de Chile)">
-          <VersionLabel text="Diseño en Inicio (nombre corto y nombre largo)" />
-          <OwnBirthdayCardNew name="Camila Rojas" />
-          <OwnBirthdayCardNew name="Anastasia-Valentina Rojas" />
-          <VersionLabel text="Diseño V3 (aún no está en Inicio): nombre completo corto, largo y muy largo (puede pasar a una tercera línea)" />
+          <VersionLabel text="Diseño en Inicio: nombre completo corto, largo y muy largo (puede pasar a una tercera línea)" />
           <OwnBirthdayCardV3 name="Camila Rojas" />
           <OwnBirthdayCardV3 name="Anastasia-Valentina Rojas" />
           <OwnBirthdayCardV3 name="María José Fernanda Contreras Valenzuela" />
@@ -209,15 +205,11 @@ export function DevAvisosView() {
         </Item>
 
         <Item n={next()} name={AVISOS_NAMES[9]} kind="Sección (lista)" buttons="sin botones" when="tiene box y hay cumpleaños próximos de otros alumnos (nunca edad ni año; los menores solo con autorización del apoderado)">
-          <VersionLabel text="Diseño en Inicio (1 persona; 3 personas con una de Hoy; nombre muy largo)" />
-          <UpcomingBirthdaysSectionNew birthdays={[birthdayIn('Ana López', 9)]} />
-          <UpcomingBirthdaysSectionNew birthdays={[birthdayIn('Valentina Soto', 0), birthdayIn('Matías Pérez Rojas', 3), birthdayIn('Ana López', 9)]} />
-          <UpcomingBirthdaysSectionNew birthdays={[birthdayIn('Isabella Fernanda Contreras Valenzuela de la Rosa', 2)]} />
-          <VersionLabel text="Diseño V3 (aún no está en Inicio): 1 persona; 3 personas con una de Hoy; nombre muy largo" />
+          <VersionLabel text="Diseño en Inicio: 1 persona; 3 personas con una de Hoy; nombre muy largo" />
           <UpcomingBirthdaysSectionV3 birthdays={[birthdayIn('Ana López', 9)]} />
           <UpcomingBirthdaysSectionV3 birthdays={[birthdayIn('Valentina Soto', 0), birthdayIn('Matías Pérez Rojas', 3), birthdayIn('Ana López', 9)]} />
           <UpcomingBirthdaysSectionV3 birthdays={[birthdayIn('Isabella Fernanda Contreras Valenzuela de la Rosa', 2)]} />
-          <VersionLabel text="Diseño V3 dentro de un Inicio de ejemplo (sobre la superficie crema, con tarjetas de alrededor)" />
+          <VersionLabel text="La lista dentro de un Inicio de ejemplo (sobre la superficie crema, con tarjetas de alrededor)" />
           <View style={[styles.surfaceDemo, { backgroundColor: colors.cream }]}>
             <PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} />
             <UpcomingBirthdaysSectionV3 birthdays={[birthdayIn('Valentina Soto', 0), birthdayIn('Matías Pérez Rojas', 3), birthdayIn('Ana López', 9)]} />
