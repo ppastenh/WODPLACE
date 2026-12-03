@@ -102,3 +102,16 @@ El laurel de la tarjeta "Medallas" de Inicio (variante "relieve": dos ramas sim�
 - **Archivos de origen (NO se versionan):** `globos.svg`, `banderin.svg`, `icono-torta-banderin.svg` y `destellos-esquina.svg`, en `artifacts/wodplace/assets/images/home/referencias-diseno/` (carpeta que Git ignora).
 - **En el código:** las coordenadas, colores, grosores, opacidades y degradados están copiados tal cual a datos en `artifacts/wodplace/components/home/birthdayV3ArtData.ts` (como el laurel de Medallas): nada rastreado depende de los archivos de origen. El tono de los globos de fondo (`GLOBOS_TONO`) es un ajuste de color aprobado por Pía; el dibujo no cambia.
 - **Retirado:** la torta grande de la esquina (`torta.svg` y `torta-v2.svg`) de una versión anterior de la lista ya no se usa; sus datos se borraron del código.
+
+## `artifacts/wodplace/assets/images/home/home-fondo-sin-box.jpg`
+
+- **Uso:** fondo fijo de la tarjeta "Todavía no tienes un box" de Inicio (decisión (ac) de `DECISIONES-DISENO.md`), en lugar del grafito liso y los rombos; lo da la constante `FONDO_SIN_BOX` en `components/home/NoBoxCard.tsx`, recortado por las esquinas redondeadas de la tarjeta, detrás del texto.
+- **Foto:** "Gray concrete floor" (descripción de la página: "Descarga esta foto HD gratuita de František G. de fondo, textura, oscuro y patrón"; etiquetas: fondo, textura, oscuro, patrón, gris, grietas, abstracto, negro, pared; presentada en Texturas).
+- **Autor:** František G., https://unsplash.com/es/@fandyus
+- **Página de origen:** https://unsplash.com/es/fotos/gray-concrete-floor-XXuVXLy5gHU (publicada el 2019-12-07; datos verificados en la página el 2026-12-02: título, autor, fecha, licencia y etiquetas).
+- **Licencia:** Licencia Unsplash (uso gratuito, comercial y modificación permitidos; no exige atribución, se agradece), https://unsplash.com/es/licencia
+- **Fecha de consulta:** 2026-12-02.
+- **Original:** 2432 × 3248 px, 2.971.509 bytes (el archivo `textura2.jpg` que descargó Pía; la página no muestra las medidas del original, así que no se puede confirmar que sea idéntico a la descarga, pero el contenido, una superficie gris oscura con textura y grietas finas, coincide con el título y las etiquetas). Sin metadatos EXIF ni XMP. El original queda fuera del repositorio (ignorado por Git, como todas las texturas candidatas).
+- **Edición:** recorte de ancho completo con la proporción de la tarjeta a su tamaño máximo (2432 × 1301 px, desde y = 650, es decir del 20 % al 60 % de la altura) y reducción a 1116 × 597 px (372 × 199 dp a 3x); luego rampa GRAFITO: luminancia Y = 0,299 R + 0,587 G + 0,114 B estirada entre los percentiles 2 y 98, t = recorte(0,65 + 0,7 × (Ls − 0,5), 0, techo) y color = #0D0F10 + t × (#353535 − #0D0F10), con el techo bajado a 0,76 hasta que ningún píxel del JPEG ya codificado supere la luminancia de #353535 (peor punto real #333536); JPEG calidad 85, sin metadatos (98.890 bytes), SHA-256 `75f5ffeceb01d931ae28f155c9f54eb12ab64d4dd0f898989681ca4254c3c882`. Con ese tope el gris cálido #A29E94 del subtítulo llega a 4,6:1 en el peor punto. El script de generación NO se versiona (respaldo fuera del repositorio).
+- **Archivo:** `home-fondo-sin-box.jpg`.
+- La foto no lleva logos, texto, marcas ni personas (revisada a ojo en el recorte final).
