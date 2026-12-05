@@ -9,6 +9,7 @@
     "check:security-definer-grants": "tsx ./src/check-security-definer-grants.ts",
     "check:pressed-opacity": "tsx ./src/check-pressed-opacity.ts",
     "test:home-logic": "tsx --test ./src/test-home-logic.ts",
+    "test:class-cancellation": "tsx --test ./src/test-class-cancellation.ts",
     "test:admin-lock": "tsx --test ./src/test-admin-lock.ts",
     "test:theme": "tsx --test ./src/test-theme.ts",
     "test:dark-contrast": "tsx --test ./src/test-dark-contrast.ts",
