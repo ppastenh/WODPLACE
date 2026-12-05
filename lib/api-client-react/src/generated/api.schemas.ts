@@ -161,6 +161,19 @@ export interface ClassSessionDto {
   notes: string | null;
 }
 
+/**
+ * Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
+ * cuando el box cancela o reactiva una clase.
+ */
+export type NotificationKind = typeof NotificationKind[keyof typeof NotificationKind];
+
+
+export const NotificationKind = {
+  general: 'general',
+  class_cancelled: 'class_cancelled',
+  class_restored: 'class_restored',
+} as const;
+
 export interface Notification {
   id: string;
   userId: string;
@@ -168,6 +181,13 @@ export interface Notification {
   body: string;
   createdAt: string;
   read: boolean;
+  /**
+     * Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
+     * cuando el box cancela o reactiva una clase.
+     */
+  kind?: NotificationKind;
+  /** La clase a la que se refiere el aviso (nula en los avisos generales). */
+  sessionId?: string | null;
 }
 
 export interface NotificationUserRequest {

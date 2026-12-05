@@ -52,6 +52,7 @@ export * from './markContractReadRequest';
 export * from './movement';
 export * from './newInviteCodeResult';
 export * from './notification';
+export * from './notificationKind';
 export * from './notificationUserRequest';
 export * from './plateSpec';
 export * from './plateSpecUnit';

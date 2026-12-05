@@ -502,6 +502,12 @@ export const wodplaceNotificationsTable = pgTable(
     // NOT NULL (FK a boxes) en la tabla real de Supabase desde que Comunidad y las reservas quedaron por box; el
     // esquema no lo declaraba y por eso TODA notificación creada por el servidor fallaba al insertarse (ver ESTADO.md).
     boxId: text("box_id").notNull(),
+    // Tipo del aviso (plan de cancelación de clases, paso 2): "general" (todo lo de siempre), "class_cancelled" o
+    // "class_restored". Migración 20261205160000_class_cancellation_columns.sql. OJO: esta columna debe existir en la base
+    // ANTES de desplegar un servidor que la declare; si no, toda lectura y escritura de avisos falla.
+    kind: text("kind").notNull().default("general"),
+    // La clase a la que se refiere el aviso (nula en los generales). Sin llave foránea a propósito.
+    sessionId: text("session_id"),
   },
   (table) => [
     uniqueIndex("wodplace_notifications_user_created_idx").on(

@@ -204,7 +204,9 @@ export const ListNotificationsResponseItem = zod.object({
   "title": zod.string(),
   "body": zod.string(),
   "createdAt": zod.string(),
-  "read": zod.boolean()
+  "read": zod.boolean(),
+  "kind": zod.enum(['general', 'class_cancelled', 'class_restored']).optional().describe('Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor\ncuando el box cancela o reactiva una clase.\n'),
+  "sessionId": zod.string().nullish().describe('La clase a la que se refiere el aviso (nula en los avisos generales).')
 })
 export const ListNotificationsResponse = zod.array(ListNotificationsResponseItem)
 

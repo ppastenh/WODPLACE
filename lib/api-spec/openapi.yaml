@@ -1536,6 +1536,16 @@ components:
           type: string
         read:
           type: boolean
+        kind:
+          type: string
+          description: |
+            Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
+            cuando el box cancela o reactiva una clase.
+          enum: [general, class_cancelled, class_restored]
+        sessionId:
+          type: string
+          nullable: true
+          description: La clase a la que se refiere el aviso (nula en los avisos generales).
 
     NotificationUserRequest:
       type: object

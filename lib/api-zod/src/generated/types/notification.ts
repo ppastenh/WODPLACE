@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { NotificationKind } from './notificationKind';
 
 export interface Notification {
   id: string;
@@ -13,4 +14,11 @@ export interface Notification {
   body: string;
   createdAt: string;
   read: boolean;
+  /**
+     * Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
+     * cuando el box cancela o reactiva una clase.
+     */
+  kind?: NotificationKind;
+  /** La clase a la que se refiere el aviso (nula en los avisos generales). */
+  sessionId?: string | null;
 }
