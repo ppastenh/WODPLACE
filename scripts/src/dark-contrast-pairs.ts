@@ -260,17 +260,15 @@ export const PAIRS_LIGHT: Pair[] = [
   ui('medalCopperLight', 'navActiveTextSmall', 'progreso mensual: borde de cobre claro de la cápsula contra el peor punto del fondo (extremo derecho)'),
   ui('medalCopperLight', '#80522b', 'progreso mensual: borde de cobre claro de la cápsula contra el punto medio del degradado'),
   // NoticeBanner (pedido 43; components/ui/NoticeBanner.tsx): banner de aviso grafito #18191A (nextClassCard) y #2E2F35 (nextClassCardPressed, sólido) al presionar. Título crema, cuerpo #BDB6A8 (color nuevo, escrito a mano en
-  // noticeBannerSpec.ts), ícono, chevron y rótulo "IMPORTANTE" en cobre claro #C79A6B, contorno del círculo y franja en cobre #B98250. Vale igual a 320, 360 y 412 dp (no depende del tamaño).
+  // noticeBannerSpec.ts), ícono en cobre claro #C79A6B y contorno del círculo en cobre #B98250 (el nivel "importante", la franja, el rótulo y el chevron se retiraron con el banner del contrato, pedido 65). Vale igual a 320, 360 y 412 dp (no depende del tamaño).
   t('nextClassCardForeground', 'nextClassCard', 'banner de aviso: título (crema) sobre el grafito'),
   t('nextClassCardForeground', 'nextClassCardPressed', 'banner de aviso: título (crema) sobre el grafito presionado'),
   t('#BDB6A8', 'nextClassCard', 'banner de aviso: cuerpo (#BDB6A8) sobre el grafito'),
   t('#BDB6A8', 'nextClassCardPressed', 'banner de aviso: cuerpo (#BDB6A8) sobre el grafito presionado'),
-  t('charcoalAccentLight', 'nextClassCard', 'banner de aviso: rótulo "IMPORTANTE" (cobre claro, texto chico) sobre el grafito'),
-  t('charcoalAccentLight', 'nextClassCardPressed', 'banner de aviso: rótulo "IMPORTANTE" (cobre claro, texto chico) sobre el grafito presionado'),
-  ui('charcoalAccentLight', 'nextClassCard', 'banner de aviso: ícono y chevron (cobre claro) sobre el grafito'),
-  ui('charcoalAccentLight', 'nextClassCardPressed', 'banner de aviso: ícono y chevron (cobre claro) sobre el grafito presionado'),
-  ui('charcoalAccent', 'nextClassCard', 'banner de aviso: contorno del círculo del ícono y franja de cobre sobre el grafito'),
-  ui('charcoalAccent', 'nextClassCardPressed', 'banner de aviso: contorno del círculo del ícono y franja de cobre sobre el grafito presionado'),
+  ui('charcoalAccentLight', 'nextClassCard', 'banner de aviso: ícono (cobre claro) sobre el grafito'),
+  ui('charcoalAccentLight', 'nextClassCardPressed', 'banner de aviso: ícono (cobre claro) sobre el grafito presionado'),
+  ui('charcoalAccent', 'nextClassCard', 'banner de aviso: contorno del círculo del ícono sobre el grafito'),
+  ui('charcoalAccent', 'nextClassCardPressed', 'banner de aviso: contorno del círculo del ícono sobre el grafito presionado'),
   // Tarjeta del WOD (decisión (ab); components/home/WodCard.tsx y wodCardColors.ts): grafito #18191A y #2E2F35 sólido al presionar, superficie interna #232428 (mezcla 50 % de los dos), crema, gris cálido charcoalMuted #A29E94,
   // cobre #B98250 (rayo, bordes de etiquetas y de la flecha), cobre claro #C79A6B (rótulo, borde de la tarjeta especial, "Registrado" y texto de la cápsula "SOLO HOY") y cápsula de cobre muy oscuro (cobre al 20 % sobre el grafito).
   // Rombos del moleteado: crema al 5 % (peor punto sobre el grafito: bgLiteral); al presionar la textura se apaga. Vale igual a 320, 360 y 412 dp.
@@ -413,6 +411,16 @@ export const PAIRS_LIGHT: Pair[] = [
   t('creamMuted', 'warningBackgroundPressed', 'etiqueta del aviso importante presionado'),
   t('accentForeground', 'accent', 'WOD de hoy y frase'),
   t('accentForeground', 'accentPressed', 'WOD de hoy presionado'),
+  // Tarjeta "Contrato pendiente" destacada (pedido 63 a 65; contractPendingV2Spec.ts). Fondo interior #18191A a #0D0F10 (presionado #232428 sólido); etiqueta = cobre oscuro #754522 al 40 % sobre #18191A (#3D2B1D); halo = cobre claro al 18 % sobre #18191A (#383029).
+  t('medalCopperLight', '#3d2b1d', 'contrato destacado: IMPORTANTE (cobre luminoso) sobre la cápsula'),
+  t('nextClassCardForeground', '#383029', 'contrato destacado: título (crema) sobre el punto más claro del halo'),
+  t('#BDB6A8', '#383029', 'contrato destacado: descripción (gris cálido) sobre el punto más claro del halo'),
+  t('nextClassCardForeground', 'nextClassCard', 'contrato destacado: título (crema) sobre el grafito'),
+  t('#BDB6A8', 'nextClassCard', 'contrato destacado: descripción sobre el grafito'),
+  ui('medalCopperLight', 'nextClassCard', 'contrato destacado: ícono de documento (cobre luminoso) sobre el grafito'),
+  t('nextClassCardForeground', '#232428', 'contrato destacado presionado: título (crema) sobre #232428'),
+  t('#BDB6A8', '#232428', 'contrato destacado presionado: descripción sobre #232428'),
+  ui('medalCopperLight', '#232428', 'contrato destacado presionado: ícono sobre #232428'),
   // Lista "Próximos cumpleaños" V3 (pedido 57): tarjeta durazno #F2E0D0, texto #18191A y #4C3D33, "Hoy" crema sobre #754522, torta crema sobre la parte superior del banderín (#A86C3C, mínimo 3:1) e iniciales sobre #B98250.
   t('nextClassCard', 'birthdayListBg', 'cumpleaños V3: título y nombres sobre el fondo de la lista (13,7:1)'),
   t('birthdayListMuted', 'birthdayListBg', 'cumpleaños V3: subtítulo y fechas sobre el fondo de la lista (8,1:1)'),

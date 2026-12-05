@@ -7,9 +7,10 @@ import {
 } from '@/components/home/ConditionalCards';
 import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';
 import { NoBoxCard } from '@/components/home/NoBoxCard';
+import { ContractPendingCardV2 } from '@/components/home/ContractPendingCardV2';
 import { WodCard } from '@/components/home/WodCard';
 import { todayKeyInChile, wodCardView, type WodInput } from '@/components/home/wodCardModel';
-import { PendingContractBanner, PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';
+import { PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';
 import { AVISO, DEMO_ANNOUNCEMENT, birthdayIn, planDemo } from '@/components/home/devHomeStates';
 import { useColors } from '@/hooks/useColors';
 import { FONT_SIZE } from '@/constants/typography';
@@ -165,8 +166,12 @@ export function DevAvisosView() {
         </Item>
 
         <Item n={next()} name={AVISOS_NAMES[5]} kind="Tarjeta (toda es un botón)" buttons="1 botón: abre Contratos Activos" when="tiene box, tiene un contrato pendiente de leer y aceptar y la cuenta no es de personal del box">
-          <VersionLabel text="Diseño en Inicio (importante, presionable)" />
-          <PendingContractBanner onPress={simulated('Aquí se abriría Contratos Activos.')} />
+          <VersionLabel text="Diseño en Inicio (destacado y presionable; flecha en círculo al medio)" />
+          <ContractPendingCardV2 onPress={simulated('Aquí se abriría Contratos Activos.')} />
+          <VersionLabel text="En un contenedor de 320 dp de ancho" />
+          <View style={styles.width320}>
+            <ContractPendingCardV2 onPress={simulated('Aquí se abriría Contratos Activos.')} />
+          </View>
         </Item>
 
         <Item n={next()} name={AVISOS_NAMES[6]} kind="Tarjeta" buttons="sin botones (la imagen y el texto no se tocan)" when="tiene box y el box publicó un aviso 'push' (el más reciente se queda fijo aunque ya lo haya leído)">
@@ -213,7 +218,7 @@ export function DevAvisosView() {
           <View style={[styles.surfaceDemo, { backgroundColor: colors.cream }]}>
             <PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} />
             <UpcomingBirthdaysSectionV3 birthdays={[birthdayIn('Valentina Soto', 0), birthdayIn('Matías Pérez Rojas', 3), birthdayIn('Ana López', 9)]} />
-            <PendingContractBanner onPress={simulated('Aquí se abriría Contratos Activos.')} />
+            <ContractPendingCardV2 onPress={simulated('Aquí se abriría Contratos Activos.')} />
           </View>
         </Item>
 
@@ -237,6 +242,7 @@ const styles = StyleSheet.create({
   itemMeta: { fontSize: FONT_SIZE.xs, fontFamily: 'Inter_600SemiBold', lineHeight: 16 },
   itemBody: { gap: 11, marginTop: SPACING.sm },
   versionLabel: { fontSize: FONT_SIZE.xs, fontFamily: 'Inter_700Bold', marginTop: SPACING.xs2 },
+  width320: { width: 320, maxWidth: '100%' },
   surfaceDemo: { borderRadius: RADIUS.xl, paddingVertical: SPACING.xl, gap: 11 },
   modeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   modeChip: { borderRadius: RADIUS.full, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },

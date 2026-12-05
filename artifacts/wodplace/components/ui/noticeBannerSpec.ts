@@ -1,23 +1,18 @@
 /**
- * Medidas y colores de NoticeBanner (pedido 43): UNA pieza para los banners de aviso de Inicio (contrato pendiente, aviso fijo del box y aviso del plan). Datos puros (sin React Native) para que las pruebas
+ * Medidas y colores de NoticeBanner (pedido 43): UNA pieza para los banners de aviso de Inicio (aviso fijo del box y aviso del plan; el contrato pendiente tiene su propia tarjeta, contractPendingV2Spec.ts). Datos puros (sin React Native) para que las pruebas
  * midan el contraste con los mismos valores que dibuja el componente. Todos los colores son tokens de la paleta clara de Inicio, salvo el del cuerpo (NOTICE_BODY_COLOR), que es el único color nuevo.
  */
 export const NOTICE_RADIUS = 16; // RADIUS.lg
 export const NOTICE_PADDING = 16; // SPACING.xl
 /** Borde sólido de 1,5 dp del color de cada tipo de aviso (avisoBorderSpec.ts; decisión (ae)). */
 export const NOTICE_BORDER_WIDTH = 1.5;
-export const NOTICE_STRIPE_WIDTH = 3;
 export const NOTICE_ICON_CIRCLE = 32;
 export const NOTICE_ICON_CIRCLE_BORDER = 1.5;
 export const NOTICE_ICON_SIZE = 18;
-export const NOTICE_CHEVRON_SIZE = 20;
 /** Letra reducida (decisión (ae)): título 13 sp y cuerpo 12 sp, los dos con interlineado de 18. */
 export const NOTICE_TITLE_SIZE = 13;
 export const NOTICE_BODY_SIZE = 12;
 export const NOTICE_LINE_HEIGHT = 18;
-export const NOTICE_LABEL_SIZE = 11;
-export const NOTICE_LABEL_SPACING = 1;
-export const NOTICE_LABEL_TEXT = 'IMPORTANTE';
 export const NOTICE_IMAGE_RADIUS = 10; // RADIUS.md
 /** Texto del cuerpo (gris cálido claro). No existe como token: se pidió exactamente este valor. */
 export const NOTICE_BODY_COLOR = '#BDB6A8';
@@ -33,4 +28,3 @@ export const NOTICE_TOKENS = {
   copperLight: 'charcoalAccentLight', // #C79A6B: ícono, chevron y rótulo
 } as const;
 
-export type NoticeLevel = 'importante' | 'info';

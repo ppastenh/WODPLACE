@@ -18,7 +18,8 @@ import { DailyQuoteCard, QUOTE_LOOK, type QuoteLook } from '@/components/home/Da
 import { NEXT_CLASS_LOOK, NextClassCard, type NextClassLook } from '@/components/home/NextClassCard';
 import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';
 import { WodTodayCard, getFirstName } from '@/components/home/ConditionalCards';
-import { PendingContractBanner, PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';
+import { ContractPendingCardV2 } from '@/components/home/ContractPendingCardV2';
+import { PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';
 import { MonthlyProgressCard } from '@/components/home/MonthlyProgressCard';
 import { LevelStreakCards } from '@/components/home/LevelStreakCards';
 import { PrHighlightCard } from '@/components/home/PrHighlightCard';
@@ -434,7 +435,7 @@ function HomeViewInner({
 
         <DailyQuoteCard quote={quote} onShare={events.onShareQuote} look={quoteLook} />
 
-        {hasBoxMembership && hasPendingContract ? <PendingContractBanner onPress={() => events.onOpenContracts()} /> : null}
+        {hasBoxMembership && hasPendingContract ? <ContractPendingCardV2 onPress={() => events.onOpenContracts()} /> : null}
 
         {hasBoxMembership && pinnedPush ? <PinnedAvisoBanner announcement={pinnedPush} onPress={events.onOpenPinnedAviso} /> : null}
 

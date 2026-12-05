@@ -3,7 +3,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AnnouncementCard } from '@/components/AnnouncementModal';
 import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';
 import { NoBoxCard } from '@/components/home/NoBoxCard';
-import { PendingContractBanner, PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';
+import { ContractPendingCardV2 } from '@/components/home/ContractPendingCardV2';
+import { PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';
 import { AVISO, DEMO_ANNOUNCEMENT, birthdayIn, planDemo } from '@/components/home/devHomeStates';
 import { useColors } from '@/hooks/useColors';
 import { FONT_SIZE } from '@/constants/typography';
@@ -37,7 +38,7 @@ export function DevTodosAvisosView() {
           <Tag text="4. Aviso del plan: plan por vencer" />
           <PlanNoticeBanner plan={planDemo({ classesRemaining: 5, daysUntilRenewal: 3 })} />
           <Tag text="5. Contrato pendiente" />
-          <PendingContractBanner onPress={noop} />
+          <ContractPendingCardV2 onPress={noop} />
           <Tag text="6. Aviso fijo del box (sin imagen)" />
           <PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }} onPress={noop} />
           <Tag text="7. Aviso fijo del box (con imagen)" />

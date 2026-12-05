@@ -26,10 +26,11 @@ import { AVISO_BORDER_WIDTH, AVISO_KIND_TOKEN, avisoBorderColor, avisoBorderCont
 import * as ART from '../../artifacts/wodplace/components/home/birthdayV3ArtData';
 import { GLOBOS_DATA, GLOBOS_VIEWBOX } from '../../artifacts/wodplace/components/home/birthdayV3ArtData';
 import * as V3 from '../../artifacts/wodplace/components/home/birthdayV3Spec';
+import * as CV2 from '../../artifacts/wodplace/components/home/contractPendingV2Spec';
 import { NOTICE_BODY_COLOR as V3_SUBTITLE_COLOR } from '../../artifacts/wodplace/components/ui/noticeBannerSpec';
 import { planNoticeLines } from '../../artifacts/wodplace/components/home/planNoticeModel';
 import { COPPER_TEXTURE_RAMP } from '../../artifacts/wodplace/components/home/copperSurface';
-import { contrastRatio as ratio } from '../../artifacts/wodplace/components/home/colorMath';
+import { contrastRatio as ratio, contrastRatio, mixHex } from '../../artifacts/wodplace/components/home/colorMath';
 import { progressColors, progressMeasure, progressPasses } from '../../artifacts/wodplace/components/home/progressColors';
 import { levelStreakColors, levelStreakMeasure, levelStreakPasses } from '../../artifacts/wodplace/components/home/levelStreakColors';
 import {
@@ -1839,12 +1840,12 @@ describe('Avisos y tarjetas condicionales de Inicio: ConditionalCards.tsx y el m
   it('las tarjetas condicionales viven en ConditionalCards.tsx (las de cumpleaños, desde el pedido 59, en BirthdayCardsV3.tsx) y HomeView las usa con LAS MISMAS condiciones de antes (la condición sigue en HomeView; aquí solo se dibujan)', () => {
     for (const name of ['WodTodayCard', 'getFirstName']) assert.ok(cards.includes('export function ' + name + '('), name + ' no está exportada');
     for (const gone of ['OwnBirthdayCard', 'PlanNoticeCard', 'PendingContractCard', 'PinnedAvisoCard', 'UpcomingBirthdaysSection']) assert.ok(!cards.includes(gone), gone + ' (diseño anterior, borrado en el pedido 51) sigue en ConditionalCards.tsx');
-    for (const name of ['PlanNoticeBanner', 'PendingContractBanner', 'PinnedAvisoBanner']) assert.ok(view.includes('<' + name + ' '), 'HomeView no usa ' + name + ' (pedido 50: los banners nuevos reemplazaron a las tarjetas)');
+    for (const name of ['PlanNoticeBanner', 'ContractPendingCardV2', 'PinnedAvisoBanner']) assert.ok(view.includes('<' + name + ' '), 'HomeView no usa ' + name + ' (pedido 50: los banners nuevos reemplazaron a las tarjetas)');
     for (const old of ['<PlanNoticeCard ', '<PendingContractCard ', '<PinnedAvisoCard ']) assert.ok(!view.includes(old), 'HomeView todavía usa ' + old);
     for (const cond of [
       '{isOwnBirthdayToday ? <OwnBirthdayCardV3 name={user.name} /> : null}',
       '{hasActivePlan && nearPlanLimit ? <PlanNoticeBanner plan={myPlan!} /> : null}',
-      '{hasBoxMembership && hasPendingContract ? <PendingContractBanner onPress={() => events.onOpenContracts()} /> : null}',
+      '{hasBoxMembership && hasPendingContract ? <ContractPendingCardV2 onPress={() => events.onOpenContracts()} /> : null}',
       '{hasBoxMembership && pinnedPush ? <PinnedAvisoBanner announcement={pinnedPush} onPress={events.onOpenPinnedAviso} /> : null}',
       '{hasBoxMembership && birthdays.length > 0 ? <UpcomingBirthdaysSectionV3 birthdays={birthdays} /> : null}',
     ]) assert.ok(view.includes(cond), 'cambió una condición de HomeView: ' + cond);
@@ -1871,7 +1872,7 @@ describe('Avisos y tarjetas condicionales de Inicio: ConditionalCards.tsx y el m
   it('"Ver avisos" no llama al servidor ni a la base y no toca lo sensible: el canje de código es falso y los textos de la alerta del box aprobado son los de home.tsx', () => {
     // todos los módulos que nombra el archivo entre comillas simples: los alias de la app (@/...) y react / react-native
     const imports = [...avisos.matchAll(/'(@\/[^']+|react(?:-native)?)'/g)].map((m) => m[1]!);
-    const allowed = ['react', 'react-native', '@/components/AnnouncementModal', '@/components/JoinBoxModal', '@/components/home/ConditionalCards', '@/components/home/NoticeBanners', '@/components/home/NoBoxCard', '@/components/home/WodCard', '@/components/home/wodCardModel', '@/components/home/BirthdayCardsV3', '@/components/home/birthdayV3Spec', '@/components/home/devHomeStates', '@/hooks/useColors', '@/constants/typography', '@/constants/spacing', '@/constants/radius'];
+    const allowed = ['react', 'react-native', '@/components/AnnouncementModal', '@/components/JoinBoxModal', '@/components/home/ConditionalCards', '@/components/home/NoticeBanners', '@/components/home/NoBoxCard', '@/components/home/WodCard', '@/components/home/wodCardModel', '@/components/home/BirthdayCardsV3', '@/components/home/birthdayV3Spec', '@/components/home/ContractPendingCardV2', '@/components/home/contractPendingV2Spec', '@/components/home/devHomeStates', '@/hooks/useColors', '@/constants/typography', '@/constants/spacing', '@/constants/radius'];
     assert.deepEqual(imports.filter((i) => !allowed.includes(i)), [], 'DevAvisosView importa algo fuera de la lista: nada de red, cuenta ni almacenamiento');
     assert.ok(avisos.includes('const fakeRedeemFor = (mode: FakeMode): Redeem =>') && avisos.includes('onRedeem={fakeRedeemFor(fakeMode)}'));
     const real = app('app/home.tsx');
@@ -1914,13 +1915,13 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
 
   it('medidas (decisión (ae)): radio 16, relleno 16, borde sólido de 1,5 dp del color del tipo, círculo de 32 dp con contorno de 1,5 dp, ícono de 18, título 13 / cuerpo 12 (interlineado 18) / rótulo 11 con espaciado 1, franja de 3 dp, imagen con radio 10', () => {
     for (const line of [
-      'NOTICE_RADIUS = 16', 'NOTICE_PADDING = 16', 'NOTICE_BORDER_WIDTH = 1.5', 'NOTICE_STRIPE_WIDTH = 3', 'NOTICE_ICON_CIRCLE = 32', 'NOTICE_ICON_CIRCLE_BORDER = 1.5',
-      'NOTICE_ICON_SIZE = 18', 'NOTICE_TITLE_SIZE = 13', 'NOTICE_BODY_SIZE = 12', 'NOTICE_LINE_HEIGHT = 18', 'NOTICE_LABEL_SIZE = 11', 'NOTICE_LABEL_SPACING = 1', 'NOTICE_IMAGE_RADIUS = 10', "NOTICE_LABEL_TEXT = 'IMPORTANTE'", "NOTICE_BODY_COLOR = '#BDB6A8'",
+      'NOTICE_RADIUS = 16', 'NOTICE_PADDING = 16', 'NOTICE_BORDER_WIDTH = 1.5', 'NOTICE_ICON_CIRCLE = 32', 'NOTICE_ICON_CIRCLE_BORDER = 1.5',
+      'NOTICE_ICON_SIZE = 18', 'NOTICE_TITLE_SIZE = 13', 'NOTICE_BODY_SIZE = 12', 'NOTICE_LINE_HEIGHT = 18', 'NOTICE_IMAGE_RADIUS = 10', "NOTICE_BODY_COLOR = '#BDB6A8'",
     ]) assert.ok(spec.includes(line), line);
     assert.ok(!spec.includes('NOTICE_BORDER_ALPHA_HEX') && !banner.includes('NOTICE_BORDER_ALPHA_HEX'), 'el borde ya no es translúcido');
     assert.equal(NOTICE_BORDER_W, AVISO_BORDER_WIDTH, 'el borde del banner y el de las demás tarjetas miden lo mismo');
     assert.ok(banner.includes("title: { fontSize: NOTICE_TITLE_SIZE, lineHeight: NOTICE_LINE_HEIGHT, fontFamily: 'Inter_600SemiBold' }") && banner.includes("body: { fontSize: NOTICE_BODY_SIZE, lineHeight: NOTICE_LINE_HEIGHT, fontFamily: 'Inter_400Regular' }"));
-    assert.ok(banner.includes("label: { fontSize: NOTICE_LABEL_SIZE, letterSpacing: NOTICE_LABEL_SPACING, fontFamily: 'Inter_600SemiBold' }"));
+    assert.ok(!/NOTICE_LABEL|NOTICE_STRIPE|NOTICE_CHEVRON|NoticeLevel/.test(banner + spec), 'el rótulo, la franja y el chevron se retiraron con el banner del contrato');
   });
   it('colores: solo tokens de la paleta (grafito, presionado sólido, crema, cobre y cobre claro) y UN color nuevo, el del cuerpo; sin hex escritos a mano en el componente y sin opacidad en el presionado', () => {
     const code = (src: string) => src.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*')).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
@@ -1934,30 +1935,25 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
     assert.equal(light.charcoalAccentLight, '#C79A6B');
     assert.equal(light.nextClassCardForeground, '#F6F1E8');
   });
-  it("level 'importante': franja sólida de 3 dp en el borde izquierdo Y el rótulo \"IMPORTANTE\" (no depende solo del color); level 'info': ni franja ni rótulo; con onPress: chevron y presionado a #2E2F35 sólido", () => {
-    assert.ok(banner.includes('{important ? <View pointerEvents="none" style={[styles.stripe, { backgroundColor: colors.charcoalAccent }]} /> : null}'), 'la franja de 3 dp del contrato se conserva');
-    assert.ok(banner.includes('{important ? <Text style={[styles.label, { color: colors.charcoalAccentLight }]}>{NOTICE_LABEL_TEXT}</Text> : null}'));
-    assert.ok(banner.includes("const important = level === 'importante';"));
-    assert.ok(banner.includes("stripe: { position: 'absolute', top: 0, bottom: 0, left: 0, width: NOTICE_STRIPE_WIDTH }"));
-    assert.ok(banner.includes('{onPress && !showArrow ? (') && banner.includes('name="chevron-right"') && banner.includes('accessibilityRole="button"'));
+  it("sin nivel \"importante\" (se retiró con el banner del contrato): ni franja, ni rótulo \"IMPORTANTE\", ni chevron; con onPress: la flecha pequeña de Inicio y presionado a #2E2F35 sólido", () => {
+    assert.ok(!/important|stripe|styles\.label|chevron|level/i.test(banner.split('\n').filter((l) => !l.trim().startsWith('*') && !l.trim().startsWith('/*') && !l.trim().startsWith('//')).join('\n').replace(/importantForAccessibility/g, '')), 'quedan restos del nivel importante, la franja, el rótulo o el chevron');
+    assert.ok(banner.includes('const showArrow = !!onPress;') && banner.includes('accessibilityRole="button"'));
     assert.ok(banner.includes('pressed ? colors.nextClassCardPressed : colors.nextClassCard'));
     assert.ok(banner.includes('{image ? (') && banner.includes('borderRadius={NOTICE_IMAGE_RADIUS}'), 'la imagen va bajo el texto, a todo el ancho de la tarjeta');
     assert.equal(360 - 40 - 3 - 32, 285, 'ancho de la imagen en una pantalla de 360 dp (borde de 1,5 dp)');
     assert.ok(spec.includes('noticeImageWidth = (screenWidth: number): number => screenWidth - 40 - 2 * NOTICE_BORDER_WIDTH - 2 * NOTICE_PADDING;'));
   });
-  it('los tres avisos en la pieza nueva: el contrato es importante y presionable (mismo destino), el aviso del box y el del plan son info; los textos y reglas son los de siempre (planNoticeLines) y con dos reglas van las dos líneas en la misma tarjeta', () => {
-    assert.ok(wrappers.includes('level="importante"') && wrappers.includes('kind="contrato"') && wrappers.includes('onPress={onPress}') && wrappers.includes('title="Tienes un contrato pendiente de leer y aceptar"'));
-    assert.ok(wrappers.includes('body="Toca aquí para revisarlo en Contratos Activos. Mientras esté pendiente, no podrás hacer nuevas reservas."'));
-    assert.ok(wrappers.includes('level="info"\n      kind="fijo"\n      icon="bell"') && wrappers.includes('bodyMaxLines={4}') && wrappers.includes('image={announcement.imageUrl}'));
-    assert.ok(wrappers.includes('const lines = planNoticeLines(plan);') && wrappers.includes('<NoticeBanner level="info" kind="plan" icon="alert-circle" title={lines} />'), 'aviso del plan: todas las líneas como título');
+  it('los dos avisos en la pieza NoticeBanner (el contrato pendiente tiene su propia tarjeta): el aviso del box y el del plan; los textos y reglas son los de siempre (planNoticeLines) y con dos reglas van las dos líneas en la misma tarjeta', () => {
+    assert.ok(!/PendingContractBanner|Tienes un contrato pendiente|Toca aquí para revisarlo|level=|arrow\n/.test(wrappers), 'quedan restos del banner anterior del contrato');
+    assert.ok(wrappers.includes('kind="fijo"\n      icon="bell"') && wrappers.includes('bodyMaxLines={4}') && wrappers.includes('image={announcement.imageUrl}'));
+    assert.ok(wrappers.includes('const lines = planNoticeLines(plan);') && wrappers.includes('<NoticeBanner kind="plan" icon="alert-circle" title={lines} />'), 'aviso del plan: todas las líneas como título');
     assert.ok(!wrappers.includes('planNoticeLines(plan);\n  if (!title)') && !/body=\{body/.test(wrappers.slice(wrappers.indexOf('export function PlanNoticeBanner'))), 'ninguna línea del plan va como cuerpo (gris)');
     // dos reglas: las dos líneas con el MISMO estilo de título (crema, Inter SemiBold 15), una bajo la otra
     assert.ok(banner.includes('const titles = Array.isArray(title) ? title : [title];') && banner.includes('{titles.map((line) => ('));
     assert.equal((banner.match(/styles\.title/g) ?? []).length, 1, 'un solo estilo de título para todas las líneas');
-    assert.ok(banner.includes("[important ? 'Importante' : null, ...titles, body].filter(Boolean).join('. ')"), 'el label empieza con "Importante." y lee todas las líneas');
-    // contrato: botón con pista para el lector de pantalla
+    assert.ok(banner.includes("[...titles, body].filter(Boolean).join('. ')"), 'el label lee todas las líneas');
+    // botón con pista para el lector de pantalla
     assert.ok(banner.includes('<Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress}>'));
-    assert.ok(wrappers.includes('accessibilityHint="Abre Contratos Activos"'));
     type Plan = Parameters<typeof planNoticeLines>[0];
     const plan = (over: object): Plan => ({ classesPerPeriod: 8, classesRemaining: 5, daysUntilRenewal: 20, ...over });
     assert.deepEqual(planNoticeLines(plan({ classesRemaining: 1 })), ['Te quedan 1 clase este período.']);
@@ -1969,12 +1965,12 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
     assert.deepEqual(planNoticeLines(plan({ classesRemaining: 5, daysUntilRenewal: 20 })), []);
     assert.deepEqual(planNoticeLines(plan({ classesPerPeriod: null, classesRemaining: 1, daysUntilRenewal: 20 })), [], 'un plan ilimitado no avisa por clases');
   });
-  it('CONECTADOS a Inicio real (pedido 50): HomeView usa PendingContractBanner, PinnedAvisoBanner y PlanNoticeBanner con las mismas condiciones y los mismos destinos; ninguna otra tarjeta los usa; "Ver avisos" conserva solo los ejemplos del diseño nuevo (sin las tarjetas anteriores ni rótulos REVISADO)', () => {
+  it('CONECTADOS a Inicio real (pedido 50): HomeView usa ContractPendingCardV2 (desde el pedido 65, en lugar de PendingContractBanner), PinnedAvisoBanner y PlanNoticeBanner con las mismas condiciones y los mismos destinos; ninguna otra tarjeta los usa; "Ver avisos" conserva solo los ejemplos del diseño nuevo (sin las tarjetas anteriores ni rótulos REVISADO)', () => {
     const view = homeF('HomeView.tsx');
-    assert.ok(view.includes("import { PendingContractBanner, PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';"));
+    assert.ok(view.includes("import { ContractPendingCardV2 } from '@/components/home/ContractPendingCardV2';") && view.includes("import { PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';"));
     for (const f of ['ConditionalCards.tsx', 'NextClassCard.tsx', 'MedalsCard.tsx', 'MonthlyProgressCard.tsx', 'PrHighlightCard.tsx', 'LevelStreakCards.tsx', 'DailyQuoteCard.tsx']) assert.ok(!/NoticeBanner/.test(homeF(f)), f + ' usa NoticeBanner');
     const avisos = homeF('DevAvisosView.tsx');
-    for (const tag of ['<PendingContractBanner ', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT} />', '<PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }} />', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} />', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 1 })} />']) assert.ok(avisos.includes(tag), tag);
+    for (const tag of ['<ContractPendingCardV2 ', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT} />', '<PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }} />', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} />', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 1 })} />']) assert.ok(avisos.includes(tag), tag);
     for (const gone of ['<PlanNoticeCard ', '<PendingContractCard ', '<PinnedAvisoCard ', 'REVISADO', 'SIN REVISAR', 'REVIEW[']) assert.ok(!avisos.includes(gone), 'quedó en Ver avisos: ' + gone);
   });
 });
@@ -2359,18 +2355,18 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
   const r2 = (n: number) => Math.round(n * 100) / 100;
 
   it('el borde de cada tipo es un token de la paleta (sin crear ni cambiar colores) y mide 1,5 dp en todos', () => {
-    assert.deepEqual(AVISO_KIND_TOKEN, { contrato: 'charcoalAccent', fijo: 'nextClassCardForeground', plan: 'charcoalAccentLight', sinbox: 'charcoalMuted' });
-    assert.deepEqual((['contrato', 'fijo', 'plan', 'sinbox'] as const).map((k) => avisoBorderColor(k, palette)), ['#B98250', '#F6F1E8', '#C79A6B', '#A29E94']);
+    assert.deepEqual(AVISO_KIND_TOKEN, { fijo: 'nextClassCardForeground', plan: 'charcoalAccentLight', sinbox: 'charcoalMuted' });
+    assert.deepEqual((['fijo', 'plan', 'sinbox'] as const).map((k) => avisoBorderColor(k, palette)), ['#F6F1E8', '#C79A6B', '#A29E94']);
     assert.equal(AVISO_BORDER_WIDTH, 1.5);
     for (const [f, kind] of [['components/ui/NoticeBanner.tsx', 'kind'], ['components/home/NoBoxCard.tsx', "'sinbox'"]] as const) {
       assert.ok(app(f).includes('avisoBorderColor(' + kind), f + ' no toma su borde del tipo');
     }
     const wrappers = app('components/home/NoticeBanners.tsx');
-    assert.ok(wrappers.includes('kind="contrato"') && wrappers.includes('kind="fijo"') && wrappers.includes('kind="plan"'));
+    assert.ok(wrappers.includes('kind="fijo"') && wrappers.includes('kind="plan"') && !wrappers.includes('kind="contrato"'));
   });
-  it('MEDIDO: el borde de cada tipo contra el fondo de su tarjeta llega a 3:1 (contrato 5,34, aviso fijo 15,65, plan 6,93, sin box 6,59)', () => {
+  it('MEDIDO: el borde de cada tipo contra el fondo de su tarjeta llega a 3:1 (aviso fijo 15,65, plan 6,93, sin box 6,59)', () => {
     const med = Object.fromEntries(avisoBorderContrasts(palette).map((c) => [c.kind, [r2(c.worst), c.ok]]));
-    assert.deepEqual(med, { contrato: [5.34, true], fijo: [15.65, true], plan: [6.93, true], sinbox: [6.59, true] });
+    assert.deepEqual(med, { fijo: [15.65, true], plan: [6.93, true], sinbox: [6.59, true] });
   });
   it('MEDIDO: los textos con sus tamaños nuevos siguen llegando a 4,5:1 sobre su fondo (banners, sin box, ventana)', () => {
     const c = noBoxColors(light);
@@ -2379,7 +2375,6 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
       ['banner título 13 presionado', palette.nextClassCardForeground!, palette.nextClassCardPressed!],
       ['banner cuerpo 12', '#BDB6A8', palette.nextClassCard!],
       ['banner cuerpo 12 presionado', '#BDB6A8', palette.nextClassCardPressed!],
-      ['rótulo IMPORTANTE 11', palette.charcoalAccentLight!, palette.nextClassCard!],
       ['sin box título 20', c.primary, c.background],
       ['sin box subtítulo 11', c.secondary, c.background],
       ['título de sección 16', palette.foreground!, palette.cream!],
@@ -2389,7 +2384,7 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
     ];
     for (const [nombre, fg, bg] of pares) assert.ok(ratio(fg, bg) >= 4.5, `${nombre}: ${r2(ratio(fg, bg))}:1`);
   });
-  it('tamaños finales de la letra −2 en cada componente (nunca menos de 11 sp), el rótulo IMPORTANTE y los botones sin cambio', () => {
+  it('tamaños finales de la letra −2 en cada componente (nunca menos de 11 sp) y los botones sin cambio', () => {
     const win = app('components/AnnouncementModal.tsx');
     assert.ok(/title: \{\s*fontSize: 18,\s*lineHeight: 22,/.test(win) && /body: \{\s*fontSize: 12,[\s\S]*?lineHeight: 18,/.test(win), 'ventana paso 1: 18 / 12');
     assert.ok(/confirmTitle: \{\s*fontSize: 18,\s*lineHeight: 22,/.test(win) && /confirmSubtitle: \{\s*fontSize: 11,\s*lineHeight: 17,/.test(win), 'ventana paso 2: 18 / 11');
@@ -2397,7 +2392,6 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
     const nobox = home('NoBoxCard.tsx');
     assert.ok(nobox.includes('fontSize: 20, lineHeight: 24') && nobox.includes('fontSize: 11, lineHeight: 17') && nobox.includes("buttonText: { flexShrink: 1, fontSize: 15, lineHeight: 20, textAlign: 'center',"), 'botón de Sin box: texto de 15 sp que pasa a dos líneas centradas'); assert.ok(!/numberOfLines/.test(nobox.slice(nobox.indexOf('styles.button,'), nobox.indexOf('</Pressable>'))), 'el texto del botón de Sin box no tiene tope de líneas (sin puntos suspensivos)'); assert.ok(nobox.includes('minHeight: 48') && nobox.includes('Ingresar código de invitación'), 'alto mínimo de 48 dp y texto sin cambio');
     const spec = readFileSync(new URL('../../artifacts/wodplace/components/ui/noticeBannerSpec.ts', import.meta.url), 'utf8');
-    assert.ok(spec.includes('NOTICE_LABEL_SIZE = 11'), 'el rótulo IMPORTANTE no cambia');
     for (const f of ['components/AnnouncementModal.tsx', 'components/home/NoBoxCard.tsx', 'components/ui/NoticeBanner.tsx']) {
       for (const m of app(f).matchAll(/fontSize: (\d+)\b/g)) assert.ok(Number(m[1]) >= 11 || /devBadgeText/.test(app(f).slice(Math.max(0, m.index! - 40), m.index!)), `${f}: letra de ${m[1]} sp (mínimo 11)`);
     }
@@ -2407,7 +2401,7 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
     for (const f of ['components/AnnouncementModal.tsx', 'components/home/NoBoxCard.tsx', 'components/ui/NoticeBanner.tsx', 'components/home/DevTodosAvisosView.tsx']) assert.ok(!/AvisoLook|avisoLook|avisoSize|avisoLine|avisoBorderPlan|look\.step/.test(app(f)), f + ' conserva algo del ajuste');
     const v = home('DevTodosAvisosView.tsx');
     assert.ok(!/Letra de los avisos|Letra: −|Borde de los avisos|franja por tipo|sin borde|Chip|useState/.test(v.replace(/\/\*\*[\s\S]*?\*\//g, '')), 'chips de ajuste en "Todos los avisos"');
-    const order = ['<OwnBirthdayCardV3 ', '<NoBoxCard ', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 5', '<PendingContractBanner ', '<PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }}', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT}', '<UpcomingBirthdaysSectionV3 ', 'confirming={false}', 'confirming onRequestClose'];
+    const order = ['<OwnBirthdayCardV3 ', '<NoBoxCard ', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 5', '<ContractPendingCardV2 ', '<PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }}', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT}', '<UpcomingBirthdaysSectionV3 ', 'confirming={false}', 'confirming onRequestClose'];
     let at = -1;
     for (const piece of order) {
       const i = v.indexOf(piece);
@@ -2474,6 +2468,109 @@ describe('Fondo con textura de "Todavía no tienes un box" (pedido 62; decisión
   });
 });
 
+describe('Contrato pendiente, VERSIÓN DESTACADA (ContractPendingCardV2.tsx, decisión (ag); pedidos 63 a 65): CONECTADA a Inicio real en lugar del banner anterior, que se retiró', () => {
+  const home = (f: string) => readFileSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const comp = home('ContractPendingCardV2.tsx');
+  const pal = light as unknown as Record<string, string>;
+  const c = CV2.contractV2Colors(light as unknown as CV2.ContractV2Palette);
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  it('textos aprobados, accesibilidad y medidas de la especificación', () => {
+    assert.deepEqual([CV2.TEXTS.label, CV2.TEXTS.title, CV2.TEXTS.description], ['IMPORTANTE', 'Contrato pendiente', 'Lee y acepta tu contrato para poder reservar.']);
+    assert.equal(CV2.TEXTS.a11yLabel, 'Importante. Contrato pendiente. Lee y acepta tu contrato para poder reservar.');
+    assert.equal(CV2.TEXTS.a11yHint, 'Abre Contratos Activos');
+    assert.deepEqual([CV2.CARD_RADIUS, CV2.CARD_MIN_HEIGHT, CV2.CARD_PADDING, CV2.BORDER_WIDTH], [20, 112, 16, 1.5]);
+    assert.deepEqual([CV2.HALO_SIZE, CV2.HALO_ALPHA], [80, 0.18]);
+    assert.deepEqual([CV2.STRIPE_WIDTH, CV2.STRIPE_GAP, CV2.STRIPE_ANGLE, CV2.STRIPE_ALPHA, CV2.STRIPE_FIRST_FROM_RIGHT], [14, 10, 32, 0.15, 56]);
+    assert.deepEqual([CV2.ICON_CIRCLE, CV2.ICON_RING, CV2.ICON_SIZE], [48, 1.5, 24]);
+    assert.deepEqual([CV2.SEP_WIDTH, CV2.SEP_HEIGHT, CV2.SEP_ALPHA, CV2.SEP_MARGIN, CV2.SEP_HIDE_BELOW], [1, 64, 0.35, 12, 340]);
+    assert.equal(CV2.separatorVisible(339), false);
+    assert.equal(CV2.separatorVisible(340), true);
+    assert.deepEqual([CV2.LABEL.radius, CV2.LABEL.padH, CV2.LABEL.padV, CV2.LABEL.border, CV2.LABEL.bgAlpha, CV2.LABEL.icon, CV2.LABEL.gap, CV2.LABEL.size, CV2.LABEL.spacing], [999, 9, 3, 1, 0.4, 12, 5, 11, 1]);
+    assert.deepEqual([CV2.TITLE.size, CV2.TITLE.line, CV2.TITLE.marginTop, CV2.DESCRIPTION.size, CV2.DESCRIPTION.line, CV2.DESCRIPTION.marginTop], [18, 23, 6, 13, 18, 3]);
+    assert.ok(CV2.TITLE.size >= 17, 'el título no baja de 17 sp');
+    assert.equal(CV2.ARROW_RIGHT_MARGIN, 8, 'mismo margen horizontal común de la flecha pequeña');
+  });
+  it('solo colores que ya existen: cada uno es un token de la paleta con el valor pedido (ningún hex nuevo en el componente ni en la especificación)', () => {
+    assert.deepEqual([c.carbon, c.graphite, c.surface, c.copperDeep, c.copperMid, c.copperLight, c.copperBright, c.highlight, c.cream, c.warmGray], ['#0D0F10', '#18191A', '#232428', '#754522', '#A86C3C', '#C79A6B', '#E8B781', '#FFE2B7', '#F6F1E8', '#BDB6A8']);
+    assert.deepEqual(c.edge, [{ offset: 0, color: '#754522' }, { offset: 0.2, color: '#C79A6B' }, { offset: 0.35, color: '#FFE2B7' }, { offset: 0.55, color: '#A86C3C' }, { offset: 0.75, color: '#E8B781' }, { offset: 1, color: '#754522' }]);
+    assert.equal(pal.medalCopperDeep, '#754522');
+    const code = (t: string) => t.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*')).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+    assert.deepEqual(code(comp).match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano en ContractPendingCardV2.tsx');
+    assert.deepEqual(code(home('contractPendingV2Spec.ts')).match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano en contractPendingV2Spec.ts');
+  });
+  it('MEDIDO: etiqueta 7,4:1; halo (sobre #18191A, que es su fondo real) crema 11,5 y gris 6,4 (sobre #0D0F10 darían 12,96 y 7,23, los números de la especificación); flecha en círculo; todo ≥ 4,5:1 y los íconos y bordes ≥ 3:1', () => {
+    const m = CV2.contractV2Contrasts(c);
+    assert.equal(r1(m.label), 7.4);
+    assert.equal(r2(m.haloCream), 11.5);
+    assert.equal(r2(m.haloGray), 6.42);
+    assert.equal(r2(contrastRatio(c.cream, mixHex(c.copperLight, c.carbon, CV2.HALO_ALPHA))), 12.96);
+    assert.equal(r2(contrastRatio(c.warmGray, mixHex(c.copperLight, c.carbon, CV2.HALO_ALPHA))), 7.23);
+    assert.deepEqual([m.arrow, m.arrowBorder].map(r2), [17.36, 5.93], 'flecha en círculo: crema y borde de cobre sobre el vidrio negro al 60 % sobre la franja');
+    assert.ok(m.label >= 4.5 && m.haloCream >= 4.5 && m.haloGray >= 4.5 && m.arrow >= 4.5 && m.arrowBorder >= 3);
+    assert.ok(m.titleOnGraphite >= 4.5 && m.titleOnCarbon >= 4.5 && m.descOnGraphite >= 4.5 && m.descOnCarbon >= 4.5 && m.iconOnGraphite >= 3);
+  });
+  it('MEDIDO presionado (fondo interior #232428 sólido): textos ≥ 4,5:1 e íconos ≥ 3:1', () => {
+    const m = CV2.contractV2Contrasts(c).pressed;
+    assert.deepEqual([m.title, m.description, m.label, m.icon].map(r2), [13.78, 7.69, 6.73, 8.51]);
+    assert.deepEqual([m.titleOnHalo, m.descOnHalo].map(r2), [10.04, 5.6]);
+    assert.deepEqual([m.arrow, m.arrowBorder].map(r2), [16.44, 5.61]);
+    assert.ok(m.title >= 4.5 && m.description >= 4.5 && m.label >= 4.5 && m.titleOnHalo >= 4.5 && m.descOnHalo >= 4.5);
+    assert.ok(m.icon >= 3 && m.arrow >= 4.5 && m.arrowBorder >= 3);
+  });
+  it('toda la tarjeta es UN botón (la misma frase de lectura y el mismo toque), presionado SÓLIDO sin opacidad, sin animaciones, sin Anton y sin expo-linear-gradient ni Lucide', () => {
+    assert.equal((comp.match(/<Pressable/g) ?? []).length, 1);
+    assert.ok(comp.includes('accessibilityRole="button"') && comp.includes('accessibilityLabel={TEXTS.a11yLabel}') && comp.includes('accessibilityHint={TEXTS.a11yHint}') && comp.includes('onPress={onPress}'));
+    assert.ok(comp.includes('fill={pressed ? c.surface : `url(#${id}-bg)`}'), 'presionado: el fondo interior pasa a #232428 sólido');
+    assert.ok(!/[^a-zA-Z]opacity[:=]/.test(comp.replace(/fillOpacity|stopOpacity/g, '')), 'opacidad de estilo en la tarjeta');
+    assert.ok(!/Animated|useNativeDriver|withTiming|Anton/i.test(comp), 'animación o Anton en la tarjeta');
+    assert.ok(!comp.includes('expo-linear-gradient') && !/lucide/i.test(comp), 'expo-linear-gradient o Lucide en la tarjeta (los degradados son de react-native-svg)');
+    assert.ok(comp.includes("from 'react-native-svg'") && comp.includes('name="file-text"') && comp.includes('name="alert-circle"') && !comp.includes('chevron'), 'sin el chevron');
+    assert.ok(comp.includes("fontFamily: 'Inter_700Bold'") && comp.includes("fontFamily: 'Inter_600SemiBold'") && comp.includes("fontFamily: 'Inter_400Regular'"));
+  });
+  it('todo lo decorativo (fondo, franjas, halo, borde, círculo del ícono, separador, flecha) va en Views con pointerEvents="none", accessible={false} y oculto a lectores; nunca en un Text', () => {
+    assert.ok(comp.includes("const hidden = { pointerEvents: 'none', accessible: false, importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true } as const;"));
+    assert.ok((comp.match(/\{\.\.\.hidden\}/g) ?? []).length >= 4);
+    assert.ok(!/<Text[^>]*\{\.\.\.hidden\}/.test(comp));
+    assert.ok(comp.includes('overflow: \'hidden\'') && comp.includes('minHeight: CARD_MIN_HEIGHT') && !/\bheight: CARD_MIN_HEIGHT/.test(comp), 'sin alto fijo, recorte por la tarjeta');
+    assert.ok(!/shadow|elevation/i.test(comp), 'sin sombra ni elevation');
+  });
+  it('FLECHA: el círculo pequeño de Inicio (ArrowBadge, mismo tamaño y colores) centrado en vertical en el costado derecho; EXCEPCIÓN CONSCIENTE a la esquina superior (arrowBadgeCorner) de las otras tarjetas, con su mismo margen horizontal; sin chevron ni chip', () => {
+    assert.ok(comp.includes('<ArrowBadge size={ARROW_BADGE_SMALL} borderColor={colors.charcoalAccent} backgroundColor={colors.glassBackground} arrowColor={c.cream} />'), 'mismo tamaño y colores que en las otras tarjetas');
+    assert.ok(comp.includes("arrow: { position: 'absolute', right: ARROW_RIGHT_MARGIN, top: '50%', marginTop: -ARROW_BADGE_SMALL / 2 }"), 'centrada en vertical, al costado derecho');
+    assert.ok(!/import[^;]*arrowBadgeCorner/.test(comp) && !/style={arrowBadgeCorner}/.test(comp), 'EXCEPCIÓN: esta tarjeta no usa la esquina superior');
+    // el resto de las tarjetas con la flecha pequeña SIGUEN en la esquina (la excepción es solo de esta tarjeta)
+    for (const f of ['LevelStreakCards.tsx', 'MedalsCard.tsx', 'PrHighlightCard.tsx']) assert.ok(home(f).includes('arrowBadgeCorner'), f + ' ya no usa la esquina');
+    assert.ok(readFileSync(new URL('../../artifacts/wodplace/components/ui/NoticeBanner.tsx', import.meta.url), 'utf8').includes('arrowBadgeCorner'), 'NoticeBanner ya no usa la esquina');
+    assert.ok(CV2.CIRCLE_ARROW_RESERVE > 0 && comp.includes('marginRight: CIRCLE_ARROW_RESERVE'), 'el texto reserva el espacio de la flecha');
+    const dev = home('DevAvisosView.tsx');
+    assert.ok(!/Flecha del contrato|CONTRACT_ARROW_CHIPS|ArrowMode|contractArrow/.test(dev + comp + home('contractPendingV2Spec.ts')), 'el chip y el modo de flecha se retiraron');
+    assert.equal((dev.match(/<ContractPendingCardV2 /g) ?? []).length, 3, 'la tarjeta, su copia en el contenedor de 320 dp y el vecino de la lista de cumpleaños');
+    assert.ok(dev.includes('width320') && dev.includes("width320: { width: 320, maxWidth: '100%' }"));
+  });
+  it('la advertencia del navegador "Received `false` for a non-boolean attribute `accessible`" (venía de BottomNavBar, el Svg de la pesa): ningún Svg recibe la propiedad accessible', () => {
+    const nav = readFileSync(new URL('../../artifacts/wodplace/components/BottomNavBar.tsx', import.meta.url), 'utf8');
+    assert.ok(!/<Svg[^>]*accessible/.test(nav), 'el Svg de la pesa pasa accessible al DOM');
+    for (const f of ['ContractPendingCardV2.tsx', 'BirthdayCardsV3.tsx']) assert.ok(!/<Svg[^>]*accessible/.test(home(f)), f);
+  });
+  it('CONECTADA a Inicio real: HomeView la usa con la MISMA condición, el MISMO onPress y el MISMO destino (Contratos Activos); app/home.tsx no se toca; PendingContractBanner y sus textos se retiraron y nada los usa; "Ver avisos" y "Todos los avisos" muestran la tarjeta nueva', () => {
+    const files = readdirSync(new URL('../../artifacts/wodplace/components/home/', import.meta.url)).filter((f) => /\.tsx?$/.test(f));
+    const quienes = files.filter((f) => /ContractPendingCardV2|contractPendingV2/.test(home(f))).sort();
+    assert.deepEqual(quienes, ['ContractPendingCardV2.tsx', 'DevAvisosView.tsx', 'DevTodosAvisosView.tsx', 'HomeView.tsx', 'NoticeBanners.tsx', 'contractPendingV2Spec.ts'], 'NoticeBanners.tsx solo la nombra en un comentario');
+    assert.ok(!/ContractPendingCardV2|contractPendingV2/.test(readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8')));
+    assert.ok(home('HomeView.tsx').includes('{hasBoxMembership && hasPendingContract ? <ContractPendingCardV2 onPress={() => events.onOpenContracts()} /> : null}'));
+    for (const d of ['components/home', 'components/ui', 'components', 'app']) {
+      for (const f of readdirSync(new URL('../../artifacts/wodplace/' + d + '/', import.meta.url))) {
+        if (!/\.tsx?$/.test(f)) continue;
+        const t = readFileSync(new URL('../../artifacts/wodplace/' + d + '/' + f, import.meta.url), 'utf8').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
+        assert.ok(!/PendingContractBanner|Tienes un contrato pendiente|Toca aquí para revisarlo en Contratos Activos/.test(t), d + '/' + f + ' usa el banner anterior del contrato');
+      }
+    }
+    assert.ok(!home('avisoBorderSpec.ts').includes("contrato:"), 'el tipo de borde contrato quedó sin uso');
+    assert.ok(home('DevTodosAvisosView.tsx').includes('<ContractPendingCardV2 onPress={noop} />'));
+  });
+});
+
 describe('Aviso fijo de Inicio tocable y hoja de aviso en SOLO LECTURA (decisión (af), pedido 53)', () => {
   const app = (p: string) => readFileSync(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const palette = light as unknown as Record<string, string>;
@@ -2490,9 +2587,9 @@ describe('Aviso fijo de Inicio tocable y hoja de aviso en SOLO LECTURA (decisió
   });
   it('el banner del aviso fijo es un botón con flecha pequeña de Inicio (ArrowBadge, margen común), presionado sólido, área táctil completa y la frase "Aviso del box: {texto}. Ver aviso completo"; sin onPress se dibuja como antes', () => {
     const w = app('components/home/NoticeBanners.tsx');
-    assert.ok(w.includes('onPress={onPress}') && w.includes('arrow\n') && w.includes('`Aviso del box: ${text}. Ver aviso completo`') && w.includes("[announcement.title, announcement.body].filter(Boolean).join('. ')"));
+    assert.ok(w.includes('onPress={onPress}') && w.includes('`Aviso del box: ${text}. Ver aviso completo`') && w.includes("[announcement.title, announcement.body].filter(Boolean).join('. ')"));
     assert.ok(banner.includes('<ArrowBadge size={ARROW_BADGE_SMALL} borderColor={colors.charcoalAccent} backgroundColor={colors.glassBackground} arrowColor={colors.nextClassCardForeground} />') && banner.includes('style={arrowBadgeCorner}'));
-    assert.ok(banner.includes('const showArrow = arrow && !!onPress;') && banner.includes('{onPress && !showArrow ? (') && banner.includes('accessibilityLabel={label}') && banner.includes('<Pressable accessibilityRole="button"'), 'toda la tarjeta es el botón');
+    assert.ok(banner.includes('const showArrow = !!onPress;') && banner.includes('accessibilityLabel={label}') && banner.includes('<Pressable accessibilityRole="button"'), 'toda la tarjeta es el botón');
     assert.ok(banner.includes('pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={arrowBadgeCorner}'), 'la flecha es decorativa');
     assert.ok(!/opacity/i.test(banner.replace(/NOTICE_BORDER_ALPHA/g, '')), 'sin opacidad en el banner');
     assert.ok(app('components/home/HomeView.tsx').includes('<PinnedAvisoBanner announcement={pinnedPush} onPress={events.onOpenPinnedAviso} />'));
