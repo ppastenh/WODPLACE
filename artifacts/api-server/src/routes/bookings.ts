@@ -364,6 +364,14 @@ router.post("/bookings", async (req: Request, res: Response) => {
       // for two DIFFERENT sessions the same day could both pass the daily
       // limit check below before either has inserted its row.
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId + sessionDate}))`);
+      // La revisión de "clase cancelada" de más arriba corre ANTES de esta transacción: si el box cancela la clase justo
+      // entre esa revisión y este candado, esta reserva se colaría en una clase cancelada y quedaría sin aviso. Cancelar
+      // (routes/classSessions.ts) toma el mismo candado por clase, así que aquí, ya dentro del candado, el estado es el
+      // definitivo: se vuelve a leer y se rechaza igual que arriba.
+      const lockedStatus = await tx.execute<{ status: string }>(sql`
+        SELECT status FROM public.class_sessions WHERE id = ${sessionId}
+      `);
+      if (lockedStatus.rows[0]?.status === SESSION_CANCELLED) throw new Error("SESSION_CANCELLED");
 
       const existing = await tx
         .select()
@@ -515,6 +523,10 @@ router.post("/bookings", async (req: Request, res: Response) => {
 
     res.json(CreateBookingResponse.parse(result));
   } catch (error) {
+    if (error instanceof Error && error.message === "SESSION_CANCELLED") {
+      res.status(400).json({ error: "Esta clase fue cancelada." });
+      return;
+    }
     if (error instanceof Error && error.message === "WAITLIST_FULL") {
       res.status(409).json({ code: "WAITLIST_FULL", error: "La lista de espera ya tiene 5 alumnos." });
       return;
