@@ -8,6 +8,7 @@ import {
 } from '@/components/home/ConditionalCards';
 import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';
 import { NoBoxCard } from '@/components/home/NoBoxCard';
+import { PlanNoticeV2 } from '@/components/home/PlanNoticeV2';
 import { ContractPendingCardV2 } from '@/components/home/ContractPendingCardV2';
 import { WodCard } from '@/components/home/WodCard';
 import { todayKeyInChile, wodCardView, type WodInput } from '@/components/home/wodCardModel';
@@ -25,6 +26,9 @@ import { RADIUS } from '@/constants/radius';
  */
 
 const simulated = (what: string) => () => Alert.alert('Toque simulado', what);
+/** Toques simulados de las tarjetas nuevas del plan: el plan abre Mi plan y las clases abren la Agenda. */
+const openPlan = simulated('En Inicio real te llevaría a Mi plan');
+const openAgenda = simulated('En Inicio real te llevaría a la Agenda');
 
 /** WOD de ejemplo (SOLO desarrollo; los textos de Fran, Helen y Murph son los del catálogo). */
 /** Avisos de ejemplo (SOLO desarrollo) para la ventana de aviso importante: corto, largo (se desplaza dentro) y con imagen. */
@@ -161,6 +165,10 @@ export function DevAvisosView() {
           <VersionLabel text="Diseño en Inicio (1 regla)" />
           <PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} />
           <PlanNoticeBanner plan={planDemo({ classesRemaining: 0, daysUntilRenewal: 20 })} />
+          <VersionLabel text="Versión nueva (V2, aún no está en Inicio): clases 2 (normal), 1 y 0 (urgentes); cada tarjeta abre la Agenda" />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 2, daysUntilRenewal: 20 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 0, daysUntilRenewal: 20 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />
         </Item>
 
         <Item n={next()} name={AVISOS_NAMES[4]} kind="Tarjeta" buttons="sin botones" when="el plan vence en 7 días o menos (también con el aviso de clases, que se suma en la misma tarjeta)">
@@ -168,6 +176,14 @@ export function DevAvisosView() {
           <PlanNoticeBanner plan={planDemo({ classesRemaining: 5, daysUntilRenewal: 3 })} />
           <PlanNoticeBanner plan={planDemo({ classesRemaining: 5, daysUntilRenewal: 0 })} />
           <PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 1 })} />
+          <VersionLabel text="Versión nueva (V2, aún no está en Inicio): plan 5 y 3 días (normales), mañana y hoy (urgentes); cada tarjeta abre Mi plan" />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 5, daysUntilRenewal: 5 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 5, daysUntilRenewal: 3 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 5, daysUntilRenewal: 1 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 5, daysUntilRenewal: 0 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />
+          <VersionLabel text="V2, las dos a la vez: plan 3 días + 1 clase (la de clases arriba) y plan hoy + 2 clases (la del plan arriba)" />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 3 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 2, daysUntilRenewal: 0 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />
         </Item>
 
         <Item n={next()} name={AVISOS_NAMES[5]} kind="Tarjeta (toda es un botón)" buttons="1 botón: abre Contratos Activos" when="tiene box, tiene un contrato pendiente de leer y aceptar y la cuenta no es de personal del box">

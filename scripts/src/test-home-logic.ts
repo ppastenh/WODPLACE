@@ -27,6 +27,7 @@ import * as ART from '../../artifacts/wodplace/components/home/birthdayV3ArtData
 import { GLOBOS_DATA, GLOBOS_VIEWBOX } from '../../artifacts/wodplace/components/home/birthdayV3ArtData';
 import * as V3 from '../../artifacts/wodplace/components/home/birthdayV3Spec';
 import * as CV2 from '../../artifacts/wodplace/components/home/contractPendingV2Spec';
+import * as PV2 from '../../artifacts/wodplace/components/home/planNoticeV2Spec';
 import { NOTICE_BODY_COLOR as V3_SUBTITLE_COLOR } from '../../artifacts/wodplace/components/ui/noticeBannerSpec';
 import { classesNoticeTitle, planNoticeLines, planNoticeTitle } from '../../artifacts/wodplace/components/home/planNoticeModel';
 import { COPPER_TEXTURE_RAMP } from '../../artifacts/wodplace/components/home/copperSurface';
@@ -1901,7 +1902,7 @@ describe('Avisos y tarjetas condicionales de Inicio: ConditionalCards.tsx y el m
   it('"Ver avisos" no llama al servidor ni a la base y no toca lo sensible: el canje de código es falso y los textos de la alerta del box aprobado son los de home.tsx', () => {
     // todos los módulos que nombra el archivo entre comillas simples: los alias de la app (@/...) y react / react-native
     const imports = [...avisos.matchAll(/'(@\/[^']+|react(?:-native)?)'/g)].map((m) => m[1]!);
-    const allowed = ['react', 'react-native', '@/components/AnnouncementModal', '@/components/JoinBoxModal', '@/components/home/ConditionalCards', '@/components/home/NoticeBanners', '@/components/home/NoBoxCard', '@/components/home/WodCard', '@/components/home/wodCardModel', '@/components/home/BirthdayCardsV3', '@/components/home/birthdayV3Spec', '@/components/home/ContractPendingCardV2', '@/components/home/contractPendingV2Spec', '@/components/home/devHomeStates', '@/hooks/useColors', '@/constants/typography', '@/constants/spacing', '@/constants/radius'];
+    const allowed = ['react', 'react-native', '@/components/AnnouncementModal', '@/components/JoinBoxModal', '@/components/home/ConditionalCards', '@/components/home/NoticeBanners', '@/components/home/NoBoxCard', '@/components/home/WodCard', '@/components/home/wodCardModel', '@/components/home/BirthdayCardsV3', '@/components/home/birthdayV3Spec', '@/components/home/ContractPendingCardV2', '@/components/home/contractPendingV2Spec', '@/components/home/PlanNoticeV2', '@/components/home/devHomeStates', '@/hooks/useColors', '@/constants/typography', '@/constants/spacing', '@/constants/radius'];
     assert.deepEqual(imports.filter((i) => !allowed.includes(i)), [], 'DevAvisosView importa algo fuera de la lista: nada de red, cuenta ni almacenamiento');
     assert.ok(avisos.includes('const fakeRedeemFor = (mode: FakeMode): Redeem =>') && avisos.includes('onRedeem={fakeRedeemFor(fakeMode)}'));
     const real = app('app/home.tsx');
@@ -2597,6 +2598,127 @@ describe('Contrato pendiente, VERSIÓN DESTACADA (ContractPendingCardV2.tsx, dec
     }
     assert.ok(!home('avisoBorderSpec.ts').includes("contrato:"), 'el tipo de borde contrato quedó sin uso');
     assert.ok(home('DevTodosAvisosView.tsx').includes('<ContractPendingCardV2 onPress={noop} />'));
+  });
+});
+
+describe('Avisos del plan, VERSIÓN NUEVA (PlanNoticeV2.tsx, pedido 66): componente aparte, solo en "Ver avisos"; Inicio real no cambia', () => {
+  const home = (f: string) => readFileSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const comp = home('PlanNoticeV2.tsx');
+  const c = PV2.planV2Colors(light as unknown as PV2.PlanV2Palette);
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  type Plan = Parameters<typeof PV2.planNoticeCards>[0];
+  const plan = (over: object): Plan => ({ classesPerPeriod: 8, classesRemaining: 5, daysUntilRenewal: 20, ...over });
+  const one = (over: object) => PV2.planNoticeCards(plan(over));
+  it('PLAN con 5, 3, 2, 1 y 0 días: marcador de dos dígitos (03, 01) o H O Y; rótulo en singular o plural; urgente solo con mañana u hoy; el título es el de planNoticeModel.ts; apoyo en todos', () => {
+    const casos: [number, string[], string, 'normal' | 'urgente', string][] = [
+      [5, ['0', '5'], 'DÍAS PARA QUE VENZA', 'normal', 'Tu plan vence en 5 días.'],
+      [3, ['0', '3'], 'DÍAS PARA QUE VENZA', 'normal', 'Tu plan vence en 3 días.'],
+      [2, ['0', '2'], 'DÍAS PARA QUE VENZA', 'normal', 'Tu plan vence en 2 días.'],
+      [1, ['0', '1'], 'DÍA PARA QUE VENZA', 'urgente', 'Tu plan vence mañana.'],
+      [0, ['H', 'O', 'Y'], 'VENCE', 'urgente', 'Tu plan vence hoy.'],
+    ];
+    for (const [d, digits, label, level, title] of casos) {
+      const cards = one({ daysUntilRenewal: d });
+      assert.equal(cards.length, 1, 'plan ' + d);
+      assert.deepEqual([cards[0]!.kind, cards[0]!.digits, cards[0]!.label, cards[0]!.level, cards[0]!.title, cards[0]!.support], ['plan', digits, label, level, title, 'Renuévalo en tu box para seguir reservando.']);
+      assert.equal(cards[0]!.title, planNoticeTitle(d), 'el título viene de planNoticeModel.ts');
+      assert.equal(cards[0]!.a11yHint, 'Abre Mi plan');
+    }
+  });
+  it('CLASES con 2, 1 y 0: "CLASES DISPONIBLES" (0 o 2 o más) y "CLASE DISPONIBLE" (1); urgente con 1 o 0; apoyo solo con 1; el título es el de planNoticeModel.ts', () => {
+    const casos: [number, string[], string, 'normal' | 'urgente', string, string | null][] = [
+      [2, ['0', '2'], 'CLASES DISPONIBLES', 'normal', 'Te quedan 2 clases este período.', null],
+      [1, ['0', '1'], 'CLASE DISPONIBLE', 'urgente', 'Te queda 1 clase este período.', 'Úsala bien: después no podrás reservar.'],
+      [0, ['0', '0'], 'CLASES DISPONIBLES', 'urgente', 'No te quedan clases este período.', null],
+    ];
+    for (const [n, digits, label, level, title, support] of casos) {
+      const cards = one({ classesRemaining: n });
+      assert.equal(cards.length, 1, 'clases ' + n);
+      assert.deepEqual([cards[0]!.kind, cards[0]!.digits, cards[0]!.label, cards[0]!.level, cards[0]!.title, cards[0]!.support], ['clases', digits, label, level, title, support]);
+      assert.equal(cards[0]!.title, classesNoticeTitle(n));
+      assert.equal(cards[0]!.a11yHint, 'Abre la Agenda');
+    }
+  });
+  it('una tarjeta POR REGLA, la urgente primero y, con el mismo nivel, primero la del plan (sin tarjeta combinada)', () => {
+    assert.deepEqual(one({ classesRemaining: 1, daysUntilRenewal: 3 }).map((k) => k.kind), ['clases', 'plan'], 'plan 3 días (normal) + 1 clase (urgente): clases arriba');
+    assert.deepEqual(one({ classesRemaining: 2, daysUntilRenewal: 0 }).map((k) => k.kind), ['plan', 'clases'], 'plan hoy (urgente) + 2 clases (normal): plan arriba');
+    assert.deepEqual(one({ classesRemaining: 2, daysUntilRenewal: 3 }).map((k) => k.kind), ['plan', 'clases'], 'las dos normales: plan primero');
+    assert.deepEqual(one({ classesRemaining: 0, daysUntilRenewal: 1 }).map((k) => k.kind), ['plan', 'clases'], 'las dos urgentes: plan primero');
+    assert.equal(one({ classesRemaining: 1, daysUntilRenewal: 3 }).length, 2);
+  });
+  it('las REGLAS de siempre: clases solo en un plan por cantidad con 2 o menos; plan solo con 7 días o menos; los títulos son los de planNoticeLines', () => {
+    assert.deepEqual(one({}), []);
+    assert.deepEqual(one({ classesRemaining: 3, daysUntilRenewal: 8 }), []);
+    assert.deepEqual(one({ classesPerPeriod: null, classesRemaining: 0 }), [], 'un plan ilimitado no avisa por clases');
+    assert.deepEqual(one({ classesRemaining: null, daysUntilRenewal: null }), []);
+    for (const over of [{ classesRemaining: 1, daysUntilRenewal: 3 }, { classesRemaining: 2, daysUntilRenewal: 0 }, { classesRemaining: 0, daysUntilRenewal: 7 }]) {
+      assert.deepEqual([...one(over).map((k) => k.title)].sort(), [...planNoticeLines(plan(over))].sort());
+    }
+  });
+  it('lectura de pantalla: el título y el apoyo, SIN repetir el rótulo; sin apoyo, solo el título', () => {
+    assert.equal(one({ daysUntilRenewal: 3 })[0]!.a11yLabel, 'Tu plan vence en 3 días. Renuévalo en tu box para seguir reservando.');
+    assert.equal(one({ classesRemaining: 1 })[0]!.a11yLabel, 'Te queda 1 clase este período. Úsala bien: después no podrás reservar.');
+    assert.equal(one({ classesRemaining: 0 })[0]!.a11yLabel, 'No te quedan clases este período.');
+    for (const k of [...one({ daysUntilRenewal: 0 }), ...one({ classesRemaining: 2 }), ...one({ daysUntilRenewal: 1 })]) assert.ok(!k.a11yLabel.includes(k.label), 'el rótulo se repite en la lectura: ' + k.label);
+  });
+  it('medidas de la especificación y colores (solo tokens que ya existen)', () => {
+    assert.deepEqual([PV2.CARD_RADIUS, PV2.CARD_BORDER, PV2.CARD_PAD.top, PV2.CARD_PAD.bottom, PV2.CARD_PAD.left, PV2.CARD_PAD.right, PV2.CARD_STACK_GAP, PV2.NORMAL_BORDER_ALPHA], [16, 1, 14, 14, 16, 40, 8, 0.45]);
+    assert.deepEqual([PV2.DIGIT_BOX.w, PV2.DIGIT_BOX.h, PV2.DIGIT_BOX.radius, PV2.DIGIT_BOX.gap, PV2.DIGIT_BOX.fontSize, PV2.DIGIT_BOX.line, PV2.URGENT_BOX_BORDER, PV2.MARKER_TEXT_GAP], [30, 42, 6, 4, 28, 1, 1, 14]);
+    assert.deepEqual([PV2.LABEL.size, PV2.LABEL.spacing, PV2.TITLE.size, PV2.TITLE.line, PV2.TITLE.marginTop, PV2.SUPPORT.size, PV2.SUPPORT.line, PV2.SUPPORT.marginTop], [11, 1, 15, 20, 3, 12, 16, 2]);
+    assert.deepEqual([c.graphite, c.surface, c.pressed, c.copperDeep, c.copperLight, c.copperBright, c.cream, c.warmGray], ['#18191A', '#232428', '#2E2F35', '#754522', '#C79A6B', '#E8B781', '#F6F1E8', '#BDB6A8']);
+    assert.equal(PV2.hexAlpha(c.copperLight, PV2.NORMAL_BORDER_ALPHA), 'rgba(199, 154, 107, 0.45)');
+    const code = (t: string) => t.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*')).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+    assert.deepEqual(code(comp).match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano en PlanNoticeV2.tsx');
+    assert.deepEqual(code(home('planNoticeV2Spec.ts')).match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano en planNoticeV2Spec.ts');
+  });
+  it('pantallas angostas (menos de 340 dp): casilleros de 26 × 38 con Anton 24 y 3 dp de separación; a 340 dp o más (360, 412) nada cambia', () => {
+    assert.equal(PV2.COMPACT_BELOW, 340);
+    assert.deepEqual([PV2.DIGIT_BOX_COMPACT.w, PV2.DIGIT_BOX_COMPACT.h, PV2.DIGIT_BOX_COMPACT.fontSize, PV2.DIGIT_BOX_COMPACT.gap, PV2.DIGIT_BOX_COMPACT.line], [26, 38, 24, 3, 1]);
+    for (const w of [320, 339.9]) assert.equal(PV2.digitBoxFor(w), PV2.DIGIT_BOX_COMPACT, 'ancho ' + w);
+    for (const w of [340, 360, 412, 600]) assert.equal(PV2.digitBoxFor(w), PV2.DIGIT_BOX, 'ancho ' + w);
+    assert.ok(comp.includes('digitBoxFor(screenWidth)') && comp.includes('useWindowDimensions().width'));
+    assert.deepEqual([PV2.TITLE_COMPACT.size, PV2.TITLE_COMPACT.line], [14, 19], 'el título baja a 14 sp solo en pantallas angostas');
+    for (const w of [320, 339.9]) assert.equal(PV2.titleFor(w), PV2.TITLE_COMPACT);
+    for (const w of [340, 360, 412]) assert.equal(PV2.titleFor(w), PV2.TITLE, 'a 340 dp o más el título sigue en 15 sp');
+  });
+  it('MEDIDO: los contrastes de la especificación, en reposo y presionado (#2E2F35 sólido)', () => {
+    const m = PV2.planV2Contrasts(c);
+    assert.equal(r1(m.digitNormal), 8.5, '#E8B781 sobre #232428');
+    assert.equal(r1(m.digitUrgent), 7.1, '#F6F1E8 sobre #754522');
+    assert.equal(r1(m.label), 9.7, '#E8B781 sobre #18191A');
+    assert.equal(r1(m.support), 8.7, '#BDB6A8 sobre #18191A');
+    assert.equal(r1(m.pressed.label), 7.3, '#E8B781 sobre #2E2F35');
+    assert.equal(r1(m.pressed.support), 6.6, '#BDB6A8 sobre #2E2F35');
+    assert.equal(r1(m.pressed.title), 11.9, '#F6F1E8 sobre #2E2F35');
+    assert.ok(m.digitNormal >= 4.5 && m.digitUrgent >= 4.5 && m.label >= 4.5 && m.title >= 4.5 && m.support >= 4.5 && m.pressed.label >= 4.5 && m.pressed.support >= 4.5 && m.pressed.title >= 4.5);
+    assert.ok(m.digitUrgentBorder >= 3 && m.borderUrgent >= 3, 'el borde del casillero urgente (#E8B781 sobre #754522, ' + r1(m.digitUrgentBorder) + ') y el borde de la tarjeta urgente');
+  });
+  it('cada tarjeta es UN botón (el plan abre Mi plan y las clases abren la Agenda), presionado SÓLIDO #2E2F35 sin opacidad; marcador y flecha decorativos; la flecha es la pequeña de Inicio SIN propiedad nueva (ya apunta a la derecha)', () => {
+    assert.equal((comp.match(/<Pressable/g) ?? []).length, 1);
+    assert.ok(comp.includes('accessibilityRole="button"') && comp.includes('accessibilityLabel={card.a11yLabel}') && comp.includes('accessibilityHint={card.a11yHint}'));
+    assert.ok(comp.includes("onPress={card.kind === 'plan' ? onOpenPlan : onOpenCalendar}"));
+    assert.ok(comp.includes('backgroundColor: pressed ? c.pressed : c.graphite'), 'presionado sólido #2E2F35');
+    assert.ok(!/[^a-zA-Z]opacity[:=]/.test(comp), 'opacidad de estilo');
+    assert.ok(comp.includes("const hidden = { pointerEvents: 'none', accessible: false, importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true } as const;"));
+    assert.ok((comp.match(/\{\.\.\.hidden\}/g) ?? []).length >= 2 && comp.includes('<View {...hidden} style={arrowBadgeCorner}>'), 'marcador y flecha decorativos, la flecha en la esquina con el margen común (top 8, right 8)');
+    assert.ok(comp.includes('<ArrowBadge size={ARROW_BADGE_SMALL} borderColor={colors.charcoalAccent} backgroundColor={colors.glassBackground} arrowColor={colors.nextClassCardForeground} />'), 'mismo círculo pequeño de Inicio');
+    const arrow = home('ArrowBadge.tsx');
+    assert.ok(arrow.includes('name="arrow-right"') && !/direction|rotate|chevron|arrow-left/i.test(arrow.replace(/\/\*\*[\s\S]*?\*\//g, '')), 'ArrowBadge ya apunta a la derecha: no se le agregó ninguna propiedad');
+    assert.ok(comp.includes("fontFamily: 'Anton_400Regular'") && comp.includes("fontFamily: 'Inter_600SemiBold'") && comp.includes("fontFamily: 'Inter_700Bold'") && comp.includes("fontFamily: 'Inter_400Regular'"));
+    assert.ok(comp.includes('stack: { gap: CARD_STACK_GAP }') && comp.includes('const cards = planNoticeCards(plan);'));
+    assert.ok(comp.includes('borderColor: urgent ? c.copperBright : hexAlpha(c.copperLight, NORMAL_BORDER_ALPHA)') && comp.includes('backgroundColor: urgent ? c.copperDeep : c.surface') && comp.includes('color: urgent ? c.cream : c.copperBright'));
+  });
+  it('"Ver avisos" muestra los casos pedidos (plan 5, 3, mañana y hoy; clases 2, 1 y 0; y las dos a la vez) y NADA más importa la versión nueva: Inicio real sigue con PlanNoticeBanner sin toque', () => {
+    const dev = home('DevAvisosView.tsx');
+    assert.equal((dev.match(/<PlanNoticeV2 /g) ?? []).length, 9);
+    for (const piece of ['classesRemaining: 2, daysUntilRenewal: 20', 'classesRemaining: 1, daysUntilRenewal: 20', 'classesRemaining: 0, daysUntilRenewal: 20', 'classesRemaining: 5, daysUntilRenewal: 5', 'classesRemaining: 5, daysUntilRenewal: 3', 'classesRemaining: 5, daysUntilRenewal: 1', 'classesRemaining: 5, daysUntilRenewal: 0', 'classesRemaining: 1, daysUntilRenewal: 3', 'classesRemaining: 2, daysUntilRenewal: 0']) assert.ok(dev.includes('<PlanNoticeV2 plan={planDemo({ ' + piece + ' })}'), piece);
+    assert.ok(dev.includes("simulated('En Inicio real te llevaría a Mi plan')") && dev.includes("simulated('En Inicio real te llevaría a la Agenda')"), 'toques simulados: solo un cuadro, sin navegar');
+    assert.ok(!/router|useRouter|navigate/.test(dev.slice(dev.indexOf('const openPlan'), dev.indexOf('const openAgenda') + 120)), 'el toque simulado no navega');
+    const files = readdirSync(new URL('../../artifacts/wodplace/components/home/', import.meta.url)).filter((f) => /\.tsx?$/.test(f));
+    const quienes = files.filter((f) => /PlanNoticeV2|planNoticeV2/.test(home(f))).sort();
+    assert.deepEqual(quienes, ['DevAvisosView.tsx', 'PlanNoticeV2.tsx', 'planNoticeV2Spec.ts']);
+    assert.ok(home('HomeView.tsx').includes('{hasActivePlan && nearPlanLimit ? <PlanNoticeBanner plan={myPlan!} /> : null}'));
+    assert.ok(!/PlanNoticeV2|planNoticeV2/.test(readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8')));
   });
 });
 
