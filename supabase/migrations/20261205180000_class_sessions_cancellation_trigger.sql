@@ -11,7 +11,7 @@
 -- panel sin pasar por la ruta. Eso dejaría una clase cancelada SIN autor ni fecha. Este disparador cierra ese hueco de la auditoría:
 --   1) cuando `status` pasa a 'cancelada' por una escritura directa: pone cancelled_at = now() (si falta) y cancelled_by = la
 --      cuenta que escribe (auth.uid()), IGNORANDO cualquier cancelled_by que ella misma haya enviado (no se puede falsear);
---   2) mientras la clase sigue cancelada, una escritura directa no puede cambiar cancelled_at ni cancelled_by;
+--   2) mientras la clase sigue cancelada, una escritura directa no puede cambiar cancelled_at, cancelled_by, cancel_reason ni cancel_notified;
 --   3) cuando `status` sale de 'cancelada' por una escritura directa: limpia cancelled_at/by/reason/notified.
 -- La ruta del servidor escribe con el rol de la base, SIN sesión de usuario (auth.uid() es nulo): el disparador respeta lo que ella puso.
 --
@@ -20,7 +20,7 @@
 --
 -- Seguridad: función SECURITY INVOKER (no SECURITY DEFINER): corre con los permisos de quien escribe, así que no hay EXECUTE que
 -- cerrar para anon/authenticated ni escalada posible; a un disparador no se le revisa EXECUTE al dispararse. Sin permisos nuevos.
--- search_path fijo. No cambia ninguna política RLS. Solo se dispara al tocar status, cancelled_at o cancelled_by.
+-- search_path fijo. No cambia ninguna política RLS. Solo se dispara al tocar status, cancelled_at, cancelled_by, cancel_reason o cancel_notified.
 -- Bloqueo: CREATE TRIGGER pide un candado breve (milisegundos) sobre class_sessions; lock_timeout de 5 s falla limpio si hubiera algo largo.
 -- Idempotente (create or replace / drop trigger if exists). Antes de aplicar se corren check:super-admin-inlining y
 -- check:security-definer-grants.
@@ -42,10 +42,12 @@ begin
     new.cancelled_at := coalesce(new.cancelled_at, now());
     new.cancelled_by := coalesce(auth.uid(), new.cancelled_by);
   elsif new.status = 'cancelada' and old.status = 'cancelada' then
-    -- sigue cancelada: una escritura directa (con sesión de usuario) no puede reescribir quién ni cuándo canceló
+    -- sigue cancelada: una escritura directa (con sesión de usuario) no puede reescribir quién, cuándo, con qué motivo ni si se avisó
     if auth.uid() is not null then
       new.cancelled_at := old.cancelled_at;
       new.cancelled_by := old.cancelled_by;
+      new.cancel_reason := old.cancel_reason;
+      new.cancel_notified := old.cancel_notified;
     end if;
   elsif old.status = 'cancelada' and new.status is distinct from 'cancelada' then
     -- sale de cancelada: se limpia la auditoría
@@ -60,7 +62,7 @@ $$;
 
 drop trigger if exists class_sessions_stamp_cancellation on public.class_sessions;
 create trigger class_sessions_stamp_cancellation
-  before update of status, cancelled_at, cancelled_by on public.class_sessions
+  before update of status, cancelled_at, cancelled_by, cancel_reason, cancel_notified on public.class_sessions
   for each row execute function public.class_sessions_stamp_cancellation();
 
 commit;
