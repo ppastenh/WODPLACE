@@ -1976,14 +1976,15 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
     assert.equal(360 - 40 - 3 - 32, 285, 'ancho de la imagen en una pantalla de 360 dp (borde de 1,5 dp)');
     assert.ok(spec.includes('noticeImageWidth = (screenWidth: number): number => screenWidth - 40 - 2 * NOTICE_BORDER_WIDTH - 2 * NOTICE_PADDING;'));
   });
-  it('el aviso del box en la pieza NoticeBanner (el contrato pendiente y el plan tienen su propia tarjeta); NoticeBanner sigue aceptando varias líneas de título', () => {
+  it('el aviso del box en la pieza NoticeBanner (el contrato pendiente y el plan tienen su propia tarjeta); NoticeBanner tiene un solo título (se retiró la opción de varias líneas, sin uso)', () => {
     assert.ok(!/PendingContractBanner|Tienes un contrato pendiente|Toca aquí para revisarlo|level=|arrow\n/.test(wrappers), 'quedan restos del banner anterior del contrato');
     assert.ok(wrappers.includes('kind="fijo"\n      icon="bell"') && wrappers.includes('bodyMaxLines={4}') && wrappers.includes('image={announcement.imageUrl}'));
     assert.ok(!wrappers.includes('kind="plan"') && !wrappers.includes('PlanNoticeBanner'), 'el aviso del plan ya no usa NoticeBanner');
-    // dos reglas: las dos líneas con el MISMO estilo de título (crema, Inter SemiBold 15), una bajo la otra
-    assert.ok(banner.includes('const titles = Array.isArray(title) ? title : [title];') && banner.includes('{titles.map((line) => ('));
-    assert.equal((banner.match(/styles\.title/g) ?? []).length, 1, 'un solo estilo de título para todas las líneas');
-    assert.ok(banner.includes("[...titles, body].filter(Boolean).join('. ')"), 'el label lee todas las líneas');
+    // un solo título (ya no hay varias líneas)
+    assert.ok(!banner.includes('Array.isArray') && !banner.includes('titles') && !banner.includes('string[]'), 'quedan restos de las varias líneas de título');
+    assert.ok(banner.includes('title: string;') && banner.includes('<Text style={[styles.title, { color: colors.nextClassCardForeground }]}>{title}</Text>'));
+    assert.equal((banner.match(/styles\.title/g) ?? []).length, 1, 'un solo estilo de título');
+    assert.ok(banner.includes("[title, body].filter(Boolean).join('. ')"), 'el label lee el título y el cuerpo');
     // botón con pista para el lector de pantalla
     assert.ok(banner.includes('<Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress}>'));
     type Plan = Parameters<typeof planNoticeLines>[0];

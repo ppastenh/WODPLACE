@@ -30,8 +30,7 @@ import {
  */
 export type NoticeBannerProps = {
   icon: React.ComponentProps<typeof Feather>['name'];
-  /** Una línea de título o varias: todas con el mismo estilo de título, una bajo la otra. */
-  title: string | string[];
+  title: string;
   body?: string | null;
   /** Máximo de líneas del cuerpo (el aviso fijo del box usa 3). Sin tope si no se indica. */
   bodyMaxLines?: number;
@@ -42,15 +41,14 @@ export type NoticeBannerProps = {
   accessibilityHint?: string;
   /** El tipo de aviso: define el color de su borde (aviso fijo crema, sin box gris cálido). */
   kind: AvisoKind;
-  /** Frase para el lector de pantalla; si no se indica se arma con el rótulo, los títulos y el cuerpo. */
+  /** Frase para el lector de pantalla; si no se indica se arma con el título y el cuerpo. */
   accessibilityLabel?: string;
 };
 
 export function NoticeBanner({ icon, title, body, bodyMaxLines, image, onPress, accessibilityHint, kind, accessibilityLabel }: NoticeBannerProps) {
   const colors = useColors();
-  const titles = Array.isArray(title) ? title : [title];
   const showArrow = !!onPress;
-  const label = accessibilityLabel ?? [...titles, body].filter(Boolean).join('. ');
+  const label = accessibilityLabel ?? [title, body].filter(Boolean).join('. ');
 
   const render = (pressed: boolean) => (
     <View
@@ -67,11 +65,7 @@ export function NoticeBanner({ icon, title, body, bodyMaxLines, image, onPress, 
           <Feather name={icon} size={NOTICE_ICON_SIZE} color={colors.charcoalAccentLight} />
         </View>
         <View style={[styles.textCol, showArrow ? { marginRight: NOTICE_ARROW_RESERVE } : null]}>
-          {titles.map((line) => (
-            <Text key={line} style={[styles.title, { color: colors.nextClassCardForeground }]}>
-              {line}
-            </Text>
-          ))}
+          <Text style={[styles.title, { color: colors.nextClassCardForeground }]}>{title}</Text>
           {body ? (
             <Text style={[styles.body, { color: NOTICE_BODY_COLOR }]} numberOfLines={bodyMaxLines}>
               {body}
