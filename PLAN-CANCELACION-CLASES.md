@@ -206,3 +206,29 @@ Pasos 1-4 son seguridad/servidor (esta rama); 5 es panel (esta rama); 7 es dise�
 - No revisé si `box-admin` tiene otras pantallas que cuenten reservas (p. ej. reportes, asistencia, ficha del alumno) sin excluir canceladas: es parte del paso 1 (búsqueda sistemática de `class_bookings`).
 - Push al teléfono: no existe; el aviso depende de que el alumno abra la app.
 - Pendiente de decidir cómo se ve en el panel una clase cancelada que ya tenía asistencia marcada (no debería ocurrir: solo se cancelan clases no terminadas).
+
+## 11. Paso 1 hecho (2026-12-05, commit 5e04832) y lista para el paso 5 (panel)
+
+**Hecho en el servidor, sin migración:** `my-plans` (`routes/boxes.ts`), tope del plan y tope diario de `POST /bookings`, `GET /bookings` (devuelve `cancelled`), `POST /bookings/cancel` (no promueve en clase cancelada) y logros (`lib/achievements/evaluate.ts`). Pruebas 4 a 10 en `pnpm --filter @workspace/scripts check:class-cancellation` (22 de 22; contra el código anterior fallaban 10).
+
+**Decisión tomada en el paso 1:** si alguien cancela su propia reserva en una clase ya cancelada, la reserva se borra como siempre (fue su acción explícita) pero no sube nadie de la lista de espera y no se avisa.
+
+**Hallazgo: la app del alumno hoy NO usa `GET /bookings`** (su agenda sale de `GET /class-sessions`, que oculta las canceladas). Para que quien tenía la clase agendada la vea como "Cancelada" en sus reservas o historial (decisión 6) hay que construir esa pantalla o lista en la app: queda para el paso 6/7.
+
+**Búsqueda sistemática de `class_bookings` y `class_sessions` — servidor (corregido en el paso 1):** `boxes.ts:353`, `bookings.ts` tope diario (~:371), tope del plan (~:416), `GET /bookings` (~:224), `POST /bookings/cancel` (~:551-590), `achievements/evaluate.ts:62`. Sin cambios necesarios: `GET /class-sessions` (`bookings.ts:134`, ya oculta canceladas), `describeSession`, `positionFor`.
+
+**Panel (box-admin): NO corregido, para el paso 5**
+| Archivo y línea | Qué cuenta o muestra hoy | Qué falta |
+|---|---|---|
+| `routes/_authenticated/_admin/classes.tsx:304, 305, 340, 394, 521, 530, 531` | Inscritos y asistentes de cada clase salen de `class_bookings` | En una clase cancelada, mostrar la etiqueta "Cancelada" y no presentar sus reservas como cupo ocupado |
+| `routes/_authenticated/_admin/dashboard.tsx:40` | Cantidad de "clases de hoy" no excluye canceladas | `.neq("status","cancelada")` |
+| `dashboard.tsx:118-130` y `:172-181` | Lista "mis clases de hoy" (admin y coach) y sus reservas no excluyen canceladas | Excluir canceladas o marcarlas |
+| `dashboard.tsx:225-241` | Ya excluye canceladas (`:229`); revisar que sus reservas queden coherentes | Solo revisar |
+| `lib/planLimit.ts:44-58` | Tope del plan al agendar a mano desde el panel: cuenta clases sin excluir canceladas | `.neq("status","cancelada")` en la consulta de sesiones |
+| `lib/upcomingBookings.ts:28-43` | "Próximas clases" de un alumno en su ficha incluye canceladas | Excluirlas o mostrarlas como "Cancelada" |
+| `components/admin/BookClassSheet.tsx:55-88` | Clases que el staff puede elegir para agendar a un alumno | No ofrecer clases canceladas |
+| `components/admin/ClassQuickView.tsx:95-107, 245` | Eliminar borra reservas sin avisar; el conteo de reservas decide si se puede eliminar | Cambio principal del paso 5 (Cancelar clase; Eliminar solo sin reservas ni lista de espera) |
+| `routes/_authenticated/_admin/class-detail.$id.tsx:63-100, 347-360` | Asistentes, quitar y agregar alumnos | Bloquear agregar/quitar/marcar asistencia en una clase cancelada |
+| `routes/_authenticated/_admin/member-detail.$id.tsx:410` | Quitar una reserva desde la ficha | Revisar que no ofrezca acciones sobre clases canceladas |
+
+El panel escribe directo a Supabase por RLS (no pasa por el servidor), así que estos filtros se hacen en las consultas del propio panel.
