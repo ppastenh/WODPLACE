@@ -61,10 +61,10 @@ const FEATHER_ICONS: Partial<Record<NavKey, FeatherName>> = {
   perfil: 'user',
 };
 
-/** Pesa dibujada con la misma grilla y el mismo trazo que Feather (viewBox 24, trazo 2, extremos redondeados). */
+/** Pesa dibujada con la misma grilla y el mismo trazo que Feather (viewBox 24, trazo 2, extremos redondeados). Sin `accessible` en el Svg: en el navegador react-native-svg lo pasa al DOM y React avisa "Received `false` for a non-boolean attribute `accessible`"; el botón que la contiene ya es la unidad accesible. */
 function DumbbellIcon({ color }: { color: string }) {
   return (
-    <Svg width={ICON} height={ICON} viewBox="0 0 24 24" accessible={false}>
+    <Svg width={ICON} height={ICON} viewBox="0 0 24 24">
       <Path
         d="M3 9v6 M6 6v12 M6 12h12 M18 6v12 M21 9v6"
         stroke={color}
