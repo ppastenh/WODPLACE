@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { BoxAnnouncement } from '@workspace/api-client-react';
 import { AnnouncementModal } from '@/components/AnnouncementModal';
 import { JoinBoxModal } from '@/components/JoinBoxModal';
 import {
@@ -28,6 +29,9 @@ const simulated = (what: string) => () => Alert.alert('Toque simulado', what);
 /** WOD de ejemplo (SOLO desarrollo; los textos de Fran, Helen y Murph son los del catálogo). */
 /** Avisos de ejemplo (SOLO desarrollo) para la ventana de aviso importante: corto, largo (se desplaza dentro) y con imagen. */
 type AvisoExample = 'corto' | 'largo' | 'imagen';
+/** Avisos fijos de ejemplo (solo desarrollo): sin imagen y con texto largo (el de la imagen es DEMO_ANNOUNCEMENT). Cada banner abre su aviso completo en la hoja de solo lectura, como en Inicio real (decisión (af)). */
+const PINNED_SIN_IMAGEN: BoxAnnouncement = { ...AVISO, imageUrl: null };
+const PINNED_LARGO: BoxAnnouncement = { ...AVISO, imageUrl: null, title: 'Aviso con un texto bastante largo para ver cómo se corta', body: AVISO.body + ' ' + AVISO.body + ' ' + AVISO.body };
 const AVISO_EXAMPLES: { id: AvisoExample; label: string }[] = [
   { id: 'corto', label: 'Aviso corto' },
   { id: 'largo', label: 'Aviso largo' },
@@ -119,6 +123,7 @@ export function DevAvisosView() {
   const [avisoExample, setAvisoExample] = useState<AvisoExample>('corto');
   const [joinOpen, setJoinOpen] = useState(false);
   const [fakeMode, setFakeMode] = useState<FakeMode>('invalido');
+  const [pinnedSheet, setPinnedSheet] = useState<BoxAnnouncement | null>(null);
   let n = 0;
   const next = () => ++n;
   return (
@@ -174,11 +179,11 @@ export function DevAvisosView() {
           </View>
         </Item>
 
-        <Item n={next()} name={AVISOS_NAMES[6]} kind="Tarjeta" buttons="sin botones (la imagen y el texto no se tocan)" when="tiene box y el box publicó un aviso 'push' (el más reciente se queda fijo aunque ya lo haya leído)">
-          <VersionLabel text="Diseño en Inicio (sin imagen, con imagen y con texto largo)" />
-          <PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }} />
-          <PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT} />
-          <PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null, title: 'Aviso con un texto bastante largo para ver cómo se corta', body: AVISO.body + ' ' + AVISO.body + ' ' + AVISO.body }} />
+        <Item n={next()} name={AVISOS_NAMES[6]} kind="Tarjeta (toda es un botón)" buttons='1 botón: abre el aviso completo en la hoja de solo lectura (solo "Cerrar", sin marcarlo como leído); la flecha va en la esquina superior derecha' when="tiene box y el box publicó un aviso 'push' (el más reciente se queda fijo aunque ya lo haya leído)">
+          <VersionLabel text="Diseño en Inicio (sin imagen, con imagen y con texto largo): tocables, abren la hoja de solo lectura" />
+          <PinnedAvisoBanner announcement={PINNED_SIN_IMAGEN} onPress={() => setPinnedSheet(PINNED_SIN_IMAGEN)} />
+          <PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT} onPress={() => setPinnedSheet(DEMO_ANNOUNCEMENT)} />
+          <PinnedAvisoBanner announcement={PINNED_LARGO} onPress={() => setPinnedSheet(PINNED_LARGO)} />
         </Item>
 
         <Item n={next()} name={AVISOS_NAMES[7]} kind="Ventana (centrada, con fondo oscuro)" buttons='2 pasos: cerrar → "¿Ya leíste este aviso?" con "Sí, ya lo leí" y "Volver al aviso"' when="tiene box y hay avisos 'push' sin leer (uno por vez, el más reciente primero)">
@@ -228,6 +233,7 @@ export function DevAvisosView() {
       </ScrollView>
 
       <AnnouncementModal visible={popup} announcement={avisoFor(avisoExample)} onClose={() => setPopup(false)} onConfirmRead={() => {}} />
+      <AnnouncementModal readOnly visible={pinnedSheet !== null} announcement={pinnedSheet ?? PINNED_SIN_IMAGEN} onClose={() => setPinnedSheet(null)} />
       <JoinBoxModal visible={joinOpen} onClose={() => setJoinOpen(false)} onRedeem={fakeRedeemFor(fakeMode)} />
     </View>
   );

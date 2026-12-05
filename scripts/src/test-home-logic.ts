@@ -1970,7 +1970,7 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
     assert.ok(view.includes("import { ContractPendingCardV2 } from '@/components/home/ContractPendingCardV2';") && view.includes("import { PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';"));
     for (const f of ['ConditionalCards.tsx', 'NextClassCard.tsx', 'MedalsCard.tsx', 'MonthlyProgressCard.tsx', 'PrHighlightCard.tsx', 'LevelStreakCards.tsx', 'DailyQuoteCard.tsx']) assert.ok(!/NoticeBanner/.test(homeF(f)), f + ' usa NoticeBanner');
     const avisos = homeF('DevAvisosView.tsx');
-    for (const tag of ['<ContractPendingCardV2 ', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT} />', '<PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }} />', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} />', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 1 })} />']) assert.ok(avisos.includes(tag), tag);
+    for (const tag of ['<ContractPendingCardV2 ', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT} onPress={() => setPinnedSheet(DEMO_ANNOUNCEMENT)} />', '<PinnedAvisoBanner announcement={PINNED_SIN_IMAGEN} onPress={() => setPinnedSheet(PINNED_SIN_IMAGEN)} />', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} />', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 1 })} />']) assert.ok(avisos.includes(tag), tag);
     for (const gone of ['<PlanNoticeCard ', '<PendingContractCard ', '<PinnedAvisoCard ', 'REVISADO', 'SIN REVISAR', 'REVIEW[']) assert.ok(!avisos.includes(gone), 'quedó en Ver avisos: ' + gone);
   });
 });
@@ -2578,6 +2578,17 @@ describe('Aviso fijo de Inicio tocable y hoja de aviso en SOLO LECTURA (decisió
   const win = app('components/AnnouncementModal.tsx');
   const banner = app('components/ui/NoticeBanner.tsx');
 
+  it('"Ver avisos" muestra lo que hace Inicio real con el aviso fijo: los tres ejemplos son tocables (flecha en la esquina superior derecha) y abren la hoja de SOLO LECTURA, igual que HomeView y app/home.tsx; la nota ya no dice "sin botones"', () => {
+    const dev = app('components/home/DevAvisosView.tsx');
+    assert.equal((dev.match(/<PinnedAvisoBanner /g) ?? []).length, 3);
+    assert.equal((dev.match(/<PinnedAvisoBanner [^>]*onPress=\{\(\) => setPinnedSheet\(/g) ?? []).length, 3, 'los tres banners llevan onPress, como en Inicio real');
+    assert.ok(dev.includes('<AnnouncementModal readOnly visible={pinnedSheet !== null} announcement={pinnedSheet ?? PINNED_SIN_IMAGEN} onClose={() => setPinnedSheet(null)} />'), 'la hoja de solo lectura, sin marcado de leído');
+    assert.ok(!dev.includes('sin botones (la imagen y el texto no se tocan)') && dev.includes('1 botón: abre el aviso completo en la hoja de solo lectura'), 'la nota del elemento');
+    // Inicio real: el mismo banner con onPress y la hoja de solo lectura sin marcado de leído
+    assert.ok(app('components/home/HomeView.tsx').includes('<PinnedAvisoBanner announcement={pinnedPush} onPress={events.onOpenPinnedAviso} />'));
+    const home = readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    assert.ok(home.includes('onOpenPinnedAviso: () => setPinnedOpen(true),') && home.includes('<AnnouncementModal\n        readOnly'));
+  });
   it('la hoja de solo lectura (componente) NUNCA marca como leído ni da háptico de confirmación: en solo lectura onConfirm es onClose (sin onConfirmRead), no hay paso "¿Ya leíste este aviso?" ni la X, y el fondo/atrás solo cierran', () => {
     assert.ok(win.includes('readOnly\n              ? onClose\n              : () => {\n                  onConfirmRead?.();\n                  onClose();\n                }'), 'en solo lectura onConfirm = onClose');
     assert.ok(win.includes('if (readOnly) {\n      onClose();\n      return;\n    }'), 'el fondo y atrás cierran directo');
