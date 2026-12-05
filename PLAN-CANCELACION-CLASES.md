@@ -2,6 +2,24 @@
 
 Fecha: 2026-12-05. Rama: `chore/expo-sdk-57`. **Solo plan: no se cambió código, base de datos ni datos.** Nada de esto se programa hasta que Pía apruebe (toca base de datos, permisos y servidor).
 
+## DECISIONES APROBADAS POR PÍA (2026-12-05) — mandan sobre el resto de este documento
+
+Pía aprobó el plan con estas decisiones (numeración de la sección 9):
+1. **A**: las reservas quedan intactas al cancelar.
+2. **Sí**: se avisa también a la lista de espera, con texto propio.
+3. **Sí**: "Avisar" viene marcado por defecto.
+4. **Sí**: el coach cancela solo sus clases y con `classes_edit`.
+5. **Sí**: "Eliminar" solo para clases sin reservas ni lista de espera.
+6. **Oculta en la agenda del alumno, PERO visible como "Cancelada" en sus reservas o historial** para quien la tenía agendada: **nunca** como "confirmed" ni reservable. (Cambia la sección 2: `GET /bookings` NO oculta esas reservas, las devuelve con estado `cancelled`; la app lo dibuja como "Cancelada".)
+7. **Sí**: reactivar con aviso, **salvo** que al cancelar se haya elegido "No avisar": en ese caso al reactivar tampoco se avisa. (Cambia la sección 6: la migración guarda si se avisó al cancelar, columna `cancel_notified boolean`, y `restore` la lee.)
+8. **Sí**: recurrentes, solo esa fecha.
+9. **Sí**: motivo opcional, máximo 140 caracteres.
+10. **Sí**: ventana liviana de Inicio como paso 7, después y en `rediseno`.
+
+**Texto del aviso (sección 3), corregido:** "Tu cupo del plan se devolvió." no vale para planes ilimitados. Se reemplaza **para todos** por "**Esta clase no se descontará de tu plan.**" (una sola frase, verdadera con cualquier plan y sin tener que consultar el plan de cada alumno). Cuerpo final para inscritos: `Se canceló tu clase de CrossFit del martes 10 a las 19:00. Esta clase no se descontará de tu plan.` La versión de lista de espera no lleva esa frase.
+
+**Estado de avance:** paso 1 (filtros del servidor, sin migración) aprobado el 2026-12-05 y se implementa a continuación; su resultado queda en ESTADO.md. Comprobación previa de solo lectura a la base real (mismo día): sin contradicciones con este plan. Matices: las políticas reales de `class_sessions` y `class_bookings` ya usan `user_is_box_admin_or_super_admin()` (las migraciones antiguas citadas abajo están superadas por S3-B); `class_bookings.status` no tiene restricción; `wodplace_notifications` tiene RLS y 0 políticas y 0 filas; las 89 clases reales están `programada` y no hay ninguna `cancelada`.
+
 ## 0. Cómo está hoy (con archivos y líneas)
 
 | Tema | Hoy | Dónde |
