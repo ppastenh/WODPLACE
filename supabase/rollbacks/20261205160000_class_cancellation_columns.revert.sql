@@ -1,7 +1,7 @@
 -- ============================================================================
--- Reversa de 20261205160000_class_cancellation_columns.sql: quita las columnas y el índice nuevos.
+-- Reversa de supabase/migrations/20261205160000_class_cancellation_columns.sql (vive en rollbacks/ para que ninguna herramienta la aplique sola en orden): quita las columnas y el índice nuevos.
 -- ----------------------------------------------------------------------------
--- STATUS: NOT APPLIED — preparada el 2026-12-05 (Fase A). Solo se usa si hay que deshacer la migración.
+-- STATUS: not applied (la migración que deshace SÍ está aplicada desde el 2026-12-05). Solo se usa si hay que deshacerla, a mano.
 --
 -- Ojo: esto BORRA lo que se haya guardado en esas columnas (auditoría de cancelaciones y el tipo/clase de los avisos).
 -- Los avisos que ya existan no se borran: solo pierden su tipo y pasan a verse como cualquier aviso general.

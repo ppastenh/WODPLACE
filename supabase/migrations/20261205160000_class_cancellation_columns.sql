@@ -1,8 +1,8 @@
 -- ============================================================================
 -- Cancelación de clases, PASO 2: columnas nuevas (solo agrega; no cambia ni borra ningún dato ni ninguna política)
 -- ----------------------------------------------------------------------------
--- STATUS: NOT APPLIED — preparada el 2026-12-05 (Fase A, solo archivos). Se aplica solo con el OK explícito de Pía.
--- Reversa: 20261205170000_revert_class_cancellation_columns.sql
+-- STATUS: applied — do not re-run. APLICADA el 2026-12-05 a wiwpaekdykxernegicdv (rol postgres) con el OK explícito de Pía; respaldo previo de class_sessions y wodplace_notifications en Documentswodplace-respaldoncelacion-clases-paso2-antes-de-migrar.
+-- Reversa: supabase/rollbacks/20261205160000_class_cancellation_columns.revert.sql (carpeta aparte: se aplica solo a mano)
 -- Plan: PLAN-CANCELACION-CLASES.md (secciones 3, 4, 6 y 11; decisiones 7 y 9 aprobadas por Pía el 2026-12-05).
 --
 -- public.class_sessions (auditoría de la cancelación; todas nulas = "no cancelada"):
