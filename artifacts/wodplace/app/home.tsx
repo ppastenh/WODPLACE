@@ -346,6 +346,7 @@ export default function HomeScreen() {
         events={{
           onJoinBox: () => setJoinBoxVisible(true),
           onOpenCalendar: () => router.push('/calendar'),
+          onOpenPlan: () => router.push('/plan' as never),
           onOpenContracts: () => router.push('/active-contracts' as never),
           onOpenWod: () => router.push('/wod' as never),
           onOpenRm: () => router.push('/rm'),

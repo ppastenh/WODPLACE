@@ -2724,7 +2724,11 @@ describe('Avisos del plan, VERSIÓN NUEVA (PlanNoticeV2.tsx, pedidos 66 a 68): c
     const hv = home('HomeView.tsx');
     assert.ok(hv.includes('{hasActivePlan && nearPlanLimit ? <PlanNoticeV2 plan={myPlan!} onOpenPlan={() => events.onOpenPlan?.()} onOpenCalendar={() => events.onOpenCalendar()} /> : null}'), 'misma condición de siempre, plan → Mi plan y clases → el evento de la Agenda que ya existía');
     assert.ok(hv.includes('onOpenPlan?: () => void;') && (hv.match(/onOpenCalendar: \(\) => void;/g) ?? []).length === 1, 'un evento nuevo (onOpenPlan); la Agenda reutiliza onOpenCalendar');
-    assert.ok(!/PlanNoticeV2|planNoticeV2/.test(readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8')), 'app/home.tsx solo pasa eventos');
+    const homeTsx = readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    assert.ok(!/PlanNoticeV2|planNoticeV2/.test(homeTsx), 'app/home.tsx solo pasa eventos: no importa el componente');
+    assert.ok(homeTsx.includes("onOpenCalendar: () => router.push('/calendar'),\n          onOpenPlan: () => router.push('/plan' as never),\n"), 'plan → /plan (Mi plan) y clases → /calendar (la Agenda), junto a los demás eventos');
+    assert.equal((homeTsx.match(/onOpenPlan/g) ?? []).length, 1, 'un solo evento nuevo en home.tsx');
+    assert.ok(homeTsx.includes('const nearPlanLimit =') && homeTsx.includes('myPlan.classesRemaining <= 2') && homeTsx.includes('myPlan.daysUntilRenewal <= 7'), 'la condición de nearPlanLimit no cambió');
   });
 });
 
