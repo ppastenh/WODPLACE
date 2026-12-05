@@ -15,6 +15,15 @@
  *  10. POST /bookings/cancel en una clase cancelada responde 200 y NO sube a nadie de la lista de espera ni crea avisos
  *      (con una clase normal, como control, sí sube y avisa).
  *  10b/10c. Una reserva en clase cancelada no bloquea reservar otra el mismo día ni gasta el tope del plan al reservar.
+ * Paso 3 (rutas POST /class-sessions/:id/cancel y /restore; matriz 1-3 y 11-22 más los tres agregados de Pía):
+ *   1-3. Cancelar con inscritos y lista de espera: avisos con el NOMBRE REAL de la clase, fecha con mes, hora y motivo;
+ *        auditoría (cancelled_at/by, cancel_reason, cancel_notified); sin avisar (notify=false); clase sin agendados.
+ *   11-13. Cancelar dos veces, clase terminada (409), clase en curso (200).  14. Reactivar con y sin aviso previo (decisión 7).
+ *   15-18. Alumno, admin de otro box, coach (propia / ajena / sin permiso / inactivo), dueño, sin sesión, clase inexistente.
+ *   19. Reservar y cancelar a la vez, 10 veces.  20-22. Otro box no ve los avisos, leído lo guarda el servidor, menor de edad.
+ *   (a) nombre real; (b) solo reservas vigentes (quien canceló la suya no recibe nada); (c) el coach asignado recibe el aviso
+ *   cuando lo hace otra persona y no cuando se cancela él mismo.
+ * super_admin NO se prueba aquí (no se crean roles de super admin de prueba); usa el mismo resolvePanelAccess de otras rutas.
  * El estado "cancelada" se pone directo en la base (la ruta de cancelar llega en el paso 3). Al terminar borra TODO lo que
  * creó (por id/box propio) y comprueba que los datos reales no cambiaron.
  *
@@ -37,7 +46,9 @@ if (!SUPABASE_URL || !SERVICE_KEY || !DATABASE_URL) {
 
 const password = `Tmp!${randomBytes(9).toString("hex")}Aa1`;
 const BOX = randomUUID();
-const USERS = ["u1", "u2", "u3", "u4", "u5", "u6"] as const;
+const BOX2 = randomUUID();
+// u1..u6 alumnos (u1 es la DUEÑA del box); ad = administrador del box; c1..c4 = coaches; x1 = administrador de OTRO box
+const USERS = ["u1", "u2", "u3", "u4", "u5", "u6", "ad", "c1", "c2", "c3", "c4", "x1"] as const;
 type U = (typeof USERS)[number];
 const email = (k: U) => `check-cancel-${k}@wodplace.test`;
 const wid = (k: U) => `ccc-${k}`;
@@ -83,13 +94,14 @@ async function main() {
     JSON.stringify(
       (
         await sql(
-          `select (select count(*) from wodplace_notifications where box_id <> $1) notificaciones,
-                  (select count(*) from class_bookings where box_id <> $1) reservas,
-                  (select count(*) from class_sessions where box_id <> $1) clases,
-                  (select count(*) from plans where box_id <> $1) planes,
-                  (select count(*) from box_members where box_id <> $1) miembros,
+          `select (select count(*) from wodplace_notifications where box_id <> all($1::text[])) notificaciones,
+                  (select count(*) from class_bookings where box_id <> all($1::text[])) reservas,
+                  (select count(*) from class_sessions where box_id <> all($1::text[])) clases,
+                  (select count(*) from plans where box_id <> all($1::text[])) planes,
+                  (select count(*) from box_members where box_id <> all($1::text[])) miembros,
+                  (select count(*) from user_roles) roles, (select count(*) from coaches where box_id <> all($1::text[])) coaches,
                   (select count(*) from wodplace_users where id not like 'ccc-%') usuarios`,
-          [BOX],
+          [[BOX, BOX2]],
         )
       ).rows[0],
     );
@@ -108,8 +120,8 @@ async function main() {
       authIds[k] = j.id;
       await sql("insert into wodplace_users(id,name,email,auth_user_id) values($1,$2,$3,$4)", [wid(k), `Ccc ${k}`, email(k), j.id]);
     }
-    await sql("insert into boxes(id,name,owner_user_id) values($1,'Check Cancelacion',$2)", [BOX, authIds.u1]);
-    for (const k of USERS) await sql("insert into box_members(box_id,user_id,status) values($1,$2,'activo')", [BOX, wid(k)]);
+    await sql("insert into boxes(id,name,owner_user_id) values($1,'Check Cancelacion',$2),($3,'Check Cancelacion 2',$4)", [BOX, authIds.u1, BOX2, authIds.x1]);
+    for (const k of USERS) await sql("insert into box_members(box_id,user_id,status) values($1,$2,'activo')", [k === "x1" ? BOX2 : BOX, wid(k)]);
     for (const k of USERS) {
       const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
         method: "POST",
@@ -224,6 +236,184 @@ async function main() {
     check("10c. el tope del plan (1 clase) no cuenta la reserva de una clase cancelada", [p6.status, p6.json.status], [200, "confirmed"]);
     const p6b = await api("POST", "/bookings", jwt.u6, { sessionId: "ccc-s4", userId: wid("u6") });
     check("10c. control: ahora sí está en el tope (1 de 1) y otra reserva responde 409", [p6b.status, p6b.json.code], [409, "PLAN_LIMIT_REACHED"]);
+
+    // ═════════════ PASO 3: rutas cancel y restore ═════════════
+    // Roles de prueba (solo cuentas desechables; se borran al final y se comprueba que no quede ninguna fila)
+    await sql("insert into user_roles(user_id,role,box_id) values($1,'box_admin',$2),($3,'box_admin',$4)", [authIds.ad, BOX, authIds.x1, BOX2]);
+    const permisos = (edit: boolean) => JSON.stringify({ classes_edit: edit, classes_create: false, bookings_manage: true });
+    const coachRow = async (k: U, id: string, edit: boolean, estado: string) => {
+      await sql("insert into user_roles(user_id,role,box_id) values($1,'coach',$2)", [authIds[k], BOX]);
+      await sql("insert into coaches(id,box_id,name,user_id,permissions,status) values($1,$2,$3,$4,$5::jsonb,$6)", [id, BOX, `Coach ${k}`, authIds[k], permisos(edit), estado]);
+    };
+    await coachRow("c1", "ccc-co1", true, "activo");
+    await coachRow("c2", "ccc-co2", false, "activo");
+    await coachRow("c3", "ccc-co3", true, "activo");
+    await coachRow("c4", "ccc-co4", true, "inactivo");
+
+    const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+    const fechaTxt = (key: string) => {
+      const [y, m, d] = key.split("-").map(Number);
+      return `${DIAS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} de ${MESES[m - 1]}`;
+    };
+    const mk = async (id: string, off: number, name: string, coach: string | null = null, start = "19:00") =>
+      sql("insert into class_sessions(id,box_id,name,session_date,start_time,duration_minutes,capacity,status,coach_id) values($1,$2,$3,$4,$5,60,10,'programada',$6)", [id, BOX, name, await dia(off), start, coach]);
+    const book = (sid: string, k: U, st = "inscrito") => sql("insert into class_bookings(id,session_id,user_id,status,box_id) values($1,$2,$3,$4,$5)", [`ccc-bk-${sid}-${k}`, sid, wid(k), st, BOX]);
+    const cancelar = (k: U, sid: string, body?: unknown) => api("POST", `/class-sessions/${sid}/cancel`, jwt[k], body ?? {});
+    const reactivar = (k: U, sid: string) => api("POST", `/class-sessions/${sid}/restore`, jwt[k], {});
+    const avisos = async (sid: string) => (await sql("select user_id, title, body, kind, session_id, box_id from wodplace_notifications where session_id=$1 order by user_id, created_at", [sid])).rows;
+    const estado = async (sid: string) => (await sql("select status, cancelled_at, cancelled_by::text cancelled_by, cancel_reason, cancel_notified from class_sessions where id=$1", [sid])).rows[0];
+
+    // u3 es MENOR de edad (prueba 22): su aviso no debe llevar edad ni año
+    await sql("update wodplace_users set birthdate = ($1::date - interval '10 years')::date where id=$2", [hoy, wid("u3")]);
+
+    // ── 1 y (a), (b), (c): cancelar con inscritos y lista de espera; nombre real; coach asignado
+    // ESPERADO: 200, notifiedCount 3 (u2, u3 inscritos; u5 en espera), bookings {2,1}. u4 canceló su reserva ANTES (fila borrada): 0 avisos.
+    //   El coach c1 (asignado) recibe "Se canceló una clase tuya" porque cancela otra persona (ad). Texto con el nombre real "Yoga Suave".
+    const f1 = await dia(14);
+    await mk("ccc-n1", 14, "Yoga Suave", "ccc-co1");
+    await book("ccc-n1", "u2"); await book("ccc-n1", "u3"); await book("ccc-n1", "u4"); await book("ccc-n1", "u5", "lista_espera");
+    await sql("delete from class_bookings where session_id='ccc-n1' and user_id=$1", [wid("u4")]); // u4 canceló su reserva
+    const c1r = await cancelar("ad", "ccc-n1", { reason: "Se cortó la luz" });
+    check("1. cancelar con inscritos y espera: 200, 3 avisados, 2 inscritos y 1 en espera", [c1r.status, c1r.json.status, c1r.json.alreadyInState, c1r.json.notifiedCount, c1r.json.bookings], [200, "cancelada", false, 3, { confirmed: 2, waiting: 1 }]);
+    const a1 = await avisos("ccc-n1");
+    const textoN1 = `de Yoga Suave del ${fechaTxt(f1)} a las 19:00`;
+    const enrolledBody = `Se canceló tu clase ${textoN1}. Esta clase no se descontará de tu plan. Motivo: Se cortó la luz.`;
+    const waitingBody = `Se canceló la clase ${textoN1}, en la que estabas en lista de espera. Motivo: Se cortó la luz.`;
+    const coachBody = `Se canceló la clase ${textoN1}. Motivo: Se cortó la luz.`;
+    check("1. avisos exactos, con el nombre real, fecha con mes y hora (inscritos, espera y coach), con box_id y session_id", a1.map((x: any) => [x.user_id, x.title, x.body, x.kind, x.session_id, x.box_id === BOX]), [
+      [wid("c1"), "Se canceló una clase tuya", coachBody, "class_cancelled", "ccc-n1", true],
+      [wid("u2"), "Se canceló tu clase", enrolledBody, "class_cancelled", "ccc-n1", true],
+      [wid("u3"), "Se canceló tu clase", enrolledBody, "class_cancelled", "ccc-n1", true],
+      [wid("u5"), "Se canceló una clase", waitingBody, "class_cancelled", "ccc-n1", true],
+    ]);
+    check("(a) el texto lleva el nombre real de la clase, no uno fijo", a1.every((x: any) => x.body.includes("Yoga Suave") && !x.body.includes("CrossFit")), true);
+    check("(b) quien canceló su reserva antes (u4) no recibe aviso", a1.filter((x: any) => x.user_id === wid("u4")).length, 0);
+    check("22. el aviso del menor (u3) es el texto exacto: sin edad, año ni datos personales", a1.find((x: any) => x.user_id === wid("u3"))?.body === enrolledBody && !/edad|años|nacimiento|2016|2015/.test(enrolledBody), true);
+    const e1 = await estado("ccc-n1");
+    check("1. auditoría: estado cancelada, cancelled_at lleno, cancelled_by = quien canceló, motivo y aviso guardados", [e1.status, e1.cancelled_at !== null, e1.cancelled_by === authIds.ad, e1.cancel_reason, e1.cancel_notified], ["cancelada", true, true, "Se cortó la luz", true]);
+    check("1. las reservas no se tocaron (siguen 2 inscritos y 1 en espera)", (await sql("select status, count(*)::int n from class_bookings where session_id='ccc-n1' group by 1 order by 1")).rows.map((x: any) => [x.status, x.n]), [["inscrito", 2], ["lista_espera", 1]]);
+
+    // ── 11: cancelar dos veces
+    // ESPERADO: 200 con alreadyInState y 0 avisos nuevos; cancelled_at no cambia.
+    const c11 = await cancelar("ad", "ccc-n1");
+    const e11 = await estado("ccc-n1");
+    check("11. cancelar dos veces: 200, alreadyInState, 0 avisados, sin avisos nuevos y misma fecha de cancelación", [c11.status, c11.json.alreadyInState, c11.json.notifiedCount, (await avisos("ccc-n1")).length, e11.cancelled_at.getTime() === e1.cancelled_at.getTime()], [200, true, 0, 4, true]);
+
+    // ── 14: reactivar con aviso previo (decisión 7)
+    // ESPERADO: 200, estado programada, cancelled_* nulos, reservas intactas; avisan a u2, u3 (inscritos), u5 (espera) y al coach c1.
+    const c14 = await reactivar("ad", "ccc-n1");
+    const e14 = await estado("ccc-n1");
+    check("14. reactivar: 200, programada y auditoría limpia", [c14.status, c14.json.status, c14.json.notifiedCount, e14.status, e14.cancelled_at, e14.cancelled_by, e14.cancel_reason, e14.cancel_notified], [200, "programada", 3, "programada", null, null, null, null]);
+    const r14 = (await avisos("ccc-n1")).filter((x: any) => x.kind === "class_restored");
+    check("14. avisos de reactivación (con aviso previo): inscritos, espera y coach, con el texto exacto", r14.map((x: any) => [x.user_id, x.title, x.body]), [
+      [wid("c1"), "Se reactivó una clase tuya", `La clase ${textoN1} se reactivó.`],
+      [wid("u2"), "La clase se reactivó", `La clase ${textoN1} se reactivó. Tu reserva sigue vigente.`],
+      [wid("u3"), "La clase se reactivó", `La clase ${textoN1} se reactivó. Tu reserva sigue vigente.`],
+      [wid("u5"), "La clase se reactivó", `La clase ${textoN1} se reactivó. Sigues en la lista de espera.`],
+    ]);
+    check("14. reactivar una clase que no está cancelada: 200, alreadyInState, sin avisos", await reactivar("ad", "ccc-n1").then((r) => [r.status, r.json.alreadyInState, r.json.notifiedCount]), [200, true, 0]);
+
+    // ── 2 y 14 sin aviso: cancelar SIN avisar; reactivar tampoco avisa a los alumnos (decisión 7); el coach sí se entera
+    // ESPERADO: cancelar notify=false: notifiedCount 0, cancel_notified false; solo el coach c1 recibe aviso (lo cancela otra persona);
+    //   reactivar: 0 alumnos avisados; el coach recibe "Se reactivó una clase tuya".
+    const f2 = await dia(15);
+    await mk("ccc-n2", 15, "Halterofilia", "ccc-co1");
+    await book("ccc-n2", "u2"); await book("ccc-n2", "u5", "lista_espera");
+    const c2r = await cancelar("ad", "ccc-n2", { notify: false });
+    check("2. cancelar sin avisar: 200, 0 alumnos avisados y cancel_notified false", [c2r.status, c2r.json.notifiedCount, (await estado("ccc-n2")).cancel_notified], [200, 0, false]);
+    check("2. solo el coach asignado recibe aviso (con el nombre real Halterofilia)", (await avisos("ccc-n2")).map((x: any) => [x.user_id, x.title, x.body]), [[wid("c1"), "Se canceló una clase tuya", `Se canceló la clase de Halterofilia del ${fechaTxt(f2)} a las 19:00.`]]);
+    const r2 = await reactivar("ad", "ccc-n2");
+    check("14. reactivar tras 'No avisar': 200, 0 alumnos avisados; el coach sí", [r2.status, r2.json.notifiedCount, (await avisos("ccc-n2")).filter((x: any) => x.kind === "class_restored").map((x: any) => [x.user_id, x.title])], [200, 0, [[wid("c1"), "Se reactivó una clase tuya"]]]);
+
+    // ── 3: clase sin agendados ni coach
+    await mk("ccc-n3", 16, "Movilidad");
+    const c3r = await cancelar("ad", "ccc-n3");
+    check("3. clase sin agendados: 200, 0 avisados y 0 avisos creados", [c3r.status, c3r.json.notifiedCount, c3r.json.bookings, (await avisos("ccc-n3")).length], [200, 0, { confirmed: 0, waiting: 0 }, 0]);
+
+    // ── 12 y 13: terminada (409) y en curso (200)
+    // ESPERADO: clase de ayer: cancelar 409 SESSION_ENDED y el estado no cambia; una cancelada de ayer: reactivar 409. Clase que empezó hace 10 minutos: cancelar 200.
+    await mk("ccc-n4", -1, "Terminada");
+    const c12 = await cancelar("ad", "ccc-n4");
+    check("12. cancelar una clase terminada: 409 SESSION_ENDED y no cambia nada", [c12.status, c12.json.code, (await estado("ccc-n4")).status], [409, "SESSION_ENDED", "programada"]);
+    await sql("update class_sessions set status='cancelada' where id='ccc-n4'");
+    const r12 = await reactivar("ad", "ccc-n4");
+    check("12. reactivar una clase terminada: 409 y sigue cancelada", [r12.status, r12.json.code, (await estado("ccc-n4")).status], [409, "SESSION_ENDED", "cancelada"]);
+    const min = (await sql("select (extract(hour from (now() at time zone 'America/Santiago')) * 60 + extract(minute from (now() at time zone 'America/Santiago')))::int m")).rows[0].m;
+    if (min >= 15 && min <= 24 * 60 - 5) {
+      const inicio = (await sql("select to_char((now() at time zone 'America/Santiago')::time - interval '10 minutes','HH24:MI') t")).rows[0].t;
+      await mk("ccc-n5", 0, "En curso", null, inicio);
+      const c13 = await cancelar("ad", "ccc-n5");
+      check("13. cancelar una clase en curso (empezó hace 10 minutos): 200", [c13.status, (await estado("ccc-n5")).status], [200, "cancelada"]);
+    } else console.log("OMITIDA 13 (muy cerca de la medianoche)");
+
+    // ── motivo de 141 caracteres y datos inválidos
+    await mk("ccc-n6", 17, "Validación");
+    const v1 = await cancelar("ad", "ccc-n6", { reason: "x".repeat(141) });
+    const v2 = await cancelar("ad", "ccc-n6", { notify: "si" });
+    const v3 = await cancelar("ad", "ccc-n6", { reason: "x".repeat(140) });
+    check("motivo: 141 caracteres → 400, notify inválido → 400, 140 caracteres → 200 y se guarda", [v1.status, v2.status, v3.status, (await estado("ccc-n6")).cancel_reason?.length], [400, 400, 200, 140]);
+
+    // ── 15 y 16 y 18: quién NO puede
+    // ESPERADO: alumnos (u2 inscrito, u5 sin nada), admin de OTRO box (x1), cuenta sin sesión y clase inexistente: 403/403/403/401/404; la clase no cambia.
+    await mk("ccc-n7", 18, "Protegida", "ccc-co1");
+    await book("ccc-n7", "u2");
+    const noPuede = [
+      ["alumno inscrito", await cancelar("u2", "ccc-n7")],
+      ["alumno cualquiera", await cancelar("u5", "ccc-n7")],
+      ["alumno reactivar", await reactivar("u2", "ccc-n7")],
+      ["admin de otro box", await cancelar("x1", "ccc-n7")],
+      ["admin de otro box reactivar", await reactivar("x1", "ccc-n7")],
+    ] as const;
+    check("15/16. alumno y administrador de otro box: 403 en cancelar y reactivar", noPuede.map(([n, r]) => [n, r.status]), noPuede.map(([n]) => [n, 403]));
+    const sinSesion = await api("POST", "/class-sessions/ccc-n7/cancel", undefined, {});
+    const inexistente = await cancelar("ad", "ccc-no-existe");
+    check("18. sin sesión: 401; clase inexistente: 404", [sinSesion.status, inexistente.status], [401, 404]);
+    check("15/16/18. la clase no cambió y no hay avisos", [(await estado("ccc-n7")).status, (await avisos("ccc-n7")).length], ["programada", 0]);
+
+    // ── 17: coach
+    // ESPERADO: c1 (permiso, clase propia) 200 y NO recibe aviso de su propia cancelación pero sí u2; c1 en la clase de c3: 403; c2 (sin classes_edit)
+    //   en su propia clase: 403; c4 (inactivo) en su propia clase: 403; c3 en la suya: 200. La dueña (u1) cancela: 200.
+    await mk("ccc-n8", 19, "Del coach 1", "ccc-co1"); await book("ccc-n8", "u2");
+    await mk("ccc-n9", 19, "Del coach 3", "ccc-co3");
+    await mk("ccc-n10", 20, "Del coach 2", "ccc-co2");
+    await mk("ccc-n11", 20, "Del coach 4", "ccc-co4");
+    await mk("ccc-n12", 21, "De la dueña");
+    const k17 = [
+      ["c1 en la clase de c3 (ajena)", await cancelar("c1", "ccc-n9"), 403],
+      ["c2 sin classes_edit, clase propia", await cancelar("c2", "ccc-n10"), 403],
+      ["c4 inactivo, clase propia", await cancelar("c4", "ccc-n11"), 403],
+      ["c1 en una clase sin coach", await cancelar("c1", "ccc-n12"), 403],
+      ["c1 en su propia clase", await cancelar("c1", "ccc-n8"), 200],
+      ["c3 en su propia clase", await cancelar("c3", "ccc-n9"), 200],
+      ["la dueña (u1)", await cancelar("u1", "ccc-n12"), 200],
+    ] as const;
+    check("17. coach: solo su clase y con classes_edit y activo; la dueña puede", k17.map(([n, r]) => [n, r.status]), k17.map(([n, , e]) => [n, e]));
+    check("17. las clases con 403 no cambiaron", await Promise.all(["ccc-n10", "ccc-n11"].map(async (id) => (await estado(id)).status)), ["programada", "programada"]);
+    check("(c) el coach que cancela su propia clase no recibe aviso; el alumno sí", (await avisos("ccc-n8")).map((x: any) => [x.user_id, x.title]), [[wid("u2"), "Se canceló tu clase"]]);
+
+    // ── 19: reservar y cancelar a la vez (10 veces)
+    // ESPERADO: ningún 500; si la reserva quedó, u3 tiene EXACTAMENTE 1 aviso de esa clase; si no quedó (400 "fue cancelada"), 0 avisos. Nunca reserva sin aviso.
+    let incoherentes = 0, errores500 = 0;
+    for (let i = 0; i < 10; i++) {
+      const id = `ccc-r${i}`;
+      await mk(id, 22 + i, "Carrera");
+      const [rb, rc] = await Promise.all([api("POST", "/bookings", jwt.u3, { sessionId: id, userId: wid("u3") }), cancelar("ad", id)]);
+      if (rb.status >= 500 || rc.status >= 500) errores500++;
+      const reserva = (await sql("select count(*)::int n from class_bookings where session_id=$1 and user_id=$2", [id, wid("u3")])).rows[0].n;
+      const nAvisos = (await avisos(id)).filter((x: any) => x.user_id === wid("u3")).length;
+      if (reserva !== nAvisos || rc.status !== 200) incoherentes++;
+    }
+    check("19. reservar y cancelar a la vez ×10: 0 errores 500 y 0 reservas sin aviso (ni avisos sin reserva)", [errores500, incoherentes], [0, 0]);
+
+    // ── 20 y 21: otro box no ve los avisos; leído lo guarda el servidor
+    const otro = await api("GET", `/notifications?userId=${wid("x1")}`, jwt.x1);
+    check("20. un usuario de otro box ve 0 avisos", [otro.status, (otro.json as any[]).length], [200, 0]);
+    const lista2 = await api("GET", `/notifications?userId=${wid("u2")}`, jwt.u2);
+    const delN1 = (lista2.json as any[]).find((n) => n.sessionId === "ccc-n1" && n.kind === "class_cancelled");
+    check("21. la API entrega kind y sessionId del aviso de clase y viene sin leer", [lista2.status, delN1?.kind, delN1?.sessionId, delN1?.read], [200, "class_cancelled", "ccc-n1", false]);
+    const leido = await api("POST", `/notifications/${delN1?.id}/read`, jwt.u2, { userId: wid("u2") });
+    check("21. marcar leído lo guarda el servidor (read_at)", [leido.status, (await sql("select read_at is not null leido from wodplace_notifications where id=$1", [delN1?.id])).rows[0].leido], [204, true]);
   } finally {
     const q = async (s: string, p: unknown[] = [BOX]) => {
       try {
@@ -232,13 +422,15 @@ async function main() {
         console.log("limpieza:", (e as Error).message.slice(0, 100));
       }
     };
-    await q("delete from wodplace_notifications where box_id = $1");
-    await q("delete from class_bookings where box_id = $1");
-    await q("delete from class_sessions where box_id = $1");
-    await q("delete from box_members where box_id = $1");
-    await q("delete from plans where box_id = $1");
+    await q("delete from wodplace_notifications where box_id = any($1)", [[BOX, BOX2]]);
+    await q("delete from class_bookings where box_id = any($1)", [[BOX, BOX2]]);
+    await q("delete from class_sessions where box_id = any($1)", [[BOX, BOX2]]);
+    await q("delete from coaches where box_id = any($1)", [[BOX, BOX2]]);
+    await q("delete from user_roles where user_id = any($1::uuid[])", [Object.values(authIds)]);
+    await q("delete from box_members where box_id = any($1)", [[BOX, BOX2]]);
+    await q("delete from plans where box_id = any($1)", [[BOX, BOX2]]);
     await q("delete from wodplace_users where id like 'ccc-%'", []);
-    await q("delete from boxes where id = $1");
+    await q("delete from boxes where id = any($1)", [[BOX, BOX2]]);
     for (const id of Object.values(authIds)) {
       await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${id}`, { method: "DELETE", headers: { apikey: SERVICE_KEY!, Authorization: `Bearer ${SERVICE_KEY}` } });
     }
@@ -247,11 +439,13 @@ async function main() {
         `select (select count(*) from boxes where id = $1) cajas, (select count(*) from wodplace_users where id like 'ccc-%') usuarios,
                 (select count(*) from class_sessions where box_id = $1) clases, (select count(*) from class_bookings where box_id = $1) reservas,
                 (select count(*) from wodplace_notifications where box_id = $1) notificaciones, (select count(*) from plans where box_id = $1) planes,
-                (select count(*) from box_members where box_id = $1) miembros`,
-        [BOX],
+                (select count(*) from box_members where box_id = $1) miembros,
+                (select count(*) from coaches where box_id = $1) coaches,
+                (select count(*) from user_roles where user_id = any($2::uuid[])) roles, (select count(*) from boxes where id = $3) cajas2`,
+        [BOX, Object.values(authIds), BOX2],
       )
     ).rows[0];
-    check("limpieza: no quedó nada de lo creado (cajas, usuarios, clases, reservas, avisos, planes, miembros)", [restos.cajas, restos.usuarios, restos.clases, restos.reservas, restos.notificaciones, restos.planes, restos.miembros], ["0", "0", "0", "0", "0", "0", "0"]);
+    check("limpieza: no quedó nada de lo creado (cajas, usuarios, clases, reservas, avisos, planes, miembros, coaches, roles)", [restos.cajas, restos.cajas2, restos.usuarios, restos.clases, restos.reservas, restos.notificaciones, restos.planes, restos.miembros, restos.coaches, restos.roles], ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0"]);
     const authRestos = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?per_page=1000`, { headers: { apikey: SERVICE_KEY!, Authorization: `Bearer ${SERVICE_KEY}` } });
     const restosAuth = ((await authRestos.json()) as any).users?.filter((u: any) => String(u.email ?? "").startsWith("check-cancel-")).length;
     check("limpieza: no quedó ninguna cuenta de acceso de prueba", restosAuth, 0);
