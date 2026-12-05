@@ -28,7 +28,7 @@ import { GLOBOS_DATA, GLOBOS_VIEWBOX } from '../../artifacts/wodplace/components
 import * as V3 from '../../artifacts/wodplace/components/home/birthdayV3Spec';
 import * as CV2 from '../../artifacts/wodplace/components/home/contractPendingV2Spec';
 import { NOTICE_BODY_COLOR as V3_SUBTITLE_COLOR } from '../../artifacts/wodplace/components/ui/noticeBannerSpec';
-import { planNoticeLines } from '../../artifacts/wodplace/components/home/planNoticeModel';
+import { classesNoticeTitle, planNoticeLines, planNoticeTitle } from '../../artifacts/wodplace/components/home/planNoticeModel';
 import { COPPER_TEXTURE_RAMP } from '../../artifacts/wodplace/components/home/copperSurface';
 import { contrastRatio as ratio, contrastRatio, mixHex } from '../../artifacts/wodplace/components/home/colorMath';
 import { progressColors, progressMeasure, progressPasses } from '../../artifacts/wodplace/components/home/progressColors';
@@ -306,6 +306,35 @@ describe('período del plan: clases realizadas y reservadas', () => {
   });
   it('el hora de inicio con segundos (HH:MM:SS) se entiende igual', () => {
     assert.deepEqual(summarizePeriodClasses([reserva('2026-10-27', '07:00:00')], VENTANA, AHORA), { completed: 1, reserved: 0 });
+  });
+});
+
+describe('Textos del aviso del plan (pedido 66, cambio 1): singular, plural y "mañana"/"hoy"; ninguna otra regla ni condición cambia', () => {
+  type Plan = Parameters<typeof planNoticeLines>[0];
+  const plan = (over: object): Plan => ({ classesPerPeriod: 8, classesRemaining: 5, daysUntilRenewal: 20, ...over });
+  it('clases con 0, 1 y 2: "No te quedan clases…", "Te queda 1 clase…" y "Te quedan 2 clases…"', () => {
+    assert.equal(classesNoticeTitle(0), 'No te quedan clases este período.');
+    assert.equal(classesNoticeTitle(1), 'Te queda 1 clase este período.');
+    assert.equal(classesNoticeTitle(2), 'Te quedan 2 clases este período.');
+    assert.equal(classesNoticeTitle(7), 'Te quedan 7 clases este período.');
+    for (const n of [0, 1, 2]) assert.deepEqual(planNoticeLines(plan({ classesRemaining: n })), [classesNoticeTitle(n)]);
+  });
+  it('plan con 0, 1 y 2 días: "Tu plan vence hoy.", "Tu plan vence mañana." y "Tu plan vence en 2 días."', () => {
+    assert.equal(planNoticeTitle(0), 'Tu plan vence hoy.');
+    assert.equal(planNoticeTitle(1), 'Tu plan vence mañana.');
+    assert.equal(planNoticeTitle(2), 'Tu plan vence en 2 días.');
+    assert.equal(planNoticeTitle(7), 'Tu plan vence en 7 días.');
+    assert.equal(planNoticeTitle(-1), 'Tu plan vence hoy.', 'un plan ya vencido sigue diciendo hoy, como antes');
+    for (const d of [0, 1, 2]) assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: d })), [planNoticeTitle(d)]);
+  });
+  it('las REGLAS no cambian: clases solo en un plan por cantidad con 2 o menos; plan solo con 7 días o menos; con las dos, primero clases y luego plan; nada si no aplica', () => {
+    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 3 })), []);
+    assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 8 })), []);
+    assert.deepEqual(planNoticeLines(plan({ classesPerPeriod: null, classesRemaining: 0 })), [], 'un plan ilimitado no avisa por clases');
+    assert.deepEqual(planNoticeLines(plan({ classesRemaining: null })), []);
+    assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: null })), []);
+    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 1, daysUntilRenewal: 1 })), ['Te queda 1 clase este período.', 'Tu plan vence mañana.']);
+    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 2, daysUntilRenewal: 0 })), ['Te quedan 2 clases este período.', 'Tu plan vence hoy.']);
   });
 });
 
@@ -1891,12 +1920,12 @@ describe('Aviso del plan: las líneas salen de planNoticeModel.ts y PlanNoticeBa
     assert.ok(!cards.includes('Te quedan ') && !cards.includes('vence hoy'), 'las frases viven en planNoticeModel.ts');
   });
   it('los textos y las reglas son los de siempre: "Te quedan N clase(s) este período." con 2 clases o menos en un plan por cantidad y "Tu plan vence hoy / en N día(s)." con 7 días o menos', () => {
-    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 1 })), ['Te quedan 1 clase este período.']);
-    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 0 })), ['Te quedan 0 clases este período.']);
+    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 1 })), ['Te queda 1 clase este período.']);
+    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 0 })), ['No te quedan clases este período.']);
     assert.deepEqual(planNoticeLines(plan({ classesRemaining: 2 })), ['Te quedan 2 clases este período.']);
     assert.deepEqual(planNoticeLines(plan({ classesRemaining: 3 })), []);
     assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 3 })), ['Tu plan vence en 3 días.']);
-    assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 1 })), ['Tu plan vence en 1 día.']);
+    assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 1 })), ['Tu plan vence mañana.']);
     assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 0 })), ['Tu plan vence hoy.']);
     assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 7 })), ['Tu plan vence en 7 días.']);
     assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 8 })), []);
@@ -1956,10 +1985,10 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
     assert.ok(banner.includes('<Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint} onPress={onPress}>'));
     type Plan = Parameters<typeof planNoticeLines>[0];
     const plan = (over: object): Plan => ({ classesPerPeriod: 8, classesRemaining: 5, daysUntilRenewal: 20, ...over });
-    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 1 })), ['Te quedan 1 clase este período.']);
-    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 0 })), ['Te quedan 0 clases este período.']);
+    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 1 })), ['Te queda 1 clase este período.']);
+    assert.deepEqual(planNoticeLines(plan({ classesRemaining: 0 })), ['No te quedan clases este período.']);
     assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 3 })), ['Tu plan vence en 3 días.']);
-    assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 1 })), ['Tu plan vence en 1 día.']);
+    assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 1 })), ['Tu plan vence mañana.']);
     assert.deepEqual(planNoticeLines(plan({ daysUntilRenewal: 0 })), ['Tu plan vence hoy.']);
     assert.deepEqual(planNoticeLines(plan({ classesRemaining: 2, daysUntilRenewal: 0 })), ['Te quedan 2 clases este período.', 'Tu plan vence hoy.']);
     assert.deepEqual(planNoticeLines(plan({ classesRemaining: 5, daysUntilRenewal: 20 })), []);
