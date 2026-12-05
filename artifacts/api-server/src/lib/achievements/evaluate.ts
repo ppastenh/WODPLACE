@@ -62,6 +62,7 @@ async function confirmedBookingDates(userId: string): Promise<string[]> {
     FROM class_bookings cb
     JOIN class_sessions cs ON cs.id = cb.session_id
     WHERE cb.user_id = ${userId} AND cb.status = 'inscrito'
+      AND cs.status <> 'cancelada'
     ORDER BY session_date ASC
   `);
   return rows.rows.map((r) => r.session_date);

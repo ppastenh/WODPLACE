@@ -34,6 +34,9 @@ const WAITLIST_LIMIT = 5;
 // the database.
 const DB_CONFIRMED = "inscrito";
 const DB_WAITING = "lista_espera";
+// class_sessions.status de una clase cancelada por el box (plan de cancelación de clases, paso 1). Las reservas de
+// una clase cancelada NO se tocan (así se puede reactivar), por eso toda consulta que cuenta reservas la excluye.
+const SESSION_CANCELLED = "cancelada";
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -225,18 +228,43 @@ router.get("/bookings", async (req: Request, res: Response) => {
       .where(eq(classBookingsTable.userId, parsed.data.userId))
       .orderBy(asc(classBookingsTable.createdAt));
 
+    // Las reservas de una clase CANCELADA se devuelven como "cancelled" (nunca como "confirmed" ni en espera): la
+    // persona la tenía agendada y la ve como "Cancelada" en sus reservas. Las reservas no se tocan en la base.
+    const cancelledSessionIds = new Set<string>();
+    const sessionIdsOfUser = [...new Set(rows.map((r) => r.sessionId))];
+    if (sessionIdsOfUser.length > 0) {
+      const cancelledRows = await db.execute<{ id: string }>(sql`
+        SELECT id FROM public.class_sessions
+        WHERE status = ${SESSION_CANCELLED}
+          AND id IN (${sql.join(sessionIdsOfUser.map((id) => sql`${id}`), sql`, `)})
+      `);
+      for (const r of cancelledRows.rows) cancelledSessionIds.add(r.id);
+    }
+
     const result = await Promise.all(
-      rows.map(async (row) => ({
-        id: row.id,
-        sessionId: row.sessionId,
-        userId: row.userId,
-        status: (row.status === DB_WAITING ? "waiting" : "confirmed") as "confirmed" | "waiting",
-        createdAt: row.createdAt.toISOString(),
-        position:
-          row.status === DB_WAITING
-            ? await positionFor(db, row.sessionId, row.id)
-            : null,
-      })),
+      rows.map(async (row) => {
+        if (cancelledSessionIds.has(row.sessionId)) {
+          return {
+            id: row.id,
+            sessionId: row.sessionId,
+            userId: row.userId,
+            status: "cancelled" as const,
+            createdAt: row.createdAt.toISOString(),
+            position: null,
+          };
+        }
+        return {
+          id: row.id,
+          sessionId: row.sessionId,
+          userId: row.userId,
+          status: (row.status === DB_WAITING ? "waiting" : "confirmed") as "confirmed" | "waiting",
+          createdAt: row.createdAt.toISOString(),
+          position:
+            row.status === DB_WAITING
+              ? await positionFor(db, row.sessionId, row.id)
+              : null,
+        };
+      }),
     );
 
     res.json(ListBookingsResponse.parse(result));
@@ -372,6 +400,7 @@ router.post("/bookings", async (req: Request, res: Response) => {
         JOIN public.class_sessions cs ON cs.id = cb.session_id
         WHERE cb.user_id = ${userId}
           AND cb.status IN (${DB_CONFIRMED}, ${DB_WAITING})
+          AND cs.status <> ${SESSION_CANCELLED}
           AND cs.session_date = ${sessionDate}
         LIMIT 1
       `);
@@ -416,6 +445,7 @@ router.post("/bookings", async (req: Request, res: Response) => {
           FROM public.class_bookings cb
           JOIN public.class_sessions cs ON cs.id = cb.session_id
           WHERE cb.user_id = ${userId} AND cb.status = ${DB_CONFIRMED}
+            AND cs.status <> ${SESSION_CANCELLED}
             AND cs.session_date >= ${periodStart.toISOString().slice(0, 10)}
             AND cs.session_date < ${plan.next_payment_at}
         `);
@@ -562,12 +592,19 @@ router.post("/bookings/cancel", async (req: Request, res: Response) => {
 
       if (!current) return null;
 
+      // Se lee DENTRO de la transacción y con el mismo candado: si el box cancela la clase justo mientras alguien
+      // cancela su reserva, no se sube a nadie de la lista de espera a una clase que ya no se hace.
+      const statusRows = await tx.execute<{ status: string }>(sql`
+        SELECT status FROM public.class_sessions WHERE id = ${sessionId}
+      `);
+      const sessionIsCancelled = statusRows.rows[0]?.status === SESSION_CANCELLED;
+
       await tx
         .delete(classBookingsTable)
         .where(eq(classBookingsTable.id, current.id));
 
       let promotedUserId: string | null = null;
-      if (current.status === DB_CONFIRMED) {
+      if (current.status === DB_CONFIRMED && !sessionIsCancelled) {
         const [next] = await tx
           .select()
           .from(classBookingsTable)

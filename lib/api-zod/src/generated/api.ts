@@ -135,7 +135,7 @@ export const ListBookingsResponseItem = zod.object({
   "id": zod.string(),
   "sessionId": zod.string(),
   "userId": zod.string(),
-  "status": zod.enum(['confirmed', 'waiting']),
+  "status": zod.enum(['confirmed', 'waiting', 'cancelled']).describe('`cancelled` = el box canceló la clase en la que tenía reserva o lista de espera (la reserva se conserva,\nno cuenta para el plan y no se puede reservar de nuevo).\n'),
   "createdAt": zod.string(),
   "position": zod.number().nullable()
 })

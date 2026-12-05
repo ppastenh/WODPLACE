@@ -83,18 +83,27 @@ export interface CancelBookingRequest {
   userId: string;
 }
 
+/**
+ * `cancelled` = el box canceló la clase en la que tenía reserva o lista de espera (la reserva se conserva,
+ * no cuenta para el plan y no se puede reservar de nuevo).
+ */
 export type BookingRecordStatus = typeof BookingRecordStatus[keyof typeof BookingRecordStatus];
 
 
 export const BookingRecordStatus = {
   confirmed: 'confirmed',
   waiting: 'waiting',
+  cancelled: 'cancelled',
 } as const;
 
 export interface BookingRecord {
   id: string;
   sessionId: string;
   userId: string;
+  /**
+     * `cancelled` = el box canceló la clase en la que tenía reserva o lista de espera (la reserva se conserva,
+     * no cuenta para el plan y no se puede reservar de nuevo).
+     */
   status: BookingRecordStatus;
   createdAt: string;
   position: number | null;

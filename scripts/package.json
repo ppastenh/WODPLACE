@@ -15,6 +15,7 @@
     "test:design-boundary": "tsx --test ./src/test-design-boundary.ts",
     "check:design-boundary": "tsx ./src/check-design-boundary.ts",
     "check:booking-notifications": "tsx ./src/check-booking-notifications.ts",
+    "check:class-cancellation": "tsx ./src/check-class-cancellation.ts",
     "check:community-comments": "tsx ./src/check-community-comments.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

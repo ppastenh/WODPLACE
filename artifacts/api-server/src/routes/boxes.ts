@@ -353,6 +353,7 @@ router.get("/box-memberships/my-plans", async (req: Request, res: Response) => {
         FROM class_bookings cb
         JOIN class_sessions cs ON cs.id = cb.session_id
         WHERE cb.user_id = ${userId} AND cb.status = 'inscrito'
+          AND cs.status <> 'cancelada'
           AND cs.session_date >= ${window.start}
           AND cs.session_date < ${window.endExclusive}
       `);
