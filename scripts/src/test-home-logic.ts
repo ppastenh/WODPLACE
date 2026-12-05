@@ -1870,11 +1870,11 @@ describe('Avisos y tarjetas condicionales de Inicio: ConditionalCards.tsx y el m
   it('las tarjetas condicionales viven en ConditionalCards.tsx (las de cumpleaños, desde el pedido 59, en BirthdayCardsV3.tsx) y HomeView las usa con LAS MISMAS condiciones de antes (la condición sigue en HomeView; aquí solo se dibujan)', () => {
     for (const name of ['WodTodayCard', 'getFirstName']) assert.ok(cards.includes('export function ' + name + '('), name + ' no está exportada');
     for (const gone of ['OwnBirthdayCard', 'PlanNoticeCard', 'PendingContractCard', 'PinnedAvisoCard', 'UpcomingBirthdaysSection']) assert.ok(!cards.includes(gone), gone + ' (diseño anterior, borrado en el pedido 51) sigue en ConditionalCards.tsx');
-    for (const name of ['PlanNoticeBanner', 'ContractPendingCardV2', 'PinnedAvisoBanner']) assert.ok(view.includes('<' + name + ' '), 'HomeView no usa ' + name + ' (pedido 50: los banners nuevos reemplazaron a las tarjetas)');
+    for (const name of ['PlanNoticeV2', 'ContractPendingCardV2', 'PinnedAvisoBanner']) assert.ok(view.includes('<' + name + ' '), 'HomeView no usa ' + name + ' (pedido 50: los banners nuevos reemplazaron a las tarjetas)');
     for (const old of ['<PlanNoticeCard ', '<PendingContractCard ', '<PinnedAvisoCard ']) assert.ok(!view.includes(old), 'HomeView todavía usa ' + old);
     for (const cond of [
       '{isOwnBirthdayToday ? <OwnBirthdayCardV3 name={user.name} /> : null}',
-      '{hasActivePlan && nearPlanLimit ? <PlanNoticeBanner plan={myPlan!} /> : null}',
+      '{hasActivePlan && nearPlanLimit ? <PlanNoticeV2 plan={myPlan!} onOpenPlan={() => events.onOpenPlan?.()} onOpenCalendar={() => events.onOpenCalendar()} /> : null}',
       '{hasBoxMembership && hasPendingContract ? <ContractPendingCardV2 onPress={() => events.onOpenContracts()} /> : null}',
       '{hasBoxMembership && pinnedPush ? <PinnedAvisoBanner announcement={pinnedPush} onPress={events.onOpenPinnedAviso} /> : null}',
       '{hasBoxMembership && birthdays.length > 0 ? <UpcomingBirthdaysSectionV3 birthdays={birthdays} /> : null}',
@@ -1911,14 +1911,17 @@ describe('Avisos y tarjetas condicionales de Inicio: ConditionalCards.tsx y el m
   });
 });
 
-describe('Aviso del plan: las líneas salen de planNoticeModel.ts y PlanNoticeBanner las usa (pedido 43, parte a)', () => {
+describe('Aviso del plan: las líneas y los textos salen de planNoticeModel.ts; el banner anterior (PlanNoticeBanner) se retiró (pedido 68)', () => {
   const cards = readFileSync(new URL('../../artifacts/wodplace/components/home/NoticeBanners.tsx', import.meta.url), 'utf8');
   type Plan = Parameters<typeof planNoticeLines>[0];
   const plan = (over: object): Plan => ({ classesPerPeriod: 8, classesRemaining: 5, daysUntilRenewal: 20, ...over });
-  it('PlanNoticeBanner dibuja una línea por cada regla que se cumple (todas como título) y las frases no están escritas en el banner', () => {
-    assert.ok(cards.includes("import { planNoticeLines } from '@/components/home/planNoticeModel';"));
-    assert.ok(cards.includes('const lines = planNoticeLines(plan);') && cards.includes('title={lines}'));
-    assert.ok(!cards.includes('Te quedan ') && !cards.includes('vence hoy'), 'las frases viven en planNoticeModel.ts');
+  it('PlanNoticeBanner ya no existe (ni en NoticeBanners.tsx ni en ningún otro archivo de Inicio) y las frases no están escritas en el componente de las tarjetas', () => {
+    assert.ok(!cards.includes('PlanNoticeBanner') && !cards.includes('planNoticeLines'), 'NoticeBanners.tsx conserva el banner anterior del plan');
+    const dir = new URL('../../artifacts/wodplace/components/home/', import.meta.url);
+    const conBanner = readdirSync(dir).filter((f) => /\.tsx?$/.test(f)).filter((f) => /<PlanNoticeBanner|import .*PlanNoticeBanner|function PlanNoticeBanner/.test(readFileSync(new URL(f, dir), 'utf8')));
+    assert.deepEqual(conBanner, [], 'todavía hay código del banner anterior');
+    const v2 = readFileSync(new URL('PlanNoticeV2.tsx', dir), 'utf8');
+    assert.ok(!v2.includes('Te quedan ') && !v2.includes('vence hoy'), 'las frases viven en planNoticeModel.ts');
   });
   it('los textos y las reglas son los de siempre: "Te quedan N clase(s) este período." con 2 clases o menos en un plan por cantidad y "Tu plan vence hoy / en N día(s)." con 7 días o menos', () => {
     assert.deepEqual(planNoticeLines(plan({ classesRemaining: 1 })), ['Te queda 1 clase este período.']);
@@ -1973,11 +1976,10 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
     assert.equal(360 - 40 - 3 - 32, 285, 'ancho de la imagen en una pantalla de 360 dp (borde de 1,5 dp)');
     assert.ok(spec.includes('noticeImageWidth = (screenWidth: number): number => screenWidth - 40 - 2 * NOTICE_BORDER_WIDTH - 2 * NOTICE_PADDING;'));
   });
-  it('los dos avisos en la pieza NoticeBanner (el contrato pendiente tiene su propia tarjeta): el aviso del box y el del plan; los textos y reglas son los de siempre (planNoticeLines) y con dos reglas van las dos líneas en la misma tarjeta', () => {
+  it('el aviso del box en la pieza NoticeBanner (el contrato pendiente y el plan tienen su propia tarjeta); NoticeBanner sigue aceptando varias líneas de título', () => {
     assert.ok(!/PendingContractBanner|Tienes un contrato pendiente|Toca aquí para revisarlo|level=|arrow\n/.test(wrappers), 'quedan restos del banner anterior del contrato');
     assert.ok(wrappers.includes('kind="fijo"\n      icon="bell"') && wrappers.includes('bodyMaxLines={4}') && wrappers.includes('image={announcement.imageUrl}'));
-    assert.ok(wrappers.includes('const lines = planNoticeLines(plan);') && wrappers.includes('<NoticeBanner kind="plan" icon="alert-circle" title={lines} />'), 'aviso del plan: todas las líneas como título');
-    assert.ok(!wrappers.includes('planNoticeLines(plan);\n  if (!title)') && !/body=\{body/.test(wrappers.slice(wrappers.indexOf('export function PlanNoticeBanner'))), 'ninguna línea del plan va como cuerpo (gris)');
+    assert.ok(!wrappers.includes('kind="plan"') && !wrappers.includes('PlanNoticeBanner'), 'el aviso del plan ya no usa NoticeBanner');
     // dos reglas: las dos líneas con el MISMO estilo de título (crema, Inter SemiBold 15), una bajo la otra
     assert.ok(banner.includes('const titles = Array.isArray(title) ? title : [title];') && banner.includes('{titles.map((line) => ('));
     assert.equal((banner.match(/styles\.title/g) ?? []).length, 1, 'un solo estilo de título para todas las líneas');
@@ -1995,12 +1997,12 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
     assert.deepEqual(planNoticeLines(plan({ classesRemaining: 5, daysUntilRenewal: 20 })), []);
     assert.deepEqual(planNoticeLines(plan({ classesPerPeriod: null, classesRemaining: 1, daysUntilRenewal: 20 })), [], 'un plan ilimitado no avisa por clases');
   });
-  it('CONECTADOS a Inicio real (pedido 50): HomeView usa ContractPendingCardV2 (desde el pedido 65, en lugar de PendingContractBanner), PinnedAvisoBanner y PlanNoticeBanner con las mismas condiciones y los mismos destinos; ninguna otra tarjeta los usa; "Ver avisos" conserva solo los ejemplos del diseño nuevo (sin las tarjetas anteriores ni rótulos REVISADO)', () => {
+  it('CONECTADOS a Inicio real (pedido 50): HomeView usa ContractPendingCardV2 (desde el pedido 65, en lugar de PendingContractBanner), PinnedAvisoBanner y (desde el pedido 68) PlanNoticeV2 con las mismas condiciones; ninguna otra tarjeta los usa; "Ver avisos" conserva solo los ejemplos del diseño nuevo (sin las tarjetas anteriores ni rótulos REVISADO)', () => {
     const view = homeF('HomeView.tsx');
-    assert.ok(view.includes("import { ContractPendingCardV2 } from '@/components/home/ContractPendingCardV2';") && view.includes("import { PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';"));
+    assert.ok(view.includes("import { ContractPendingCardV2 } from '@/components/home/ContractPendingCardV2';") && view.includes("import { PinnedAvisoBanner } from '@/components/home/NoticeBanners';") && view.includes("import { PlanNoticeV2 } from '@/components/home/PlanNoticeV2';"));
     for (const f of ['ConditionalCards.tsx', 'NextClassCard.tsx', 'MedalsCard.tsx', 'MonthlyProgressCard.tsx', 'PrHighlightCard.tsx', 'LevelStreakCards.tsx', 'DailyQuoteCard.tsx']) assert.ok(!/NoticeBanner/.test(homeF(f)), f + ' usa NoticeBanner');
     const avisos = homeF('DevAvisosView.tsx');
-    for (const tag of ['<ContractPendingCardV2 ', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT} onPress={() => setPinnedSheet(DEMO_ANNOUNCEMENT)} />', '<PinnedAvisoBanner announcement={PINNED_SIN_IMAGEN} onPress={() => setPinnedSheet(PINNED_SIN_IMAGEN)} />', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} />', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 1 })} />']) assert.ok(avisos.includes(tag), tag);
+    for (const tag of ['<ContractPendingCardV2 ', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT} onPress={() => setPinnedSheet(DEMO_ANNOUNCEMENT)} />', '<PinnedAvisoBanner announcement={PINNED_SIN_IMAGEN} onPress={() => setPinnedSheet(PINNED_SIN_IMAGEN)} />', '<PlanNoticeV2 plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />', '<PlanNoticeV2 plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 3 })} onOpenPlan={openPlan} onOpenCalendar={openAgenda} />']) assert.ok(avisos.includes(tag), tag);
     for (const gone of ['<PlanNoticeCard ', '<PendingContractCard ', '<PinnedAvisoCard ', 'REVISADO', 'SIN REVISAR', 'REVIEW[']) assert.ok(!avisos.includes(gone), 'quedó en Ver avisos: ' + gone);
   });
 });
@@ -2385,18 +2387,19 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
   const r2 = (n: number) => Math.round(n * 100) / 100;
 
   it('el borde de cada tipo es un token de la paleta (sin crear ni cambiar colores) y mide 1,5 dp en todos', () => {
-    assert.deepEqual(AVISO_KIND_TOKEN, { fijo: 'nextClassCardForeground', plan: 'charcoalAccentLight', sinbox: 'charcoalMuted' });
-    assert.deepEqual((['fijo', 'plan', 'sinbox'] as const).map((k) => avisoBorderColor(k, palette)), ['#F6F1E8', '#C79A6B', '#A29E94']);
+    assert.deepEqual(AVISO_KIND_TOKEN, { fijo: 'nextClassCardForeground', sinbox: 'charcoalMuted' });
+    assert.deepEqual((['fijo', 'sinbox'] as const).map((k) => avisoBorderColor(k, palette)), ['#F6F1E8', '#A29E94']);
     assert.equal(AVISO_BORDER_WIDTH, 1.5);
     for (const [f, kind] of [['components/ui/NoticeBanner.tsx', 'kind'], ['components/home/NoBoxCard.tsx', "'sinbox'"]] as const) {
       assert.ok(app(f).includes('avisoBorderColor(' + kind), f + ' no toma su borde del tipo');
     }
     const wrappers = app('components/home/NoticeBanners.tsx');
-    assert.ok(wrappers.includes('kind="fijo"') && wrappers.includes('kind="plan"') && !wrappers.includes('kind="contrato"'));
+    assert.ok(wrappers.includes('kind="fijo"') && !wrappers.includes('kind="plan"') && !wrappers.includes('kind="contrato"'));
+    assert.ok(!app('components/home/avisoBorderSpec.ts').includes('plan:'), 'el tipo de borde plan quedó sin uso');
   });
-  it('MEDIDO: el borde de cada tipo contra el fondo de su tarjeta llega a 3:1 (aviso fijo 15,65, plan 6,93, sin box 6,59)', () => {
+  it('MEDIDO: el borde de cada tipo contra el fondo de su tarjeta llega a 3:1 (aviso fijo 15,65, sin box 6,59)', () => {
     const med = Object.fromEntries(avisoBorderContrasts(palette).map((c) => [c.kind, [r2(c.worst), c.ok]]));
-    assert.deepEqual(med, { fijo: [15.65, true], plan: [6.93, true], sinbox: [6.59, true] });
+    assert.deepEqual(med, { fijo: [15.65, true], sinbox: [6.59, true] });
   });
   it('MEDIDO: los textos con sus tamaños nuevos siguen llegando a 4,5:1 sobre su fondo (banners, sin box, ventana)', () => {
     const c = noBoxColors(light);
@@ -2431,7 +2434,7 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
     for (const f of ['components/AnnouncementModal.tsx', 'components/home/NoBoxCard.tsx', 'components/ui/NoticeBanner.tsx', 'components/home/DevTodosAvisosView.tsx']) assert.ok(!/AvisoLook|avisoLook|avisoSize|avisoLine|avisoBorderPlan|look\.step/.test(app(f)), f + ' conserva algo del ajuste');
     const v = home('DevTodosAvisosView.tsx');
     assert.ok(!/Letra de los avisos|Letra: −|Borde de los avisos|franja por tipo|sin borde|Chip|useState/.test(v.replace(/\/\*\*[\s\S]*?\*\//g, '')), 'chips de ajuste en "Todos los avisos"');
-    const order = ['<OwnBirthdayCardV3 ', '<NoBoxCard ', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 1', '<PlanNoticeBanner plan={planDemo({ classesRemaining: 5', '<ContractPendingCardV2 ', '<PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }}', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT}', '<UpcomingBirthdaysSectionV3 ', 'confirming={false}', 'confirming onRequestClose'];
+    const order = ['<OwnBirthdayCardV3 ', '<NoBoxCard ', '<PlanNoticeV2 plan={planDemo({ classesRemaining: 1', '<PlanNoticeV2 plan={planDemo({ classesRemaining: 5', '<ContractPendingCardV2 ', '<PinnedAvisoBanner announcement={{ ...AVISO, imageUrl: null }}', '<PinnedAvisoBanner announcement={DEMO_ANNOUNCEMENT}', '<UpcomingBirthdaysSectionV3 ', 'confirming={false}', 'confirming onRequestClose'];
     let at = -1;
     for (const piece of order) {
       const i = v.indexOf(piece);
@@ -2601,7 +2604,7 @@ describe('Contrato pendiente, VERSIÓN DESTACADA (ContractPendingCardV2.tsx, dec
   });
 });
 
-describe('Avisos del plan, VERSIÓN NUEVA (PlanNoticeV2.tsx, pedido 66): componente aparte, solo en "Ver avisos"; Inicio real no cambia', () => {
+describe('Avisos del plan, VERSIÓN NUEVA (PlanNoticeV2.tsx, pedidos 66 a 68): componente aparte, en "Ver avisos" y, desde el pedido 68, en Inicio real', () => {
   const home = (f: string) => readFileSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const comp = home('PlanNoticeV2.tsx');
   const c = PV2.planV2Colors(light as unknown as PV2.PlanV2Palette);
@@ -2708,17 +2711,20 @@ describe('Avisos del plan, VERSIÓN NUEVA (PlanNoticeV2.tsx, pedido 66): compone
     assert.ok(comp.includes('stack: { gap: CARD_STACK_GAP }') && comp.includes('const cards = planNoticeCards(plan);'));
     assert.ok(comp.includes('borderColor: urgent ? c.copperBright : hexAlpha(c.copperLight, NORMAL_BORDER_ALPHA)') && comp.includes('backgroundColor: urgent ? c.copperDeep : c.surface') && comp.includes('color: urgent ? c.cream : c.copperBright'));
   });
-  it('"Ver avisos" muestra los casos pedidos (plan 5, 3, mañana y hoy; clases 2, 1 y 0; y las dos a la vez) y NADA más importa la versión nueva: Inicio real sigue con PlanNoticeBanner sin toque', () => {
+  it('"Ver avisos" muestra los casos pedidos (plan 5, 3, mañana y hoy; clases 2, 1 y 0; y las dos a la vez) y HomeView la usa en Inicio real (pedido 68)', () => {
     const dev = home('DevAvisosView.tsx');
-    assert.equal((dev.match(/<PlanNoticeV2 /g) ?? []).length, 9);
+    assert.equal((dev.match(/<PlanNoticeV2 /g) ?? []).length, 10);
+    assert.ok(!dev.includes('PlanNoticeBanner') && !dev.includes('Versión nueva (V2, aún no está en Inicio)') && !dev.includes('buttons="sin botones" when="tiene plan') && !dev.includes('buttons="sin botones" when="el plan vence'), 'notas de "Ver avisos" desactualizadas');
     for (const piece of ['classesRemaining: 2, daysUntilRenewal: 20', 'classesRemaining: 1, daysUntilRenewal: 20', 'classesRemaining: 0, daysUntilRenewal: 20', 'classesRemaining: 5, daysUntilRenewal: 5', 'classesRemaining: 5, daysUntilRenewal: 3', 'classesRemaining: 5, daysUntilRenewal: 1', 'classesRemaining: 5, daysUntilRenewal: 0', 'classesRemaining: 1, daysUntilRenewal: 3', 'classesRemaining: 2, daysUntilRenewal: 0']) assert.ok(dev.includes('<PlanNoticeV2 plan={planDemo({ ' + piece + ' })}'), piece);
     assert.ok(dev.includes("simulated('En Inicio real te llevaría a Mi plan')") && dev.includes("simulated('En Inicio real te llevaría a la Agenda')"), 'toques simulados: solo un cuadro, sin navegar');
     assert.ok(!/router|useRouter|navigate/.test(dev.slice(dev.indexOf('const openPlan'), dev.indexOf('const openAgenda') + 120)), 'el toque simulado no navega');
     const files = readdirSync(new URL('../../artifacts/wodplace/components/home/', import.meta.url)).filter((f) => /\.tsx?$/.test(f));
     const quienes = files.filter((f) => /PlanNoticeV2|planNoticeV2/.test(home(f))).sort();
-    assert.deepEqual(quienes, ['DevAvisosView.tsx', 'PlanNoticeV2.tsx', 'planNoticeV2Spec.ts']);
-    assert.ok(home('HomeView.tsx').includes('{hasActivePlan && nearPlanLimit ? <PlanNoticeBanner plan={myPlan!} /> : null}'));
-    assert.ok(!/PlanNoticeV2|planNoticeV2/.test(readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8')));
+    assert.deepEqual(quienes, ['DevAvisosView.tsx', 'DevTodosAvisosView.tsx', 'HomeView.tsx', 'PlanNoticeV2.tsx', 'planNoticeModel.ts', 'planNoticeV2Spec.ts']);
+    const hv = home('HomeView.tsx');
+    assert.ok(hv.includes('{hasActivePlan && nearPlanLimit ? <PlanNoticeV2 plan={myPlan!} onOpenPlan={() => events.onOpenPlan?.()} onOpenCalendar={() => events.onOpenCalendar()} /> : null}'), 'misma condición de siempre, plan → Mi plan y clases → el evento de la Agenda que ya existía');
+    assert.ok(hv.includes('onOpenPlan?: () => void;') && (hv.match(/onOpenCalendar: \(\) => void;/g) ?? []).length === 1, 'un evento nuevo (onOpenPlan); la Agenda reutiliza onOpenCalendar');
+    assert.ok(!/PlanNoticeV2|planNoticeV2/.test(readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8')), 'app/home.tsx solo pasa eventos');
   });
 });
 

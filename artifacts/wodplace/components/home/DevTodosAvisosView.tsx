@@ -4,7 +4,8 @@ import { AnnouncementCard } from '@/components/AnnouncementModal';
 import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';
 import { NoBoxCard } from '@/components/home/NoBoxCard';
 import { ContractPendingCardV2 } from '@/components/home/ContractPendingCardV2';
-import { PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';
+import { PinnedAvisoBanner } from '@/components/home/NoticeBanners';
+import { PlanNoticeV2 } from '@/components/home/PlanNoticeV2';
 import { AVISO, DEMO_ANNOUNCEMENT, birthdayIn, planDemo } from '@/components/home/devHomeStates';
 import { useColors } from '@/hooks/useColors';
 import { FONT_SIZE } from '@/constants/typography';
@@ -34,9 +35,9 @@ export function DevTodosAvisosView() {
           <Tag text="2. Sin box" />
           <NoBoxCard onPress={noop} />
           <Tag text="3. Aviso del plan: te quedan N clases" />
-          <PlanNoticeBanner plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 1, daysUntilRenewal: 20 })} onOpenPlan={noop} onOpenCalendar={noop} />
           <Tag text="4. Aviso del plan: plan por vencer" />
-          <PlanNoticeBanner plan={planDemo({ classesRemaining: 5, daysUntilRenewal: 3 })} />
+          <PlanNoticeV2 plan={planDemo({ classesRemaining: 5, daysUntilRenewal: 3 })} onOpenPlan={noop} onOpenCalendar={noop} />
           <Tag text="5. Contrato pendiente" />
           <ContractPendingCardV2 onPress={noop} />
           <Tag text="6. Aviso fijo del box (sin imagen)" />

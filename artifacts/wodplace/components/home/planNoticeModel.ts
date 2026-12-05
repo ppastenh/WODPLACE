@@ -16,7 +16,7 @@ export function planNoticeTitle(days: number): string {
 
 /**
  * Las líneas del aviso del plan, con sus reglas de siempre (plan por cantidad con 2 clases o menos; 7 días o menos para vencer) y sus textos (pedido 66): "Te queda 1 clase este período." / "Te quedan N clases este período." y
- * "Tu plan vence hoy." / "Tu plan vence mañana." / "Tu plan vence en N días.". Sale vacía si no se cumple ninguna. La usa PlanNoticeBanner (NoticeBanners.tsx) y los títulos de la versión nueva de los avisos del plan, para que los textos y las reglas sean los mismos.
+ * "Tu plan vence hoy." / "Tu plan vence mañana." / "Tu plan vence en N días.". Sale vacía si no se cumple ninguna. Sus textos son los títulos de las tarjetas del aviso del plan (PlanNoticeV2 usa planNoticeV2Spec.ts, que se apoya en este módulo), para que los textos y las reglas queden en un solo lugar.
  */
 export function planNoticeLines(plan: PlanNoticeInput): string[] {
   const lines: string[] = [];

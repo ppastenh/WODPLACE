@@ -2,19 +2,18 @@ import { contrastRatio } from './colorMath';
 
 /**
  * BORDE DE LOS AVISOS DE INICIO (decisión (ae) de DECISIONES-DISENO.md): cada tipo de aviso lleva un borde sólido de 1,5 dp de su propio color, para distinguirlos sin depender del texto. Datos y funciones puras (sin React
- * Native) para que las pruebas midan el contraste con los mismos valores que dibujan los componentes. Todos los colores son tokens de la paleta clara de Inicio (ninguno es nuevo). El tipo de borde de los cumpleaños (arena) se retiró con los cumpleaños anteriores (decisión (aa), 2026-12-02) y el del contrato (cobre) con el banner anterior (decisión (ag), 2026-12-04).
+ * Native) para que las pruebas midan el contraste con los mismos valores que dibujan los componentes. Todos los colores son tokens de la paleta clara de Inicio (ninguno es nuevo). El tipo de borde de los cumpleaños (arena) se retiró con los cumpleaños anteriores (decisión (aa), 2026-12-02) el del contrato (cobre) con el banner anterior (decisión (ag), 2026-12-04) y el del plan (cobre claro) con el banner anterior del plan (decisión (ah), 2026-12-05).
  */
-export type AvisoKind = 'fijo' | 'plan' | 'sinbox';
+export type AvisoKind = 'fijo' | 'sinbox';
 
 export const AVISO_BORDER_WIDTH = 1.5;
 
 /** Token de la paleta de cada tipo. */
 export const AVISO_KIND_TOKEN: Record<AvisoKind, string> = {
   fijo: 'nextClassCardForeground', // crema #F6F1E8
-  plan: 'charcoalAccentLight', // cobre claro #C79A6B
   sinbox: 'charcoalMuted', // gris cálido #A29E94
 };
-export const AVISO_KIND_LABEL: Record<AvisoKind, string> = { fijo: 'Aviso fijo del box', plan: 'Aviso del plan', sinbox: 'Sin box' };
+export const AVISO_KIND_LABEL: Record<AvisoKind, string> = { fijo: 'Aviso fijo del box', sinbox: 'Sin box' };
 
 /** Color del borde de un tipo de aviso, tomado de la paleta. */
 export const avisoBorderColor = (kind: AvisoKind, palette: Record<string, string>): string => palette[AVISO_KIND_TOKEN[kind]]!;
@@ -22,7 +21,6 @@ export const avisoBorderColor = (kind: AvisoKind, palette: Record<string, string
 /** Fondos contra los que se mide el borde de cada tipo (tokens de la paleta): la tarjeta del aviso. */
 export const AVISO_KIND_SURFACES: Record<AvisoKind, string[]> = {
   fijo: ['nextClassCard'],
-  plan: ['nextClassCard'],
   sinbox: ['nextClassCard'],
 };
 

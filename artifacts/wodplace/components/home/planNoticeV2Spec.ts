@@ -4,7 +4,7 @@ import { NOTICE_BODY_COLOR } from '../ui/noticeBannerSpec';
 
 /**
  * Avisos del plan, VERSIÓN NUEVA (PlanNoticeV2.tsx; pedido 66). Lógica pura (sin React Native) para que las pruebas la lean: qué tarjetas se muestran, en qué orden, con qué marcador de dígitos, rótulo, título (los de planNoticeModel.ts), apoyo y
- * frase de lectura, más las medidas y los colores (solo tokens que ya existen). Solo se ve en "Estados de Inicio (dev)" → "Ver avisos", junto al diseño actual (PlanNoticeBanner); NO está conectada a Inicio.
+ * frase de lectura, más las medidas y los colores (solo tokens que ya existen). Está en Inicio real (HomeView, desde el pedido 68; reemplazó a PlanNoticeBanner) y en "Estados de Inicio (dev)".
  * Una tarjeta POR REGLA (clases y plan); ya no hay tarjeta combinada. Mismas reglas de siempre: clases con 2 o menos en un plan por cantidad; plan con 7 días o menos.
  */
 export type NoticeCardKind = 'plan' | 'clases';

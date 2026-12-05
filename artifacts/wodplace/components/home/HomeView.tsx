@@ -19,7 +19,8 @@ import { NEXT_CLASS_LOOK, NextClassCard, type NextClassLook } from '@/components
 import { OwnBirthdayCardV3, UpcomingBirthdaysSectionV3 } from '@/components/home/BirthdayCardsV3';
 import { WodTodayCard, getFirstName } from '@/components/home/ConditionalCards';
 import { ContractPendingCardV2 } from '@/components/home/ContractPendingCardV2';
-import { PinnedAvisoBanner, PlanNoticeBanner } from '@/components/home/NoticeBanners';
+import { PinnedAvisoBanner } from '@/components/home/NoticeBanners';
+import { PlanNoticeV2 } from '@/components/home/PlanNoticeV2';
 import { MonthlyProgressCard } from '@/components/home/MonthlyProgressCard';
 import { LevelStreakCards } from '@/components/home/LevelStreakCards';
 import { PrHighlightCard } from '@/components/home/PrHighlightCard';
@@ -97,7 +98,10 @@ export type HomeViewData = {
 
 export type HomeViewEvents = {
   onJoinBox: () => void;
+  /** Va a la Agenda (el Calendario). Lo usan la tarjeta de próxima clase y la tarjeta del aviso de clases del plan. */
   onOpenCalendar: () => void;
+  /** Abre Mi plan (la tarjeta del aviso del plan que vence). Sin este evento esa tarjeta no hace nada al tocarla. */
+  onOpenPlan?: () => void;
   onOpenContracts: () => void;
   onOpenWod: () => void;
   onOpenRm: () => void;
@@ -420,7 +424,7 @@ function HomeViewInner({
           <NoBoxCard onPress={() => events.onJoinBox()} />
         ) : null}
 
-        {hasActivePlan && nearPlanLimit ? <PlanNoticeBanner plan={myPlan!} /> : null}
+        {hasActivePlan && nearPlanLimit ? <PlanNoticeV2 plan={myPlan!} onOpenPlan={() => events.onOpenPlan?.()} onOpenCalendar={() => events.onOpenCalendar()} /> : null}
 
         {hasBoxMembership && (nextClassState === 'loading' || nextClassState === 'invite' || (nextClassState === 'booked' && nextBooked)) ? (
           // Cargando (esqueleto), sin reserva (invitación) o con reserva: tres estados con el mismo marco; ver NextClassCard.tsx.

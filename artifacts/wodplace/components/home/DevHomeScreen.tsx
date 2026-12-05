@@ -39,6 +39,7 @@ const EVENTS: HomeViewEvents = {
   onBell: simulated('Aquí se abrirían las Notificaciones.'),
   onJoinBox: simulated('Aquí se abriría "Unirte a un box".'),
   onOpenCalendar: simulated('Aquí se abriría el Calendario.'),
+  onOpenPlan: simulated('Aquí se abriría Mi plan.'),
   onOpenContracts: simulated('Aquí se abriría Contratos Activos.'),
   onOpenWod: simulated('Aquí se abriría el WOD de hoy.'),
   onOpenRm: simulated('Aquí se abriría Progreso y PRs.'),

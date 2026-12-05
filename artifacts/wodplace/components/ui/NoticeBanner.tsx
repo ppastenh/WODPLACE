@@ -30,7 +30,7 @@ import {
  */
 export type NoticeBannerProps = {
   icon: React.ComponentProps<typeof Feather>['name'];
-  /** Una línea de título o varias (el aviso del plan con dos reglas): todas con el mismo estilo de título, una bajo la otra. */
+  /** Una línea de título o varias: todas con el mismo estilo de título, una bajo la otra. */
   title: string | string[];
   body?: string | null;
   /** Máximo de líneas del cuerpo (el aviso fijo del box usa 3). Sin tope si no se indica. */
@@ -40,7 +40,7 @@ export type NoticeBannerProps = {
   onPress?: () => void;
   /** Lo que lee el lector de pantalla tras el nombre (solo con onPress): a dónde lleva. */
   accessibilityHint?: string;
-  /** El tipo de aviso: define el color de su borde (aviso fijo crema, plan cobre claro). */
+  /** El tipo de aviso: define el color de su borde (aviso fijo crema, sin box gris cálido). */
   kind: AvisoKind;
   /** Frase para el lector de pantalla; si no se indica se arma con el rótulo, los títulos y el cuerpo. */
   accessibilityLabel?: string;

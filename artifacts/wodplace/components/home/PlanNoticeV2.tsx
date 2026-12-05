@@ -24,7 +24,7 @@ import {
 import { useColors } from '@/hooks/useColors';
 
 /**
- * AVISOS DEL PLAN, VERSIÓN NUEVA (pedido 66). Por ahora solo se ve en "Estados de Inicio (dev)" → "Ver avisos", junto al diseño actual (PlanNoticeBanner, el de Inicio real); NO está conectada a Inicio.
+ * AVISOS DEL PLAN, VERSIÓN NUEVA (pedido 66). Está en Inicio real (HomeView, desde el pedido 68; reemplazó al banner anterior PlanNoticeBanner, ya retirado) y en "Estados de Inicio (dev)".
  * Una tarjeta por regla (clases y plan), la urgente arriba, separadas por 8 dp. Cada una es un botón completo: el plan abre Mi plan y las clases abren la Agenda (el componente solo dibuja y llama al toque que reciba). Presionado SÓLIDO (#2E2F35), nunca opacidad.
  * El marcador de dígitos y la flecha pequeña de Inicio (ArrowBadge, que ya apunta a la derecha) son decorativos: pointerEvents="none", accessible={false} y ocultos a los lectores de pantalla.
  */

@@ -1,11 +1,9 @@
 import React from 'react';
-import type { BoxAnnouncement, MyPlan } from '@workspace/api-client-react';
-import { planNoticeLines } from '@/components/home/planNoticeModel';
+import type { BoxAnnouncement } from '@workspace/api-client-react';
 import { NoticeBanner } from '@/components/ui/NoticeBanner';
 
 /**
- * Los dos avisos de Inicio en la pieza NoticeBanner (pedido 43): el aviso fijo del box y el del plan (el contrato pendiente pasó a su propia tarjeta, ContractPendingCardV2, pedido 65). Están conectados a Inicio real desde el pedido 50 (HomeView los usa en lugar de las tarjetas de ConditionalCards) y también se ven en "Estados de Inicio (dev)" → "Ver avisos".
- * No cambian textos, reglas ni destinos: los textos son los de las tarjetas anteriores (ya borradas; el mismo planNoticeLines) y el contrato sigue abriendo Contratos Activos.
+ * El aviso fijo del box de Inicio en la pieza NoticeBanner (pedido 43). Está conectado a Inicio real desde el pedido 50 y también se ve en "Estados de Inicio (dev)" → "Ver avisos". El contrato pendiente tiene su propia tarjeta (ContractPendingCardV2, pedido 65) y los avisos del plan también tienen su propia tarjeta (pedido 68; el banner anterior del plan se retiró).
  */
 
 /**
@@ -26,11 +24,4 @@ export function PinnedAvisoBanner({ announcement, onPress }: { announcement: Box
       accessibilityLabel={onPress ? `Aviso del box: ${text}. Ver aviso completo` : undefined}
     />
   );
-}
-
-/** Aviso del plan: info. Con las dos reglas, las dos líneas van en la misma tarjeta, las dos con el estilo de título (una bajo la otra). Sin ninguna regla no dibuja nada. */
-export function PlanNoticeBanner({ plan }: { plan: MyPlan }) {
-  const lines = planNoticeLines(plan);
-  if (lines.length === 0) return null;
-  return <NoticeBanner kind="plan" icon="alert-circle" title={lines} />;
 }
