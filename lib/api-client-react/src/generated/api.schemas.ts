@@ -83,6 +83,39 @@ export interface CancelBookingRequest {
   userId: string;
 }
 
+export interface CancelClassSessionRequest {
+  /** Si se avisa a los alumnos agendados y en lista de espera (por defecto sí). */
+  notify?: boolean;
+  /**
+     * Motivo opcional, como máximo 140 caracteres; se incluye en los avisos.
+     * @maxLength 140
+     */
+  reason?: string | null;
+}
+
+export type ClassSessionStateResultStatus = typeof ClassSessionStateResultStatus[keyof typeof ClassSessionStateResultStatus];
+
+
+export const ClassSessionStateResultStatus = {
+  cancelada: 'cancelada',
+  programada: 'programada',
+} as const;
+
+export type ClassSessionStateResultBookings = {
+  confirmed: number;
+  waiting: number;
+};
+
+export interface ClassSessionStateResult {
+  sessionId: string;
+  status: ClassSessionStateResultStatus;
+  /** Verdadero si la clase ya estaba en ese estado (no se hizo nada ni se avisó). */
+  alreadyInState: boolean;
+  /** Alumnos a los que se les creó un aviso (no cuenta al coach). */
+  notifiedCount: number;
+  bookings: ClassSessionStateResultBookings;
+}
+
 /**
  * `cancelled` = el box canceló la clase en la que tenía reserva o lista de espera (la reserva se conserva,
  * no cuenta para el plan y no se puede reservar de nuevo).

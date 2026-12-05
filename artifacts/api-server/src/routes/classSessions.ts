@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { CancelClassSessionResponse, RestoreClassSessionResponse } from "@workspace/api-zod";
 import { db, wodplaceNotificationsTable } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
@@ -202,7 +203,7 @@ router.post("/class-sessions/:sessionId/cancel", async (req: Request, res: Respo
       return { http: 200, payload };
     });
 
-    res.status(outcome.http).json(outcome.payload);
+    res.status(outcome.http).json(outcome.http === 200 ? CancelClassSessionResponse.parse(outcome.payload) : outcome.payload);
   } catch (error) {
     req.log.error({ err: error }, "Error cancelling class session");
     res.status(500).json({ error: "No se pudo cancelar la clase. Intenta de nuevo." });
@@ -250,7 +251,7 @@ router.post("/class-sessions/:sessionId/restore", async (req: Request, res: Resp
       return { http: 200, payload };
     });
 
-    res.status(outcome.http).json(outcome.payload);
+    res.status(outcome.http).json(outcome.http === 200 ? RestoreClassSessionResponse.parse(outcome.payload) : outcome.payload);
   } catch (error) {
     req.log.error({ err: error }, "Error restoring class session");
     res.status(500).json({ error: "No se pudo reactivar la clase. Intenta de nuevo." });

@@ -27,11 +27,13 @@ import type {
   BookingActionResponse,
   BookingRecord,
   CancelBookingRequest,
+  CancelClassSessionRequest,
   CheckInviteCodeRequest,
   CheckInviteCodeResult,
   ClaimInviteRequest,
   ClaimInviteResult,
   ClassSessionDto,
+  ClassSessionStateResult,
   ContractAcceptance,
   ContractAcceptanceResponse,
   ContractDocument,
@@ -501,6 +503,158 @@ export function useListClassSessions<TData = Awaited<ReturnType<typeof listClass
 
 
 
+
+export const getCancelClassSessionUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/class-sessions/${sessionId}/cancel`
+}
+
+/**
+ * Solo el panel de administración la usa. Cancelar NO borra nada: la clase queda con estado `cancelada` y sus
+ * reservas y su lista de espera se conservan (la reserva de una clase cancelada no cuenta para el plan). Todo ocurre
+ * en una transacción con el mismo candado por clase que `POST /bookings`. Pueden: administrador y dueño de ESE box,
+ * super admin, y un coach solo en SU clase y con el permiso `classes_edit`. El box sale de la clase en la base, nunca
+ * del cliente. Cancelar una clase ya cancelada responde 200 con `alreadyInState: true` y no avisa de nuevo.
+ * Los avisos van solo a reservas vigentes (inscritos y lista de espera) y al coach asignado si lo cancela otra persona.
+ * @summary Cancel a class (box staff only) and notify the booked students
+ */
+export const cancelClassSession = async (sessionId: string,
+    cancelClassSessionRequest?: CancelClassSessionRequest, options?: RequestInit): Promise<ClassSessionStateResult> => {
+
+  return customFetch<ClassSessionStateResult>(getCancelClassSessionUrl(sessionId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cancelClassSessionRequest)
+  }
+);}
+
+
+
+
+
+export const getCancelClassSessionMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelClassSession>>, TError,{sessionId: string;data?: BodyType<CancelClassSessionRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelClassSession>>, TError,{sessionId: string;data?: BodyType<CancelClassSessionRequest>}, TContext> => {
+
+const mutationKey = ['cancelClassSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelClassSession>>, {sessionId: string;data?: BodyType<CancelClassSessionRequest>}> = (props) => {
+          const {sessionId,data} = props ?? {};
+
+          return  cancelClassSession(sessionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelClassSessionMutationResult = NonNullable<Awaited<ReturnType<typeof cancelClassSession>>>
+    export type CancelClassSessionMutationBody = BodyType<CancelClassSessionRequest> | undefined
+    export type CancelClassSessionMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Cancel a class (box staff only) and notify the booked students
+ */
+export const useCancelClassSession = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelClassSession>>, TError,{sessionId: string;data?: BodyType<CancelClassSessionRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelClassSession>>,
+        TError,
+        {sessionId: string;data?: BodyType<CancelClassSessionRequest>},
+        TContext
+      > => {
+      return useMutation(getCancelClassSessionMutationOptions(options));
+    }
+
+export const getRestoreClassSessionUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/class-sessions/${sessionId}/restore`
+}
+
+/**
+ * Mismos permisos y mismo candado que cancelar. Vuelve la clase a `programada` y limpia la auditoría de la cancelación.
+ * Los alumnos solo reciben aviso si al cancelar se eligió avisar (`cancel_notified`); el coach asignado se entera si lo
+ * reactiva otra persona. Reactivar una clase que no está cancelada responde 200 con `alreadyInState: true`.
+ * @summary Reactivate a cancelled class (box staff only)
+ */
+export const restoreClassSession = async (sessionId: string, options?: RequestInit): Promise<ClassSessionStateResult> => {
+
+  return customFetch<ClassSessionStateResult>(getRestoreClassSessionUrl(sessionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRestoreClassSessionMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreClassSession>>, TError,{sessionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreClassSession>>, TError,{sessionId: string}, TContext> => {
+
+const mutationKey = ['restoreClassSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreClassSession>>, {sessionId: string}> = (props) => {
+          const {sessionId} = props ?? {};
+
+          return  restoreClassSession(sessionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreClassSessionMutationResult = NonNullable<Awaited<ReturnType<typeof restoreClassSession>>>
+
+    export type RestoreClassSessionMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Reactivate a cancelled class (box staff only)
+ */
+export const useRestoreClassSession = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreClassSession>>, TError,{sessionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof restoreClassSession>>,
+        TError,
+        {sessionId: string},
+        TContext
+      > => {
+      return useMutation(getRestoreClassSessionMutationOptions(options));
+    }
 
 export const getListBookingsUrl = (params: ListBookingsParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -196,6 +196,127 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
+  /class-sessions/{sessionId}/cancel:
+    post:
+      tags: [Bookings]
+      operationId: cancelClassSession
+      summary: Cancel a class (box staff only) and notify the booked students
+      description: |
+        Solo el panel de administración la usa. Cancelar NO borra nada: la clase queda con estado `cancelada` y sus
+        reservas y su lista de espera se conservan (la reserva de una clase cancelada no cuenta para el plan). Todo ocurre
+        en una transacción con el mismo candado por clase que `POST /bookings`. Pueden: administrador y dueño de ESE box,
+        super admin, y un coach solo en SU clase y con el permiso `classes_edit`. El box sale de la clase en la base, nunca
+        del cliente. Cancelar una clase ya cancelada responde 200 con `alreadyInState: true` y no avisa de nuevo.
+        Los avisos van solo a reservas vigentes (inscritos y lista de espera) y al coach asignado si lo cancela otra persona.
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelClassSessionRequest"
+      responses:
+        "200":
+          description: Class cancelled (or it already was).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassSessionStateResult"
+        "400":
+          description: Invalid body (reason longer than 140 characters, or notify is not a boolean).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Missing or invalid session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The caller cannot manage this class.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Class not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: The class already ended (code SESSION_ENDED).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: The class could not be cancelled; nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /class-sessions/{sessionId}/restore:
+    post:
+      tags: [Bookings]
+      operationId: restoreClassSession
+      summary: Reactivate a cancelled class (box staff only)
+      description: |
+        Mismos permisos y mismo candado que cancelar. Vuelve la clase a `programada` y limpia la auditoría de la cancelación.
+        Los alumnos solo reciben aviso si al cancelar se eligió avisar (`cancel_notified`); el coach asignado se entera si lo
+        reactiva otra persona. Reactivar una clase que no está cancelada responde 200 con `alreadyInState: true`.
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Class reactivated (or it was not cancelled).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassSessionStateResult"
+        "401":
+          description: Missing or invalid session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The caller cannot manage this class.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Class not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: The class already ended (code SESSION_ENDED).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: The class could not be reactivated; nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /bookings:
     get:
       tags: [Bookings]
@@ -1410,6 +1531,43 @@ components:
         userId:
           type: string
           minLength: 1
+
+    CancelClassSessionRequest:
+      type: object
+      properties:
+        notify:
+          type: boolean
+          default: true
+          description: Si se avisa a los alumnos agendados y en lista de espera (por defecto sí).
+        reason:
+          type: string
+          maxLength: 140
+          nullable: true
+          description: Motivo opcional, como máximo 140 caracteres; se incluye en los avisos.
+
+    ClassSessionStateResult:
+      type: object
+      required: [sessionId, status, alreadyInState, notifiedCount, bookings]
+      properties:
+        sessionId:
+          type: string
+        status:
+          type: string
+          enum: [cancelada, programada]
+        alreadyInState:
+          type: boolean
+          description: Verdadero si la clase ya estaba en ese estado (no se hizo nada ni se avisó).
+        notifiedCount:
+          type: integer
+          description: Alumnos a los que se les creó un aviso (no cuenta al coach).
+        bookings:
+          type: object
+          required: [confirmed, waiting]
+          properties:
+            confirmed:
+              type: integer
+            waiting:
+              type: integer
 
     BookingRecord:
       type: object
