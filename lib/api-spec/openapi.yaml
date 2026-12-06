@@ -1590,6 +1590,22 @@ components:
         position:
           type: integer
           nullable: true
+        className:
+          type: string
+          description: Solo cuando status es `cancelled`. Nombre de la clase cancelada.
+        date:
+          type: string
+          description: Solo cuando status es `cancelled`. Día de la clase, YYYY-MM-DD (hora de Chile).
+        startTime:
+          type: string
+          description: Solo cuando status es `cancelled`. Hora de inicio, HH:MM.
+        durationMinutes:
+          type: integer
+          description: Solo cuando status es `cancelled`.
+        cancelReason:
+          type: string
+          nullable: true
+          description: Solo cuando status es `cancelled`. Motivo escrito por el box, si lo hay.
 
     BookingActionResponse:
       type: object

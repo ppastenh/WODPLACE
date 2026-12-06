@@ -18,4 +18,14 @@ export interface BookingRecord {
   status: BookingRecordStatus;
   createdAt: string;
   position: number | null;
+  /** Solo cuando status es `cancelled`. Nombre de la clase cancelada. */
+  className?: string;
+  /** Solo cuando status es `cancelled`. Día de la clase, YYYY-MM-DD (hora de Chile). */
+  date?: string;
+  /** Solo cuando status es `cancelled`. Hora de inicio, HH:MM. */
+  startTime?: string;
+  /** Solo cuando status es `cancelled`. */
+  durationMinutes?: number;
+  /** Solo cuando status es `cancelled`. Motivo escrito por el box, si lo hay. */
+  cancelReason?: string | null;
 }

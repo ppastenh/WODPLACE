@@ -11,6 +11,7 @@
  *   6. GET /class-sessions no devuelve la clase cancelada.
  *   7. Lo "próximo agendado" (clases futuras con myStatus confirmado, de donde sale "Tu próxima clase") salta a la siguiente.
  *   8. GET /bookings devuelve la reserva (y la de lista de espera) de una clase cancelada como "cancelled", nunca "confirmed".
+ *   8b. (paso 6) esas reservas traen además className, date, startTime, durationMinutes y cancelReason; las vigentes no los traen.
  *   9. POST /bookings a una clase cancelada responde 400 "Esta clase fue cancelada.".
  *  10. POST /bookings/cancel en una clase cancelada responde 200 y NO sube a nadie de la lista de espera ni crea avisos
  *      (con una clase normal, como control, sí sube y avisa).
@@ -195,6 +196,18 @@ async function main() {
     check("8. GET /bookings: las 3 canceladas salen 'cancelled' y la vigente 'confirmed'", [bk.status, porSesion], [200, { "ccc-s1": ["cancelled", null], "ccc-s2": ["cancelled", null], "ccc-s3": ["cancelled", null], "ccc-s4": ["confirmed", null] }]);
     const bk3 = await api("GET", `/bookings?userId=${wid("u3")}`, jwt.u3);
     check("8. la lista de espera de una clase cancelada sale 'cancelled', no 'waiting'", (bk3.json as any[]).map((b) => [b.sessionId, b.status, b.position]), [["ccc-s2", "cancelled", null]]);
+
+    // 8b. (paso 6) GET /bookings agrega nombre, día, hora y motivo SOLO a las reservas de clases canceladas; las demás quedan igual.
+    await sql("update class_sessions set cancel_reason='Se cortó la luz' where id='ccc-s2'");
+    const bk8 = await api("GET", `/bookings?userId=${wid("u1")}`, jwt.u1);
+    const rec = (sid: string) => (bk8.json as any[]).find((b) => b.sessionId === sid);
+    check("8b. reserva de clase cancelada trae className, date, startTime, durationMinutes y cancelReason (motivo)", [rec("ccc-s2")?.className, rec("ccc-s2")?.date, rec("ccc-s2")?.startTime, rec("ccc-s2")?.durationMinutes, rec("ccc-s2")?.cancelReason], ["Check ccc-s2", await dia(5), "07:00", 60, "Se cortó la luz"]);
+    check("8b. sin motivo, cancelReason viene null", [rec("ccc-s1")?.className, rec("ccc-s1")?.cancelReason], ["Check ccc-s1", null]);
+    check("8b. una reserva vigente NO trae los campos nuevos y conserva los de siempre", [Object.keys(rec("ccc-s4") ?? {}).sort()], [["createdAt", "id", "position", "sessionId", "status", "userId"]]);
+    check("8b. la lista de espera cancelada de u3 también trae los datos de la clase", [(await api("GET", `/bookings?userId=${wid("u3")}`, jwt.u3)).json[0]?.className], ["Check ccc-s2"]);
+    const otroUsuario = await api("GET", `/bookings?userId=${wid("u1")}`, jwt.u2);
+    check("8b. otra cuenta no puede leer las reservas de u1 (403)", otroUsuario.status, 403);
+    await sql("update class_sessions set cancel_reason=null where id='ccc-s2'");
 
     // ── 9: reservar en una clase cancelada
     // ESPERADO: 400 y el mensaje "Esta clase fue cancelada."; no se crea ninguna reserva.

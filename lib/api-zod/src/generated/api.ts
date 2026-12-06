@@ -194,7 +194,12 @@ export const ListBookingsResponseItem = zod.object({
   "userId": zod.string(),
   "status": zod.enum(['confirmed', 'waiting', 'cancelled']).describe('`cancelled` = el box canceló la clase en la que tenía reserva o lista de espera (la reserva se conserva,\nno cuenta para el plan y no se puede reservar de nuevo).\n'),
   "createdAt": zod.string(),
-  "position": zod.number().nullable()
+  "position": zod.number().nullable(),
+  "className": zod.string().optional().describe('Solo cuando status es `cancelled`. Nombre de la clase cancelada.'),
+  "date": zod.string().optional().describe('Solo cuando status es `cancelled`. Día de la clase, YYYY-MM-DD (hora de Chile).'),
+  "startTime": zod.string().optional().describe('Solo cuando status es `cancelled`. Hora de inicio, HH:MM.'),
+  "durationMinutes": zod.number().optional().describe('Solo cuando status es `cancelled`.'),
+  "cancelReason": zod.string().nullish().describe('Solo cuando status es `cancelled`. Motivo escrito por el box, si lo hay.')
 })
 export const ListBookingsResponse = zod.array(ListBookingsResponseItem)
 

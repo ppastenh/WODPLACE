@@ -230,20 +230,32 @@ router.get("/bookings", async (req: Request, res: Response) => {
 
     // Las reservas de una clase CANCELADA se devuelven como "cancelled" (nunca como "confirmed" ni en espera): la
     // persona la tenía agendada y la ve como "Cancelada" en sus reservas. Las reservas no se tocan en la base.
-    const cancelledSessionIds = new Set<string>();
+    // Para esas reservas se agregan los datos de la clase (nombre, día, hora, motivo): la app no los tiene porque
+    // GET /class-sessions esconde las clases canceladas. Solo campos nuevos; los de siempre no cambian.
+    type CancelledSessionInfo = {
+      id: string;
+      name: string;
+      date: string;
+      start_time: string;
+      duration_minutes: number;
+      cancel_reason: string | null;
+    };
+    const cancelledSessions = new Map<string, CancelledSessionInfo>();
     const sessionIdsOfUser = [...new Set(rows.map((r) => r.sessionId))];
     if (sessionIdsOfUser.length > 0) {
-      const cancelledRows = await db.execute<{ id: string }>(sql`
-        SELECT id FROM public.class_sessions
+      const cancelledRows = await db.execute<CancelledSessionInfo>(sql`
+        SELECT id, name, session_date::text AS date, to_char(start_time, 'HH24:MI') AS start_time, duration_minutes, cancel_reason
+        FROM public.class_sessions
         WHERE status = ${SESSION_CANCELLED}
           AND id IN (${sql.join(sessionIdsOfUser.map((id) => sql`${id}`), sql`, `)})
       `);
-      for (const r of cancelledRows.rows) cancelledSessionIds.add(r.id);
+      for (const r of cancelledRows.rows) cancelledSessions.set(r.id, r);
     }
 
     const result = await Promise.all(
       rows.map(async (row) => {
-        if (cancelledSessionIds.has(row.sessionId)) {
+        const cancelledSession = cancelledSessions.get(row.sessionId);
+        if (cancelledSession) {
           return {
             id: row.id,
             sessionId: row.sessionId,
@@ -251,6 +263,11 @@ router.get("/bookings", async (req: Request, res: Response) => {
             status: "cancelled" as const,
             createdAt: row.createdAt.toISOString(),
             position: null,
+            className: cancelledSession.name,
+            date: cancelledSession.date,
+            startTime: cancelledSession.start_time,
+            durationMinutes: cancelledSession.duration_minutes,
+            cancelReason: cancelledSession.cancel_reason,
           };
         }
         return {
