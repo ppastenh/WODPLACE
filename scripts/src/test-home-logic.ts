@@ -31,6 +31,8 @@ import * as PV2 from '../../artifacts/wodplace/components/home/planNoticeV2Spec'
 import { NOTICE_BODY_COLOR as V3_SUBTITLE_COLOR } from '../../artifacts/wodplace/components/ui/noticeBannerSpec';
 import { classesNoticeTitle, planNoticeLines, planNoticeTitle } from '../../artifacts/wodplace/components/home/planNoticeModel';
 import { COPPER_TEXTURE_RAMP } from '../../artifacts/wodplace/components/home/copperSurface';
+import { CANCEL_NOTICE_ACK_LABEL, CANCEL_NOTICE_MAX_ITEMS, CANCEL_NOTICE_VIEW_LABEL, cancelNoticeDateLabel, cancelNoticeTimeLabel, cancelNoticeView, isImportantWindowPending, shouldShowCancelNotice, type ImportantWindowState } from '../../artifacts/wodplace/components/home/cancelNoticeModel';
+import type { CancellationNotice } from '../../artifacts/wodplace/lib/cancellationNotices';
 import { contrastRatio as ratio, contrastRatio, mixHex } from '../../artifacts/wodplace/components/home/colorMath';
 import { progressColors, progressMeasure, progressPasses } from '../../artifacts/wodplace/components/home/progressColors';
 import { levelStreakColors, levelStreakMeasure, levelStreakPasses } from '../../artifacts/wodplace/components/home/levelStreakColors';
@@ -2985,5 +2987,148 @@ describe('cumpleaños propio V3: nombre completo y globos de FONDO más chicos y
     assert.ok(t.includes('const title = `¡Feliz cumpleaños, ${fullNameOf(name)}!`;') && t.includes('accessibilityLabel={`${title} ${subtitle}`}'));
     assert.ok(t.includes('{birthday.name}') && !/initialsOf\(birthday\.name\)\.|split\(/.test(t.replace(/initialsOf\(birthday\.name\)/g, '')), 'la lista muestra birthday.name sin cortar');
     assert.equal(V3.birthdayRowA11yLabel({ name: 'María José Fernanda Contreras', month: 11, day: 29, daysUntil: 3 }), 'María José Fernanda Contreras, cumpleaños 29 de noviembre');
+  });
+});
+
+describe('Ventana "Se canceló tu clase" (CancelNoticeModal.tsx y cancelNoticeModel.ts; cancelación de clases, paso 7 parte 3): orden, lista, "y N más" y presentación', () => {
+  const homeF = (f: string) => readFileSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url), 'utf8');
+  const appF = (f: string) => readFileSync(new URL('../../artifacts/wodplace/' + f, import.meta.url), 'utf8');
+  const modal = homeF('CancelNoticeModal.tsx');
+  const notice = (n: number, over: Partial<CancellationNotice> = {}): CancellationNotice => ({
+    id: `n${n}`, sessionId: `s${n}`, title: 'Se canceló tu clase', body: 'cuerpo del servidor', className: `Clase ${n}`, date: '2026-12-14', startTime: '07:00', reason: null, ...over,
+  });
+  const many = (count: number) => Array.from({ length: count }, (_, i) => notice(i + 1));
+  const free: ImportantWindowState = { pushQueueLength: 0, pinnedSheetOpen: false, joinBoxOpen: false, announcementsLoading: false };
+
+  it('ORDEN (nivel 2): la ventana importante sale primero y nunca hay dos ventanas; sin avisos no se abre', () => {
+    assert.equal(shouldShowCancelNotice(1, free), true);
+    assert.equal(shouldShowCancelNotice(0, free), false);
+    assert.equal(shouldShowCancelNotice(3, { ...free, pushQueueLength: 1 }), false, 'aviso importante del box en cola');
+    assert.equal(shouldShowCancelNotice(3, { ...free, pushQueueLength: 4 }), false, 'varios avisos importantes en cola');
+    assert.equal(shouldShowCancelNotice(3, { ...free, pinnedSheetOpen: true }), false, 'hoja del aviso fijo abierta');
+    assert.equal(shouldShowCancelNotice(3, { ...free, joinBoxOpen: true }), false, 'ventana para unirse abierta');
+    assert.equal(shouldShowCancelNotice(3, { ...free, announcementsLoading: true }), false, 'todavía no se sabe si hay un aviso importante');
+    assert.equal(isImportantWindowPending(free), false);
+    // al confirmar el último aviso importante, la cancelación pasa a verse
+    assert.equal(shouldShowCancelNotice(1, { ...free, pushQueueLength: 1 }), false);
+    assert.equal(shouldShowCancelNotice(1, { ...free, pushQueueLength: 0 }), true);
+  });
+
+  it('título: con una clase es el del propio aviso; con varias, "Se cancelaron tus clases"; sin avisos no hay vista', () => {
+    assert.equal(cancelNoticeView([]), null);
+    assert.equal(cancelNoticeView([notice(1)])!.title, 'Se canceló tu clase');
+    assert.equal(cancelNoticeView([notice(1, { title: 'Se canceló una clase' })])!.title, 'Se canceló una clase', 'lista de espera: el título del servidor');
+    assert.equal(cancelNoticeView(many(2))!.title, 'Se cancelaron tus clases');
+    assert.equal(cancelNoticeView(many(7))!.title, 'Se cancelaron tus clases');
+  });
+
+  it('lista de hasta 5 y "y N más": 5 sin resto, 6 → "y 1 más", 7 → "y 2 más"; "Entendido" lleva los ids de TODOS los avisos', () => {
+    const five = cancelNoticeView(many(5))!;
+    assert.equal(five.rows.length, 5);
+    assert.equal(five.moreLabel, null);
+    assert.equal(five.moreCount, 0);
+    const six = cancelNoticeView(many(6))!;
+    assert.equal(six.rows.length, 5);
+    assert.equal(six.moreLabel, 'y 1 más');
+    const seven = cancelNoticeView(many(7))!;
+    assert.deepEqual(seven.rows.map((r) => r.name), ['Clase 1', 'Clase 2', 'Clase 3', 'Clase 4', 'Clase 5']);
+    assert.equal(seven.moreLabel, 'y 2 más');
+    assert.equal(seven.moreCount, 2);
+    assert.deepEqual(seven.ids, ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7']);
+    assert.equal(cancelNoticeView(many(1))!.moreLabel, null);
+  });
+
+  it('filas: nombre, fecha corta, hora en 24 horas y motivo solo si existe (vacío o en blanco = sin motivo)', () => {
+    assert.equal(cancelNoticeDateLabel('2026-12-14'), 'lun 14 dic');
+    assert.equal(cancelNoticeDateLabel('2026-12-06'), 'dom 6 dic');
+    assert.equal(cancelNoticeDateLabel('2027-01-01'), 'vie 1 ene');
+    assert.equal(cancelNoticeDateLabel('no-es-fecha'), 'no-es-fecha');
+    assert.equal(cancelNoticeTimeLabel('07:00'), '07:00');
+    assert.equal(cancelNoticeTimeLabel('18:30:00'), '18:30');
+    assert.equal(cancelNoticeTimeLabel('9:05'), '09:05');
+    assert.equal(cancelNoticeTimeLabel('tarde'), 'tarde');
+    const v = cancelNoticeView([notice(1, { startTime: '19:00', reason: '  El coach está enfermo  ' }), notice(2, { reason: '   ' }), notice(3, { reason: null })])!;
+    assert.deepEqual(v.rows[0], { id: 'n1', name: 'Clase 1', when: 'lun 14 dic · 19:00', reason: 'El coach está enfermo' });
+    assert.equal(v.rows[1]!.reason, null);
+    assert.equal(v.rows[2]!.reason, null);
+    assert.ok(!/AM|PM|a\. ?m|p\. ?m/i.test(v.rows.map((r) => r.when).join(' ')), 'nunca AM/PM');
+  });
+
+  it('textos fijos: "Esta clase no se descontará de tu plan." (plural con varias), botones "Entendido" y "Ver mis reservas"', () => {
+    assert.equal(cancelNoticeView([notice(1)])!.note, 'Esta clase no se descontará de tu plan.');
+    assert.equal(cancelNoticeView(many(2))!.note, 'Estas clases no se descontarán de tu plan.');
+    assert.equal(CANCEL_NOTICE_ACK_LABEL, 'Entendido');
+    assert.equal(CANCEL_NOTICE_VIEW_LABEL, 'Ver mis reservas');
+    assert.equal(CANCEL_NOTICE_MAX_ITEMS, 5);
+  });
+
+  it('presentación: mismo estilo que AnnouncementModal (grafito, cobre, Anton/Inter, RADIUS.xl, 80 % del alto), ícono calendario con X, sin dependencias nuevas', () => {
+    assert.ok(modal.includes('name="calendar-remove"') && modal.includes("from '@expo/vector-icons'"), 'ícono calendario con X');
+    assert.ok(modal.includes("const c = noBoxColors(colors.light);") && modal.includes('colors.light.nextClassCardPressed'), 'mismos colores de AnnouncementModal');
+    assert.ok(modal.includes("fontFamily: 'Anton_400Regular'") && modal.includes("fontFamily: 'Inter_600SemiBold'") && modal.includes("fontFamily: 'Inter_400Regular'"));
+    assert.ok(modal.includes('borderRadius: RADIUS.xl') && modal.includes('height * 0.8') && modal.includes('minHeight: 48') && modal.includes('borderRadius: 999'));
+    assert.ok(modal.includes('backgroundColor: c.inner'), 'filas en la superficie interna');
+    const imports = [...modal.matchAll(/ from [']([^']+)[']/g)].map((m) => m[1]!);
+    const declared = JSON.parse(readFileSync(new URL('../../artifacts/wodplace/package.json', import.meta.url), 'utf8')) as { dependencies: Record<string, string>; devDependencies?: Record<string, string> };
+    for (const imp of imports) {
+      if (imp.startsWith('@/') || imp.startsWith('.')) continue;
+      const pkg = imp.startsWith('@') ? imp.split('/').slice(0, 2).join('/') : imp.split('/')[0]!;
+      assert.ok(pkg in declared.dependencies || pkg in (declared.devDependencies ?? {}), `dependencia no declarada: ${imp}`);
+    }
+  });
+
+  it('reglas: presionado con color SÓLIDO (nunca opacidad), sin hex escritos a mano, decorativo con pointerEvents="none" y nunca en un Text', () => {
+    const code = modal.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*')).join('\n').replace(/rgba\(10, 10, 14, 0\.6\)/, '');
+    assert.ok(!/opacity/i.test(code), 'opacidad en CancelNoticeModal.tsx');
+    assert.deepEqual(code.match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano');
+    assert.ok(code.includes('pressed ? c.buttonPressed : c.button') && code.includes("pressed ? PRESSED_GRAPHITE : 'transparent'"));
+    assert.ok(code.includes('<View pointerEvents="none" style={[styles.iconCircle'), 'el círculo del ícono es decorativo');
+    assert.ok(!/<Text[^>]*pointerEvents/.test(code), 'pointerEvents en un Text');
+    assert.ok(code.includes('accessibilityElementsHidden') && code.includes('importantForAccessibility="no-hide-descendants"'));
+  });
+
+  it('cierre: el fondo y "atrás" llaman a onDismiss (sin marcar leído); "Entendido" y "Ver mis reservas" van por onAcknowledge / onViewBookings', () => {
+    assert.ok(modal.includes('onRequestClose={dismiss}') && modal.includes('<Pressable style={styles.backdrop} onPress={dismiss}'));
+    assert.ok(modal.includes('const dismiss = () => onDismiss(view.ids);'));
+    assert.ok(modal.includes('onAcknowledge={() => onAcknowledge(view.ids)}') && modal.includes('onViewBookings={() => onViewBookings(view.ids)}'));
+    assert.ok(!/onAcknowledge\(view\.ids\)[^]*onDismiss/.test(modal.split('export function CancelNoticeCard')[0]!.split('const dismiss')[1]!.split('return')[0]!), 'dismiss no marca leído');
+  });
+
+  it('MEDIDO: crema y gris cálido sobre el grafito y sobre #232428 (≥ 4,5:1), carbón sobre cobre y cobre claro (≥ 4,5:1), ícono y borde del círculo, borde del botón secundario (≥ 3:1)', () => {
+    const c = noBoxColors(light);
+    assert.equal(c.background, '#18191A');
+    assert.equal(c.inner, '#232428');
+    for (const [fg, bg, label] of [
+      [c.primary, c.background, 'crema/grafito'], [c.secondary, c.background, 'gris cálido/grafito'], [c.primary, c.inner, 'crema/interna'], [c.secondary, c.inner, 'gris cálido/interna'],
+      [c.buttonText, c.button, 'carbón/cobre'], [c.buttonText, c.buttonPressed, 'carbón/cobre claro'], [c.primary, light.nextClassCardPressed, 'crema/presionado'],
+    ] as const) assert.ok(contrastRatio(fg, bg) >= 4.5, `${label}: ${contrastRatio(fg, bg).toFixed(2)}`);
+    for (const [fg, bg, label] of [[c.icon, c.background, 'ícono/grafito'], [c.circleBorder, c.background, 'borde del círculo/grafito'], [c.primary, c.background, 'borde del secundario/grafito']] as const) {
+      assert.ok(contrastRatio(fg, bg) >= 3, `${label}: ${contrastRatio(fg, bg).toFixed(2)}`);
+    }
+  });
+
+  it('CONECTADA a Inicio real (app/home.tsx, solo la conexión): usa el hook existente, espera a la ventana importante y "Ver mis reservas" lleva a Perfil (Agendado es su primera pestaña)', () => {
+    const home = appF('app/home.tsx');
+    assert.ok(home.includes("import { useCancellationNotices } from '@/lib/useCancellationNotices';") && home.includes('useCancellationNotices(!!hasBoxMembership)'));
+    assert.ok(home.includes('<CancelNoticeModal') && home.includes('shouldShowCancelNotice(cancellation.notices.length, {'));
+    for (const piece of ['pushQueueLength: pushQueue.length', 'pinnedSheetOpen: pinnedOpen && !!pinnedPush', 'joinBoxOpen: joinBoxVisible', 'announcementsQuery.isPending']) assert.ok(home.includes(piece), piece);
+    assert.ok(home.includes('onAcknowledge={cancellation.acknowledge}') && home.includes('onDismiss={cancellation.dismiss}'));
+    assert.ok(/onViewBookings=\{\(ids\) => \{\s*cancellation\.acknowledge\(ids\);\s*router\.replace\('\/profile'\);/.test(home));
+    // las ventanas de antes siguen igual
+    assert.ok(home.includes('visible={pushQueue.length > 0}') && home.includes('onClose={() => setPushQueue((q) => q.slice(1))}'));
+    assert.ok(appF('app/profile.tsx').includes("useState<'agendado' | 'posts'>('agendado')"), 'Perfil abre en Agendado');
+  });
+
+  it('ESTADOS DE DESARROLLO ("Estados de Inicio (dev)"): una clase, una con motivo, 7 clases ("y 2 más") y la importante junto a una cancelación (la importante primero); sin red ni base', () => {
+    const states = homeF('devHomeStates.ts');
+    for (const piece of ["id: 'cancelacion'", "{ id: 'una', label: 'Una clase'", "{ id: 'motivo', label: 'Una con motivo'", "{ id: 'siete', label: '7 clases (y 2 más)'", "id: 'con-importante'", 'd.popup = true;']) assert.ok(states.includes(piece), piece);
+    assert.ok(states.includes('CANCEL_DEMO_SEVEN: CancellationNotice[] = [0, 1, 2, 3, 4, 5, 6].map('));
+    const screen = homeF('DevHomeScreen.tsx');
+    assert.ok(screen.includes('<CancelNoticeModal') && screen.includes('pushQueueLength: state.popup ? 1 : 0'), 'con el popup abierto la cancelación espera');
+    assert.ok(screen.includes("cancelacion: s.cancelacion === 'con-importante' ? 'una' : s.cancelacion"), 'al confirmar el popup aparece la cancelación');
+    assert.ok(!/await |async /.test(states.split('CANCEL_DEMO_ONE')[0]!.split('function cancelDemo')[1] ?? ''), 'los ejemplos son datos fijos, sin esperar nada');
+    assert.ok(states.includes("import type { CancellationNotice } from '@/lib/cancellationNotices';"), 'solo un import de tipo');
+    // 7 avisos de ejemplo → 5 filas y "y 2 más"
+    assert.equal(cancelNoticeView(many(7))!.moreLabel, 'y 2 más');
   });
 });

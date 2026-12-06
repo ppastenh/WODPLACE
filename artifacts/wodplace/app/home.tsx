@@ -15,6 +15,8 @@ import {
   type BoxAnnouncement,
 } from '@workspace/api-client-react';
 import { AnnouncementModal } from '@/components/AnnouncementModal';
+import { CancelNoticeModal } from '@/components/home/CancelNoticeModal';
+import { shouldShowCancelNotice } from '@/components/home/cancelNoticeModel';
 import { HomeView, type HomeViewData } from '@/components/home/HomeView';
 import { streakStatusFrom } from '@/components/home/levelStreakModel';
 import { prStatusFrom } from '@/components/home/prHighlightModel';
@@ -28,6 +30,7 @@ import { useColors } from '@/hooks/useColors';
 import { getAdminNavItem, shouldShowContracts } from '@/lib/navigation';
 import { nextClassCardState } from '@/lib/nextClassCard';
 import { planProgressView } from '@/lib/planProgress';
+import { useCancellationNotices } from '@/lib/useCancellationNotices';
 import { useRefetchOnFocusIfStale } from '@/lib/useRefetchOnFocusIfStale';
 import { isBirthdayToday, toDateKey, todayInChile } from '@/lib/dateUtils';
 import { hashString } from '@/constants/classSchedule';
@@ -204,6 +207,9 @@ export default function HomeScreen() {
     enabled: !!user?.id && !!hasBoxMembership,
   });
   useRefetchOnFocusIfStale(announcementsQuery);
+  // Ventana "Se canceló tu clase" (nivel 2): espera a que no haya otra ventana (ver cancelNoticeModel.ts).
+  const cancellation = useCancellationNotices(!!hasBoxMembership);
+  const queueSyncedWith = useRef<unknown>(undefined);
 
   // Pending-contracts aviso: GET /contracts/acceptance's pendingSlugs is
   // purely document-based (never [] just because the account happens to
@@ -228,6 +234,7 @@ export default function HomeScreen() {
       setPinnedPush(null);
       return;
     }
+    queueSyncedWith.current = announcementsQuery.data;
     setPushQueue(announcementsQuery.data.push);
     setPinnedPush(announcementsQuery.data.pinnedPush);
   }, [hasBoxMembership, announcementsQuery.data]);
@@ -395,6 +402,21 @@ export default function HomeScreen() {
           const current = pushQueue[0];
           if (current && user?.id) markAnnouncementRead(current.id, user.id).catch(() => {});
         }}
+      />
+      <CancelNoticeModal
+        visible={shouldShowCancelNotice(cancellation.notices.length, {
+          pushQueueLength: pushQueue.length,
+          pinnedSheetOpen: pinnedOpen && !!pinnedPush,
+          joinBoxOpen: joinBoxVisible,
+          announcementsLoading: !!hasBoxMembership && (announcementsQuery.isPending || announcementsQuery.data !== queueSyncedWith.current),
+        })}
+        notices={cancellation.notices}
+        onAcknowledge={cancellation.acknowledge}
+        onViewBookings={(ids) => {
+          cancellation.acknowledge(ids);
+          router.replace('/profile');
+        }}
+        onDismiss={cancellation.dismiss}
       />
     </View>
   );

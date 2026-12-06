@@ -7,6 +7,7 @@
  */
 import type { BoxAnnouncement, MyPlan, TodayWod } from '@workspace/api-client-react';
 import type { HomeViewData } from '@/components/home/HomeView';
+import type { CancellationNotice } from '@/lib/cancellationNotices';
 import type { ClassSession } from '@/context/BookingContext';
 import { toDateKey } from '@/lib/dateUtils';
 import { todayKeyInChile } from '@/components/home/wodCardModel';
@@ -18,7 +19,7 @@ export const DEMO_IMAGE =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAkCAIAAAC2bqvFAAABEklEQVR4nO3P+y5CAQAH4B5Ry6rFNFkswzAmw1hRRFGqVeu6atUYhpE6SiddTumkdCrllksl4hU8g/9/3xt8rAtZT0jODq9xCEUvoeRebvAiKn50S3Cl7otp+smdAVIrjOsGr/WihGEoaRSnTMNp80jaIqGsoxnbWNYxfuOcyLkmafcU7ZnOe2dufbMF/1wxIL3bmy/tLzAHi8zhUvlouXK8Uj2R3Z/Ka2er9XNFPah8CK0/hlVPxOZzRP0S1TRi2w1S+xrXvSV235OGj5SxSZlaGXMra2nnrJ+0rZO3fxWc30VXt+TuMp6fsve36mMhgAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggMD/An/XH9+ImMFB7QAAAABJRU5ErkJggg==';
 
 /** unreadCount = punto de la campana; popup = popup "Aviso importante" abierto (lo dibuja DevHomeScreen, no HomeView). */
-export type DevDraft = HomeViewData & { unreadCount: number; popup: boolean };
+export type DevDraft = HomeViewData & { unreadCount: number; popup: boolean; cancelNotices: CancellationNotice[] };
 
 export const AVISO: BoxAnnouncement = {
   id: 'aviso-demo',
@@ -33,6 +34,25 @@ export const AVISO: BoxAnnouncement = {
 };
 /** Aviso del popup: el mismo contenido que el fijo "con imagen". */
 export const DEMO_ANNOUNCEMENT: BoxAnnouncement = { ...AVISO, imageUrl: DEMO_IMAGE };
+
+/** Avisos de clase cancelada de ejemplo (SOLO desarrollo; nada se pide al servidor ni a la base): una clase, una con motivo y 7 (la ventana lista 5 y dice "y 2 más"). */
+function cancelDemo(n: number, over: Partial<CancellationNotice> = {}): CancellationNotice {
+  const names = ['CrossFit', 'Open Gym', 'Weightlifting', 'Gimnásticos', 'Funcional', 'Yoga', 'Mobility'];
+  return {
+    id: `cancel-demo-${n}`,
+    sessionId: `session-demo-${n}`,
+    title: 'Se canceló tu clase',
+    body: '',
+    className: names[n % names.length]!,
+    date: '2026-12-14',
+    startTime: n % 2 === 0 ? '07:00' : '18:30',
+    reason: null,
+    ...over,
+  };
+}
+export const CANCEL_DEMO_ONE: CancellationNotice[] = [cancelDemo(0, { startTime: '19:00' })];
+export const CANCEL_DEMO_REASON: CancellationNotice[] = [cancelDemo(1, { reason: 'El coach está enfermo. Te esperamos en la clase de mañana.' })];
+export const CANCEL_DEMO_SEVEN: CancellationNotice[] = [0, 1, 2, 3, 4, 5, 6].map((n) => cancelDemo(n, { date: `2026-12-${14 + n}`, reason: n === 2 ? 'Feriado' : null }));
 
 /** WOD de ejemplo (SOLO desarrollo): estándar (id "custom-…", como el que escribe un coach) con la fecha de hoy en hora de Chile, para que "SOLO HOY" se pueda ver. */
 function wodDemo(over: Partial<TodayWod>): TodayWod {
@@ -140,6 +160,7 @@ export function baseDraft(): DevDraft {
     birthdays: [],
     unreadCount: 0,
     popup: false,
+    cancelNotices: [],
   };
 }
 
@@ -305,6 +326,24 @@ export const DEV_GROUPS: DevGroup[] = [
         label: 'Abierto',
         apply: (d) => {
           d.popup = true;
+        },
+      },
+    ],
+  },
+  {
+    id: 'cancelacion',
+    title: 'Ventana "Se canceló tu clase" (nivel 2: la importante sale primero)',
+    options: [
+      { id: 'ninguna', label: 'Sin cancelación', apply: () => {} },
+      { id: 'una', label: 'Una clase', apply: (d) => { d.cancelNotices = CANCEL_DEMO_ONE; } },
+      { id: 'motivo', label: 'Una con motivo', apply: (d) => { d.cancelNotices = CANCEL_DEMO_REASON; } },
+      { id: 'siete', label: '7 clases (y 2 más)', apply: (d) => { d.cancelNotices = CANCEL_DEMO_SEVEN; } },
+      {
+        id: 'con-importante',
+        label: 'Importante + cancelación',
+        apply: (d) => {
+          d.popup = true;
+          d.cancelNotices = CANCEL_DEMO_ONE;
         },
       },
     ],
