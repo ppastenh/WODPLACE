@@ -1,6 +1,5 @@
 import { contrastRatio, mixHex } from './colorMath';
 import { ARROW_BADGE_CORNER_MARGIN, ARROW_BADGE_GLASS_ALPHA, ARROW_BADGE_SMALL } from './arrowBadgeSpec';
-import { NOTICE_BODY_COLOR } from '../ui/noticeBannerSpec';
 
 /**
  * Medidas, colores (por token) y contrastes de la tarjeta "Contrato pendiente" VERSIÓN DESTACADA (ContractPendingCardV2.tsx; pedido 63). Lógica pura, sin React Native, para que las pruebas la lean.
@@ -80,6 +79,7 @@ export type ContractV2Palette = {
   medalCopperDeep: string;
   medalCopperLight: string;
   medalProgress: string;
+  noticeBodyGray: string;
 };
 
 /** Todos los colores de la tarjeta, resueltos desde la paleta (la superficie #232428 es la mezcla de nextClassCard y nextClassCardPressed, la misma de "Sin box"; el gris cálido es el color del cuerpo de los avisos). */
@@ -96,7 +96,7 @@ export function contractV2Colors(p: ContractV2Palette) {
     copperBright: p.medalCopperLight, // #E8B781
     highlight: p.medalProgress, // #FFE2B7
     cream: p.nextClassCardForeground, // #F6F1E8
-    warmGray: NOTICE_BODY_COLOR, // #BDB6A8
+    warmGray: p.noticeBodyGray, // #BDB6A8
     edge: EDGE_STOPS.map((s) => ({ offset: s.offset, color: palette[s.token]! })),
   };
 }

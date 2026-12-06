@@ -1,6 +1,5 @@
 import { contrastRatio, mixHex } from './colorMath';
 import { classesNoticeTitle, planNoticeTitle, type PlanNoticeInput } from './planNoticeModel';
-import { NOTICE_BODY_COLOR } from '../ui/noticeBannerSpec';
 
 /**
  * Avisos del plan, VERSIÓN NUEVA (PlanNoticeV2.tsx; pedido 66). Lógica pura (sin React Native) para que las pruebas la lean: qué tarjetas se muestran, en qué orden, con qué marcador de dígitos, rótulo, título (los de planNoticeModel.ts), apoyo y
@@ -98,6 +97,7 @@ export type PlanV2Palette = {
   charcoalAccentLight: string;
   medalCopperDeep: string;
   medalCopperLight: string;
+  noticeBodyGray: string;
 };
 
 /** "#RRGGBB" + opacidad → "rgba(r, g, b, a)" (el borde translúcido de la tarjeta normal; nunca un estado presionado). */
@@ -116,7 +116,7 @@ export function planV2Colors(p: PlanV2Palette) {
     copperLight: p.charcoalAccentLight, // #C79A6B
     copperBright: p.medalCopperLight, // #E8B781
     cream: p.nextClassCardForeground, // #F6F1E8
-    warmGray: NOTICE_BODY_COLOR, // #BDB6A8
+    warmGray: p.noticeBodyGray, // #BDB6A8
   };
 }
 export type PlanV2Colors = ReturnType<typeof planV2Colors>;

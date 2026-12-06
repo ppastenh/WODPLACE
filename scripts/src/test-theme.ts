@@ -185,6 +185,7 @@ const LIGHT_AGREGADOS_VALOR: Record<string, string> = {
   birthdayListBg: '#F2E0D0',
   birthdayListBorder: '#DAC5B3',
   birthdayListMuted: '#4C3D33',
+  noticeBodyGray: '#BDB6A8',
 };
 
 describe('tema: el claro NO cambió (valores de antes del modo oscuro)', () => {

@@ -263,8 +263,8 @@ export const PAIRS_LIGHT: Pair[] = [
   // noticeBannerSpec.ts), ícono en cobre claro #C79A6B y contorno del círculo en cobre #B98250 (el nivel "importante", la franja, el rótulo y el chevron se retiraron con el banner del contrato, pedido 65). Vale igual a 320, 360 y 412 dp (no depende del tamaño).
   t('nextClassCardForeground', 'nextClassCard', 'banner de aviso: título (crema) sobre el grafito'),
   t('nextClassCardForeground', 'nextClassCardPressed', 'banner de aviso: título (crema) sobre el grafito presionado'),
-  t('#BDB6A8', 'nextClassCard', 'banner de aviso: cuerpo (#BDB6A8) sobre el grafito'),
-  t('#BDB6A8', 'nextClassCardPressed', 'banner de aviso: cuerpo (#BDB6A8) sobre el grafito presionado'),
+  t('noticeBodyGray', 'nextClassCard', 'banner de aviso: cuerpo (#BDB6A8) sobre el grafito'),
+  t('noticeBodyGray', 'nextClassCardPressed', 'banner de aviso: cuerpo (#BDB6A8) sobre el grafito presionado'),
   ui('charcoalAccentLight', 'nextClassCard', 'banner de aviso: ícono (cobre claro) sobre el grafito'),
   ui('charcoalAccentLight', 'nextClassCardPressed', 'banner de aviso: ícono (cobre claro) sobre el grafito presionado'),
   ui('charcoalAccent', 'nextClassCard', 'banner de aviso: contorno del círculo del ícono sobre el grafito'),
@@ -414,12 +414,12 @@ export const PAIRS_LIGHT: Pair[] = [
   // Tarjeta "Contrato pendiente" destacada (pedido 63 a 65; contractPendingV2Spec.ts). Fondo interior #18191A a #0D0F10 (presionado #232428 sólido); etiqueta = cobre oscuro #754522 al 40 % sobre #18191A (#3D2B1D); halo = cobre claro al 18 % sobre #18191A (#383029).
   t('medalCopperLight', '#3d2b1d', 'contrato destacado: IMPORTANTE (cobre luminoso) sobre la cápsula'),
   t('nextClassCardForeground', '#383029', 'contrato destacado: título (crema) sobre el punto más claro del halo'),
-  t('#BDB6A8', '#383029', 'contrato destacado: descripción (gris cálido) sobre el punto más claro del halo'),
+  t('noticeBodyGray', '#383029', 'contrato destacado: descripción (gris cálido) sobre el punto más claro del halo'),
   t('nextClassCardForeground', 'nextClassCard', 'contrato destacado: título (crema) sobre el grafito'),
-  t('#BDB6A8', 'nextClassCard', 'contrato destacado: descripción sobre el grafito'),
+  t('noticeBodyGray', 'nextClassCard', 'contrato destacado: descripción sobre el grafito'),
   ui('medalCopperLight', 'nextClassCard', 'contrato destacado: ícono de documento (cobre luminoso) sobre el grafito'),
   t('nextClassCardForeground', '#232428', 'contrato destacado presionado: título (crema) sobre #232428'),
-  t('#BDB6A8', '#232428', 'contrato destacado presionado: descripción sobre #232428'),
+  t('noticeBodyGray', '#232428', 'contrato destacado presionado: descripción sobre #232428'),
   ui('medalCopperLight', '#232428', 'contrato destacado presionado: ícono sobre #232428'),
   // Lista "Próximos cumpleaños" V3 (pedido 57): tarjeta durazno #F2E0D0, texto #18191A y #4C3D33, "Hoy" crema sobre #754522, torta crema sobre la parte superior del banderín (#A86C3C, mínimo 3:1) e iniciales sobre #B98250.
   t('nextClassCard', 'birthdayListBg', 'cumpleaños V3: título y nombres sobre el fondo de la lista (13,7:1)'),

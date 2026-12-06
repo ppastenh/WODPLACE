@@ -7,7 +7,6 @@ import { ARROW_BADGE_CORNER_MARGIN, ARROW_BADGE_SMALL, arrowBadgeCorner } from '
 import { avisoBorderColor, type AvisoKind } from '@/components/home/avisoBorderSpec';
 import { useColors } from '@/hooks/useColors';
 import {
-  NOTICE_BODY_COLOR,
   NOTICE_BODY_SIZE,
   NOTICE_BORDER_WIDTH,
   NOTICE_ICON_CIRCLE,
@@ -67,7 +66,7 @@ export function NoticeBanner({ icon, title, body, bodyMaxLines, image, onPress, 
         <View style={[styles.textCol, showArrow ? { marginRight: NOTICE_ARROW_RESERVE } : null]}>
           <Text style={[styles.title, { color: colors.nextClassCardForeground }]}>{title}</Text>
           {body ? (
-            <Text style={[styles.body, { color: NOTICE_BODY_COLOR }]} numberOfLines={bodyMaxLines}>
+            <Text style={[styles.body, { color: colors.noticeBodyGray }]} numberOfLines={bodyMaxLines}>
               {body}
             </Text>
           ) : null}

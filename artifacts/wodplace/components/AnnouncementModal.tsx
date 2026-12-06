@@ -5,6 +5,8 @@ import * as Haptics from 'expo-haptics';
 import type { BoxAnnouncement } from '@workspace/api-client-react';
 import { AutoFitImage } from '@/components/AutoFitImage';
 import { noBoxColors } from '@/components/home/noBoxCardColors';
+import { LABEL, contractV2Colors, hexAlpha } from '@/components/home/contractPendingV2Spec';
+import { PINNED_AVISO_LABEL } from '@/components/home/NoticeBanners';
 import colors from '@/constants/colors';
 import { RADIUS } from '@/constants/radius';
 
@@ -19,6 +21,7 @@ const CARD_PADDING = 20;
 const CARD_WIDTH = Math.min(Dimensions.get('window').width - 48, CARD_MAX_WIDTH) - CARD_PADDING * 2;
 
 const c = noBoxColors(colors.light);
+const v2 = contractV2Colors(colors.light);
 const PRESSED_GRAPHITE = colors.light.nextClassCardPressed;
 
 interface AnnouncementModalProps {
@@ -121,6 +124,15 @@ export function AnnouncementCard({ announcement, confirming, readOnly = false, o
           <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll}>
             {announcement.imageUrl ? <AutoFitImage uri={announcement.imageUrl} width={CARD_WIDTH} borderRadius={RADIUS.md + 2} style={styles.image} /> : null}
             <View style={[styles.textWrap, readOnly ? styles.textWrapReadOnly : null]}>
+              {readOnly ? (
+                // Rótulo de la hoja de solo lectura (aviso fijo, decisión (ai)): la misma cápsula de la tarjeta de Inicio, sobre el título. Decorativo para lectores de pantalla: el título (header) ya dice de qué se trata.
+                <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.label, { borderColor: v2.copperMid, backgroundColor: hexAlpha(v2.copperDeep, LABEL.bgAlpha) }]}>
+                  <Feather name="bell" size={LABEL.icon} color={v2.copperBright} />
+                  <Text style={[styles.labelText, { color: v2.copperBright }]} maxFontSizeMultiplier={1.3}>
+                    {PINNED_AVISO_LABEL}
+                  </Text>
+                </View>
+              ) : null}
               <Text style={[styles.title, { color: c.primary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
                 {announcement.title}
               </Text>
@@ -209,6 +221,8 @@ const styles = StyleSheet.create({
   textWrapReadOnly: {
     paddingRight: 0,
   },
+  label: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: LABEL.gap, borderRadius: LABEL.radius, borderWidth: LABEL.border, paddingHorizontal: LABEL.padH, paddingVertical: LABEL.padV },
+  labelText: { fontSize: LABEL.size, letterSpacing: LABEL.spacing, fontFamily: 'Inter_600SemiBold' },
   readOnlyActions: {
     marginTop: 14,
   },

@@ -179,6 +179,8 @@ const colors = {
     birthdayListBg: '#F2E0D0', // fondo de la tarjeta de la lista (muy cercano al crema de Inicio #F2E9DB: 1,07:1)
     birthdayListBorder: '#DAC5B3', // borde de la tarjeta y separadores (decorativos)
     birthdayListMuted: '#4C3D33', // subtítulo y fechas (8,08:1 sobre birthdayListBg)
+    // Gris cálido del texto secundario sobre grafito (descripción del contrato y del aviso fijo, avisos del plan, subtítulo del cumpleaños propio). Token NUEVO con el valor que ya se dibujaba a mano (#BDB6A8): no cambia ningún color visible. Vale lo mismo en las dos paletas (Inicio es de claro fijo): 8,74:1 sobre #18191A, 6,62:1 sobre #2E2F35.
+    noticeBodyGray: '#BDB6A8',
   },
 
   // Border radius (in px) applied to cards, buttons, inputs, and modals.

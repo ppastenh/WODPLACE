@@ -160,6 +160,8 @@ const darkColors = {
   quoteInk: "#292724",
   quoteCream: "#F6F1E8",
   quoteCopperText: "#8B5E34",
+  // Gris cálido del texto secundario sobre grafito (token de Inicio): vale LO MISMO en las dos paletas.
+  noticeBodyGray: "#BDB6A8",
 };
 
 export default darkColors;

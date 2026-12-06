@@ -77,7 +77,6 @@ import {
   hexWithAlpha,
   initialsOf,
 } from '@/components/home/birthdayV3Spec';
-import { NOTICE_BODY_COLOR } from '@/components/ui/noticeBannerSpec';
 import { useColors } from '@/hooks/useColors';
 
 /**
@@ -152,7 +151,7 @@ export function OwnBirthdayCardV3({ name }: { name: string }) {
         <Text style={[styles.ownTitle, { color: c[T.ownTitle] }]} maxFontSizeMultiplier={1.3}>
           {title}
         </Text>
-        <Text style={[styles.ownSubtitle, { color: NOTICE_BODY_COLOR }]} maxFontSizeMultiplier={1.3}>
+        <Text style={[styles.ownSubtitle, { color: colors.noticeBodyGray }]} maxFontSizeMultiplier={1.3}>
           {subtitle}
         </Text>
       </View>

@@ -28,7 +28,6 @@ import { GLOBOS_DATA, GLOBOS_VIEWBOX } from '../../artifacts/wodplace/components
 import * as V3 from '../../artifacts/wodplace/components/home/birthdayV3Spec';
 import * as CV2 from '../../artifacts/wodplace/components/home/contractPendingV2Spec';
 import * as PV2 from '../../artifacts/wodplace/components/home/planNoticeV2Spec';
-import { NOTICE_BODY_COLOR as V3_SUBTITLE_COLOR } from '../../artifacts/wodplace/components/ui/noticeBannerSpec';
 import { classesNoticeTitle, planNoticeLines, planNoticeTitle } from '../../artifacts/wodplace/components/home/planNoticeModel';
 import { COPPER_TEXTURE_RAMP } from '../../artifacts/wodplace/components/home/copperSurface';
 import { CANCEL_NOTICE_ACK_LABEL, CANCEL_NOTICE_MAX_ITEMS, CANCEL_NOTICE_VIEW_LABEL, cancelNoticeDateLabel, cancelNoticeTimeLabel, cancelNoticeView, isImportantWindowPending, shouldShowCancelNotice, type ImportantWindowState } from '../../artifacts/wodplace/components/home/cancelNoticeModel';
@@ -107,6 +106,8 @@ import {
 // tsx entrega el export por defecto de un módulo sin "type" a veces envuelto en otro `default`.
 const colors = ((colorsModule as { default?: typeof colorsModule }).default ?? colorsModule) as typeof colorsModule;
 const light = colors.light;
+// Gris cálido del texto secundario: ahora es el token noticeBodyGray (antes un hex escrito a mano), con el mismo valor.
+const V3_SUBTITLE_COLOR = light.noticeBodyGray;
 const darkColors = ((darkModule as { default?: typeof darkModule }).default ?? darkModule) as typeof darkModule;
 
 function luminance(hex: string): number {
@@ -1956,7 +1957,7 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
   it('medidas (decisión (ae)): radio 16, relleno 16, borde sólido de 1,5 dp del color del tipo, círculo de 32 dp con contorno de 1,5 dp, ícono de 18, título 13 / cuerpo 12 (interlineado 18) / rótulo 11 con espaciado 1, franja de 3 dp, imagen con radio 10', () => {
     for (const line of [
       'NOTICE_RADIUS = 16', 'NOTICE_PADDING = 16', 'NOTICE_BORDER_WIDTH = 1.5', 'NOTICE_ICON_CIRCLE = 32', 'NOTICE_ICON_CIRCLE_BORDER = 1.5',
-      'NOTICE_ICON_SIZE = 18', 'NOTICE_TITLE_SIZE = 13', 'NOTICE_BODY_SIZE = 12', 'NOTICE_LINE_HEIGHT = 18', 'NOTICE_IMAGE_RADIUS = 10', "NOTICE_BODY_COLOR = '#BDB6A8'",
+      'NOTICE_ICON_SIZE = 18', 'NOTICE_TITLE_SIZE = 13', 'NOTICE_BODY_SIZE = 12', 'NOTICE_LINE_HEIGHT = 18', 'NOTICE_IMAGE_RADIUS = 10'
     ]) assert.ok(spec.includes(line), line);
     assert.ok(!spec.includes('NOTICE_BORDER_ALPHA_HEX') && !banner.includes('NOTICE_BORDER_ALPHA_HEX'), 'el borde ya no es translúcido');
     assert.equal(NOTICE_BORDER_W, AVISO_BORDER_WIDTH, 'el borde del banner y el de las demás tarjetas miden lo mismo');
@@ -1966,7 +1967,8 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
   it('colores: solo tokens de la paleta (grafito, presionado sólido, crema, cobre y cobre claro) y UN color nuevo, el del cuerpo; sin hex escritos a mano en el componente y sin opacidad en el presionado', () => {
     const code = (src: string) => src.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*')).map((l) => l.replace(/\/\/.*$/, '')).join('\n');
     assert.deepEqual(code(banner).match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano en NoticeBanner.tsx');
-    assert.deepEqual(code(spec).match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], ['#BDB6A8'], 'en la especificación solo se escribe a mano el color del cuerpo');
+    assert.deepEqual(code(spec).match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano en noticeBannerSpec.ts (el gris del cuerpo es el token noticeBodyGray)');
+    assert.ok(banner.includes('colors.noticeBodyGray') && !banner.includes('NOTICE_BODY_COLOR'));
     for (const token of ['colors.nextClassCardPressed : colors.nextClassCard', 'colors.nextClassCardForeground', 'colors.charcoalAccentLight', 'colors.charcoalAccent']) assert.ok(banner.includes(token), token);
     assert.ok(!/opacity/i.test(banner), 'opacidad en NoticeBanner.tsx');
     assert.equal(light.nextClassCard, '#18191A');
@@ -1985,7 +1987,8 @@ describe('NoticeBanner (components/ui, pedido 43): una pieza para los tres banne
   });
   it('el aviso del box en la pieza NoticeBanner (el contrato pendiente y el plan tienen su propia tarjeta); NoticeBanner tiene un solo título (se retiró la opción de varias líneas, sin uso)', () => {
     assert.ok(!/PendingContractBanner|Tienes un contrato pendiente|Toca aquí para revisarlo|level=|arrow\n/.test(wrappers), 'quedan restos del banner anterior del contrato');
-    assert.ok(wrappers.includes('kind="fijo"\n      icon="bell"') && wrappers.includes('bodyMaxLines={4}') && wrappers.includes('image={announcement.imageUrl}'));
+    // decisión (ai): el aviso fijo ya no usa NoticeBanner; usa el dibujo de la tarjeta del contrato (NoticeCardV2), sin imagen en la tarjeta
+    assert.ok(!wrappers.includes('NoticeBanner') && !wrappers.includes('image='), 'el aviso fijo ya no usa NoticeBanner ni lleva imagen en la tarjeta');
     assert.ok(!wrappers.includes('kind="plan"') && !wrappers.includes('PlanNoticeBanner'), 'el aviso del plan ya no usa NoticeBanner');
     // un solo título (ya no hay varias líneas)
     assert.ok(!banner.includes('Array.isArray') && !banner.includes('titles') && !banner.includes('string[]'), 'quedan restos de las varias líneas de título');
@@ -2402,7 +2405,7 @@ describe('Avisos de Inicio con la letra reducida (−2) y el borde por tipo (dec
       assert.ok(app(f).includes('avisoBorderColor(' + kind), f + ' no toma su borde del tipo');
     }
     const wrappers = app('components/home/NoticeBanners.tsx');
-    assert.ok(wrappers.includes('kind="fijo"') && !wrappers.includes('kind="plan"') && !wrappers.includes('kind="contrato"'));
+    assert.ok(!wrappers.includes('kind="') && !wrappers.includes("from '@/components/ui/NoticeBanner'"), 'el aviso fijo ya no usa NoticeBanner (decisión (ai))');
     assert.ok(!app('components/home/avisoBorderSpec.ts').includes('plan:'), 'el tipo de borde plan quedó sin uso');
   });
   it('MEDIDO: el borde de cada tipo contra el fondo de su tarjeta llega a 3:1 (aviso fijo 15,65, sin box 6,59)', () => {
@@ -2511,7 +2514,9 @@ describe('Fondo con textura de "Todavía no tienes un box" (pedido 62; decisión
 
 describe('Contrato pendiente, VERSIÓN DESTACADA (ContractPendingCardV2.tsx, decisión (ag); pedidos 63 a 65): CONECTADA a Inicio real en lugar del banner anterior, que se retiró', () => {
   const home = (f: string) => readFileSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const comp = home('ContractPendingCardV2.tsx');
+  // El dibujo vive en NoticeCardV2.tsx (compartido por el contrato y el aviso fijo, decisión (ai)); ContractPendingCardV2.tsx solo le pasa sus textos.
+  const comp = home('NoticeCardV2.tsx');
+  const wrapper = home('ContractPendingCardV2.tsx');
   const pal = light as unknown as Record<string, string>;
   const c = CV2.contractV2Colors(light as unknown as CV2.ContractV2Palette);
   const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -2561,12 +2566,13 @@ describe('Contrato pendiente, VERSIÓN DESTACADA (ContractPendingCardV2.tsx, dec
   });
   it('toda la tarjeta es UN botón (la misma frase de lectura y el mismo toque), presionado SÓLIDO sin opacidad, sin animaciones, sin Anton y sin expo-linear-gradient ni Lucide', () => {
     assert.equal((comp.match(/<Pressable/g) ?? []).length, 1);
-    assert.ok(comp.includes('accessibilityRole="button"') && comp.includes('accessibilityLabel={TEXTS.a11yLabel}') && comp.includes('accessibilityHint={TEXTS.a11yHint}') && comp.includes('onPress={onPress}'));
+    assert.ok(comp.includes('accessibilityRole="button"') && comp.includes('accessibilityLabel={accessibilityLabel}') && comp.includes('accessibilityHint={accessibilityHint}') && comp.includes('onPress={onPress}'));
+    assert.ok(wrapper.includes('accessibilityLabel={TEXTS.a11yLabel}') && wrapper.includes('accessibilityHint={TEXTS.a11yHint}') && wrapper.includes('onPress={onPress}'), 'el contrato pasa su frase y su pista a la tarjeta común');
     assert.ok(comp.includes('fill={pressed ? c.surface : `url(#${id}-bg)`}'), 'presionado: el fondo interior pasa a #232428 sólido');
     assert.ok(!/[^a-zA-Z]opacity[:=]/.test(comp.replace(/fillOpacity|stopOpacity/g, '')), 'opacidad de estilo en la tarjeta');
     assert.ok(!/Animated|useNativeDriver|withTiming|Anton/i.test(comp), 'animación o Anton en la tarjeta');
     assert.ok(!comp.includes('expo-linear-gradient') && !/lucide/i.test(comp), 'expo-linear-gradient o Lucide en la tarjeta (los degradados son de react-native-svg)');
-    assert.ok(comp.includes("from 'react-native-svg'") && comp.includes('name="file-text"') && comp.includes('name="alert-circle"') && !comp.includes('chevron'), 'sin el chevron');
+    assert.ok(comp.includes("from 'react-native-svg'") && comp.includes('name={icon}') && comp.includes('name={labelIcon}') && wrapper.includes('icon="file-text"') && wrapper.includes('labelIcon="alert-circle"') && !comp.includes('chevron'), 'sin el chevron');
     assert.ok(comp.includes("fontFamily: 'Inter_700Bold'") && comp.includes("fontFamily: 'Inter_600SemiBold'") && comp.includes("fontFamily: 'Inter_400Regular'"));
   });
   it('todo lo decorativo (fondo, franjas, halo, borde, círculo del ícono, separador, flecha) va en Views con pointerEvents="none", accessible={false} y oculto a lectores; nunca en un Text', () => {
@@ -2592,12 +2598,12 @@ describe('Contrato pendiente, VERSIÓN DESTACADA (ContractPendingCardV2.tsx, dec
   it('la advertencia del navegador "Received `false` for a non-boolean attribute `accessible`" (venía de BottomNavBar, el Svg de la pesa): ningún Svg recibe la propiedad accessible', () => {
     const nav = readFileSync(new URL('../../artifacts/wodplace/components/BottomNavBar.tsx', import.meta.url), 'utf8');
     assert.ok(!/<Svg[^>]*accessible/.test(nav), 'el Svg de la pesa pasa accessible al DOM');
-    for (const f of ['ContractPendingCardV2.tsx', 'BirthdayCardsV3.tsx']) assert.ok(!/<Svg[^>]*accessible/.test(home(f)), f);
+    for (const f of ['NoticeCardV2.tsx', 'ContractPendingCardV2.tsx', 'BirthdayCardsV3.tsx']) assert.ok(!/<Svg[^>]*accessible/.test(home(f)), f);
   });
   it('CONECTADA a Inicio real: HomeView la usa con la MISMA condición, el MISMO onPress y el MISMO destino (Contratos Activos); app/home.tsx no se toca; PendingContractBanner y sus textos se retiraron y nada los usa; "Ver avisos" y "Todos los avisos" muestran la tarjeta nueva', () => {
     const files = readdirSync(new URL('../../artifacts/wodplace/components/home/', import.meta.url)).filter((f) => /\.tsx?$/.test(f));
     const quienes = files.filter((f) => /ContractPendingCardV2|contractPendingV2/.test(home(f))).sort();
-    assert.deepEqual(quienes, ['ContractPendingCardV2.tsx', 'DevAvisosView.tsx', 'DevTodosAvisosView.tsx', 'HomeView.tsx', 'NoticeBanners.tsx', 'contractPendingV2Spec.ts'], 'NoticeBanners.tsx solo la nombra en un comentario');
+    assert.deepEqual(quienes, ['ContractPendingCardV2.tsx', 'DevAvisosView.tsx', 'DevTodosAvisosView.tsx', 'HomeView.tsx', 'NoticeBanners.tsx', 'NoticeCardV2.tsx', 'contractPendingV2Spec.ts'], 'NoticeBanners.tsx solo la nombra en un comentario; NoticeCardV2.tsx importa la especificación');
     assert.ok(!/ContractPendingCardV2|contractPendingV2/.test(readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8')));
     assert.ok(home('HomeView.tsx').includes('{hasBoxMembership && hasPendingContract ? <ContractPendingCardV2 onPress={() => events.onOpenContracts()} /> : null}'));
     for (const d of ['components/home', 'components/ui', 'components', 'app']) {
@@ -2609,6 +2615,53 @@ describe('Contrato pendiente, VERSIÓN DESTACADA (ContractPendingCardV2.tsx, dec
     }
     assert.ok(!home('avisoBorderSpec.ts').includes("contrato:"), 'el tipo de borde contrato quedó sin uso');
     assert.ok(home('DevTodosAvisosView.tsx').includes('<ContractPendingCardV2 onPress={noop} />'));
+  });
+});
+
+describe('Token noticeBodyGray (#BDB6A8): el gris cálido que estaba escrito a mano pasó a la paleta, claro y oscuro, sin cambiar ningún color visible', () => {
+  const src = (f: string) => readFileSync(new URL('../../artifacts/wodplace/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  it('mismo valor en las dos paletas y ningún componente lo escribe a mano', () => {
+    assert.equal(light.noticeBodyGray, '#BDB6A8');
+    assert.equal((darkColors as unknown as Record<string, string>).noticeBodyGray, '#BDB6A8');
+    const code = (t: string) => t.split('\n').filter((l) => !l.trim().startsWith('*') && !l.trim().startsWith('/*') && !l.includes('//')).join('\n');
+    for (const f of ['components/home/contractPendingV2Spec.ts', 'components/home/planNoticeV2Spec.ts']) assert.ok(src(f).includes('p.noticeBodyGray') && !/NOTICE_BODY_COLOR|#BDB6A8/.test(code(src(f))), f);
+    assert.ok(src('components/home/BirthdayCardsV3.tsx').includes('colors.noticeBodyGray') && !src('components/home/BirthdayCardsV3.tsx').includes('NOTICE_BODY_COLOR'));
+    assert.ok(!/NOTICE_BODY_COLOR/.test(src('components/ui/noticeBannerSpec.ts')), 'la constante a mano se retiró');
+  });
+});
+
+describe('Aviso fijo del box con el diseño de la tarjeta del contrato (decisión (ai); reemplaza la franja de la decisión (ae))', () => {
+  const home = (f: string) => readFileSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const wr = home('NoticeBanners.tsx');
+  const card = home('NoticeCardV2.tsx');
+  const modal = readFileSync(new URL('../../artifacts/wodplace/components/AnnouncementModal.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const c = CV2.contractV2Colors(light as unknown as CV2.ContractV2Palette);
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  it('usa la tarjeta común: campana en el círculo y en la cápsula "AVISO DEL BOX", título a 2 líneas, cuerpo a 2 líneas, SIN imagen, mismo toque y frase de lectura', () => {
+    assert.ok(wr.includes("import { NoticeCardV2 } from '@/components/home/NoticeCardV2';") && wr.includes('<NoticeCardV2'));
+    assert.ok(wr.includes('icon="bell"') && wr.includes('labelIcon="bell"') && wr.includes("PINNED_AVISO_LABEL = 'AVISO DEL BOX'"));
+    assert.ok(wr.includes('PINNED_AVISO_TITLE_LINES = 2') && wr.includes('PINNED_AVISO_BODY_LINES = 2') && wr.includes('titleLines={PINNED_AVISO_TITLE_LINES}') && wr.includes('descriptionLines={PINNED_AVISO_BODY_LINES}'));
+    assert.ok(wr.includes('title={announcement.title}') && wr.includes('description={announcement.body}') && wr.includes('onPress={onPress}'));
+    assert.ok(!/imageUrl|image=/.test(wr.replace(/\/\*[\s\S]*?\*\//g, '')), 'la imagen no va en la tarjeta, solo en la hoja');
+    assert.ok(wr.includes('`Aviso del box: ${text}. Ver aviso completo`') && wr.includes("[announcement.title, announcement.body].filter(Boolean).join('. ')"));
+    assert.ok(card.includes('numberOfLines={titleLines}') && card.includes('numberOfLines={descriptionLines}'));
+    assert.ok(!/[^a-zA-Z]opacity[:=]/.test(wr.replace(/\/\*[\s\S]*?\*\//g, '')), 'presionado sólido: sin opacidad (lo dibuja NoticeCardV2)');
+  });
+  it('la hoja de solo lectura lleva el rótulo "AVISO DEL BOX" sobre el título (y solo ella); lo demás de la hoja no cambia', () => {
+    assert.ok(modal.includes('{readOnly ? (') && modal.includes('{PINNED_AVISO_LABEL}') && modal.includes('name="bell"'));
+    assert.equal((modal.match(/\{PINNED_AVISO_LABEL\}/g) ?? []).length, 1);
+    assert.ok(modal.indexOf('{PINNED_AVISO_LABEL}') < modal.indexOf('{announcement.title}'), 'el rótulo va antes del título');
+    assert.ok(modal.includes("fontFamily: 'Anton_400Regular'") && modal.includes('fontSize: 18,') && modal.includes('<AutoFitImage'), 'título, cuerpo e imagen de la hoja siguen igual');
+    assert.ok(!/#[0-9A-Fa-f]{3,8}\b/.test(modal.split('\n').filter((l) => /label|v2\./.test(l)).join('\n')), 'sin hex nuevo en el rótulo');
+  });
+  it('MEDIDO en claro (mismos pares que el contrato, mismos tokens): rótulo (cobre claro sobre cobre oscuro al 40 % sobre #18191A) ≥ 4,5:1 también en la hoja; campana ≥ 3:1; flecha y borde del círculo; presionado sólido', () => {
+    const m = CV2.contractV2Contrasts(c);
+    assert.deepEqual([m.label, m.iconOnGraphite, m.titleOnGraphite, m.descOnGraphite, m.arrow, m.arrowBorder].map(r2), [7.38, 9.66, 15.65, 8.74, 17.36, 5.93]);
+    assert.ok(m.label >= 4.5 && m.iconOnGraphite >= 3 && m.titleOnGraphite >= 4.5 && m.descOnGraphite >= 4.5 && m.arrow >= 4.5 && m.arrowBorder >= 3);
+    assert.ok(m.pressed.title >= 4.5 && m.pressed.description >= 4.5 && m.pressed.label >= 4.5 && m.pressed.icon >= 3);
+    // la hoja usa el mismo fondo #18191A de la tarjeta, así que el rótulo de la hoja mide lo mismo
+    assert.equal(c.graphite, '#18191A');
+    assert.equal(r2(contrastRatio(c.copperBright, mixHex(c.copperDeep, c.graphite, CV2.LABEL.bgAlpha))), 7.38);
   });
 });
 
