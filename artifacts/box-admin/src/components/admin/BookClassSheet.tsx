@@ -56,7 +56,9 @@ export function BookClassSheet({
         .select("id, name, session_date, start_time, capacity, coach:coaches(name)")
         .eq("box_id", boxId)
         .gte("session_date", today)
-        .lte("session_date", tomorrow);
+        .lte("session_date", tomorrow)
+        // una clase cancelada no se ofrece para agendar
+        .neq("status", "cancelada");
       // A coach can only ever book into their OWN classes — RLS already
       // guarantees this (see Fase 3's "box staff read class_sessions"
       // policy), but filtering here too keeps the list itself from

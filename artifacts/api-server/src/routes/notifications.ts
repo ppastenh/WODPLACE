@@ -37,6 +37,8 @@ router.get("/notifications", async (req: Request, res: Response) => {
           body: row.body,
           createdAt: row.createdAt.toISOString(),
           read: row.readAt !== null,
+          kind: row.kind as "general" | "class_cancelled" | "class_restored",
+          sessionId: row.sessionId,
         })),
       ),
     );

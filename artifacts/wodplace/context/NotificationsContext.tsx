@@ -13,6 +13,10 @@ export interface AppNotification {
   body: string;
   createdAt: string;
   read: boolean;
+  /** Tipo del aviso: `general` (lo de siempre) o, si el box cancela o reactiva una clase, `class_cancelled` / `class_restored`. */
+  kind?: 'general' | 'class_cancelled' | 'class_restored';
+  /** La clase a la que se refiere el aviso (nula o ausente en los avisos generales). */
+  sessionId?: string | null;
 }
 
 // Clave del almacenamiento local que solo servía para marcar como leídas las notificaciones de ejemplo (ya no

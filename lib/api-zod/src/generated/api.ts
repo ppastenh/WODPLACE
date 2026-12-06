@@ -125,6 +125,63 @@ export const ListClassSessionsResponse = zod.array(ListClassSessionsResponseItem
 
 
 /**
+ * Solo el panel de administración la usa. Cancelar NO borra nada: la clase queda con estado `cancelada` y sus
+ * reservas y su lista de espera se conservan (la reserva de una clase cancelada no cuenta para el plan). Todo ocurre
+ * en una transacción con el mismo candado por clase que `POST /bookings`. Pueden: administrador y dueño de ESE box,
+ * super admin, y un coach solo en SU clase y con el permiso `classes_edit`. El box sale de la clase en la base, nunca
+ * del cliente. Cancelar una clase ya cancelada responde 200 con `alreadyInState: true` y no avisa de nuevo.
+ * Los avisos van solo a reservas vigentes (inscritos y lista de espera) y al coach asignado si lo cancela otra persona.
+ * @summary Cancel a class (box staff only) and notify the booked students
+ */
+export const CancelClassSessionParams = zod.object({
+  "sessionId": zod.coerce.string()
+})
+
+export const cancelClassSessionBodyNotifyDefault = true;
+export const cancelClassSessionBodyReasonMax = 140;
+
+
+
+export const CancelClassSessionBody = zod.object({
+  "notify": zod.boolean().default(cancelClassSessionBodyNotifyDefault).describe('Si se avisa a los alumnos agendados y en lista de espera (por defecto sí).'),
+  "reason": zod.string().max(cancelClassSessionBodyReasonMax).nullish().describe('Motivo opcional, como máximo 140 caracteres; se incluye en los avisos.')
+})
+
+export const CancelClassSessionResponse = zod.object({
+  "sessionId": zod.string(),
+  "status": zod.enum(['cancelada', 'programada']),
+  "alreadyInState": zod.boolean().describe('Verdadero si la clase ya estaba en ese estado (no se hizo nada ni se avisó).'),
+  "notifiedCount": zod.number().describe('Alumnos a los que se les creó un aviso (no cuenta al coach).'),
+  "bookings": zod.object({
+  "confirmed": zod.number(),
+  "waiting": zod.number()
+})
+})
+
+
+/**
+ * Mismos permisos y mismo candado que cancelar. Vuelve la clase a `programada` y limpia la auditoría de la cancelación.
+ * Los alumnos solo reciben aviso si al cancelar se eligió avisar (`cancel_notified`); el coach asignado se entera si lo
+ * reactiva otra persona. Reactivar una clase que no está cancelada responde 200 con `alreadyInState: true`.
+ * @summary Reactivate a cancelled class (box staff only)
+ */
+export const RestoreClassSessionParams = zod.object({
+  "sessionId": zod.coerce.string()
+})
+
+export const RestoreClassSessionResponse = zod.object({
+  "sessionId": zod.string(),
+  "status": zod.enum(['cancelada', 'programada']),
+  "alreadyInState": zod.boolean().describe('Verdadero si la clase ya estaba en ese estado (no se hizo nada ni se avisó).'),
+  "notifiedCount": zod.number().describe('Alumnos a los que se les creó un aviso (no cuenta al coach).'),
+  "bookings": zod.object({
+  "confirmed": zod.number(),
+  "waiting": zod.number()
+})
+})
+
+
+/**
  * @summary List a user's active class bookings and waitlist entries
  */
 export const ListBookingsQueryParams = zod.object({
@@ -135,9 +192,14 @@ export const ListBookingsResponseItem = zod.object({
   "id": zod.string(),
   "sessionId": zod.string(),
   "userId": zod.string(),
-  "status": zod.enum(['confirmed', 'waiting']),
+  "status": zod.enum(['confirmed', 'waiting', 'cancelled']).describe('`cancelled` = el box canceló la clase en la que tenía reserva o lista de espera (la reserva se conserva,\nno cuenta para el plan y no se puede reservar de nuevo).\n'),
   "createdAt": zod.string(),
-  "position": zod.number().nullable()
+  "position": zod.number().nullable(),
+  "className": zod.string().optional().describe('Solo cuando status es `cancelled`. Nombre de la clase cancelada.'),
+  "date": zod.string().optional().describe('Solo cuando status es `cancelled`. Día de la clase, YYYY-MM-DD (hora de Chile).'),
+  "startTime": zod.string().optional().describe('Solo cuando status es `cancelled`. Hora de inicio, HH:MM.'),
+  "durationMinutes": zod.number().optional().describe('Solo cuando status es `cancelled`.'),
+  "cancelReason": zod.string().nullish().describe('Solo cuando status es `cancelled`. Motivo escrito por el box, si lo hay.')
 })
 export const ListBookingsResponse = zod.array(ListBookingsResponseItem)
 
@@ -204,7 +266,9 @@ export const ListNotificationsResponseItem = zod.object({
   "title": zod.string(),
   "body": zod.string(),
   "createdAt": zod.string(),
-  "read": zod.boolean()
+  "read": zod.boolean(),
+  "kind": zod.enum(['general', 'class_cancelled', 'class_restored']).optional().describe('Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor\ncuando el box cancela o reactiva una clase.\n'),
+  "sessionId": zod.string().nullish().describe('La clase a la que se refiere el aviso (nula en los avisos generales).')
 })
 export const ListNotificationsResponse = zod.array(ListNotificationsResponseItem)
 

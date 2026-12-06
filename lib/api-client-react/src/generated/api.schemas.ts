@@ -83,21 +83,73 @@ export interface CancelBookingRequest {
   userId: string;
 }
 
+export interface CancelClassSessionRequest {
+  /** Si se avisa a los alumnos agendados y en lista de espera (por defecto sí). */
+  notify?: boolean;
+  /**
+     * Motivo opcional, como máximo 140 caracteres; se incluye en los avisos.
+     * @maxLength 140
+     */
+  reason?: string | null;
+}
+
+export type ClassSessionStateResultStatus = typeof ClassSessionStateResultStatus[keyof typeof ClassSessionStateResultStatus];
+
+
+export const ClassSessionStateResultStatus = {
+  cancelada: 'cancelada',
+  programada: 'programada',
+} as const;
+
+export type ClassSessionStateResultBookings = {
+  confirmed: number;
+  waiting: number;
+};
+
+export interface ClassSessionStateResult {
+  sessionId: string;
+  status: ClassSessionStateResultStatus;
+  /** Verdadero si la clase ya estaba en ese estado (no se hizo nada ni se avisó). */
+  alreadyInState: boolean;
+  /** Alumnos a los que se les creó un aviso (no cuenta al coach). */
+  notifiedCount: number;
+  bookings: ClassSessionStateResultBookings;
+}
+
+/**
+ * `cancelled` = el box canceló la clase en la que tenía reserva o lista de espera (la reserva se conserva,
+ * no cuenta para el plan y no se puede reservar de nuevo).
+ */
 export type BookingRecordStatus = typeof BookingRecordStatus[keyof typeof BookingRecordStatus];
 
 
 export const BookingRecordStatus = {
   confirmed: 'confirmed',
   waiting: 'waiting',
+  cancelled: 'cancelled',
 } as const;
 
 export interface BookingRecord {
   id: string;
   sessionId: string;
   userId: string;
+  /**
+     * `cancelled` = el box canceló la clase en la que tenía reserva o lista de espera (la reserva se conserva,
+     * no cuenta para el plan y no se puede reservar de nuevo).
+     */
   status: BookingRecordStatus;
   createdAt: string;
   position: number | null;
+  /** Solo cuando status es `cancelled`. Nombre de la clase cancelada. */
+  className?: string;
+  /** Solo cuando status es `cancelled`. Día de la clase, YYYY-MM-DD (hora de Chile). */
+  date?: string;
+  /** Solo cuando status es `cancelled`. Hora de inicio, HH:MM. */
+  startTime?: string;
+  /** Solo cuando status es `cancelled`. */
+  durationMinutes?: number;
+  /** Solo cuando status es `cancelled`. Motivo escrito por el box, si lo hay. */
+  cancelReason?: string | null;
 }
 
 export type BookingActionResponseStatus = typeof BookingActionResponseStatus[keyof typeof BookingActionResponseStatus];
@@ -152,6 +204,19 @@ export interface ClassSessionDto {
   notes: string | null;
 }
 
+/**
+ * Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
+ * cuando el box cancela o reactiva una clase.
+ */
+export type NotificationKind = typeof NotificationKind[keyof typeof NotificationKind];
+
+
+export const NotificationKind = {
+  general: 'general',
+  class_cancelled: 'class_cancelled',
+  class_restored: 'class_restored',
+} as const;
+
 export interface Notification {
   id: string;
   userId: string;
@@ -159,6 +224,13 @@ export interface Notification {
   body: string;
   createdAt: string;
   read: boolean;
+  /**
+     * Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
+     * cuando el box cancela o reactiva una clase.
+     */
+  kind?: NotificationKind;
+  /** La clase a la que se refiere el aviso (nula en los avisos generales). */
+  sessionId?: string | null;
 }
 
 export interface NotificationUserRequest {

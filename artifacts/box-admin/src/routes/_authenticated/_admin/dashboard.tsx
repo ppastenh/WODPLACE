@@ -37,7 +37,7 @@ function useDashboardStats(boxId: string) {
       const [newThisMonth, active, todayClasses, monthRevenue, expiring] = await Promise.all([
         supabase.from("box_members").select("user_id", { count: "exact", head: true }).eq("box_id", boxId).gte("joined_at", monthStart),
         supabase.from("box_members").select("user_id", { count: "exact", head: true }).eq("box_id", boxId).eq("status", "activo"),
-        supabase.from("class_sessions").select("id", { count: "exact", head: true }).eq("box_id", boxId).eq("session_date", today),
+        supabase.from("class_sessions").select("id", { count: "exact", head: true }).eq("box_id", boxId).eq("session_date", today).neq("status", "cancelada"),
         supabase.from("payments").select("amount").eq("box_id", boxId).eq("status", "pagado").gte("paid_at", monthStart),
         supabase.from("box_members").select("user_id", { count: "exact", head: true }).eq("box_id", boxId).lte("next_payment_at", in7days).gte("next_payment_at", today),
       ]);
@@ -119,6 +119,7 @@ function useUpcomingClasses(boxId: string) {
         .select("id, name, session_date, start_time, duration_minutes, capacity, coach:coaches(name)")
         .eq("box_id", boxId)
         .eq("session_date", today)
+        .neq("status", "cancelada")
         .order("start_time", { ascending: true });
       // Filtered client-side (not by a `session_date`/`start_time` query
       // condition) since "ended" depends on duration_minutes too, not just
@@ -174,6 +175,7 @@ function useMyClassesToday(boxId: string, coachId: string | null) {
         .eq("box_id", boxId)
         .eq("coach_id", coach)
         .eq("session_date", today)
+        .neq("status", "cancelada")
         .order("start_time", { ascending: true });
       if (!sessions || sessions.length === 0) return [] as MyClassRow[];
 

@@ -654,6 +654,10 @@ export type Database = {
       class_sessions: {
         Row: {
           box_id: string
+          cancel_notified: boolean | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           capacity: number
           class_id: string | null
           coach_id: string | null

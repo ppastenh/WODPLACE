@@ -53,6 +53,7 @@ export async function checkPlanLimit(params: {
     .from("class_sessions")
     .select("id", { count: "exact", head: true })
     .in("id", sessionIds)
+    .neq("status", "cancelada")
     .gte("session_date", periodStart.toISOString().slice(0, 10))
     .lt("session_date", member.next_payment_at);
 

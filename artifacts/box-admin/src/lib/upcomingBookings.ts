@@ -40,6 +40,7 @@ export function useUpcomingBookings(boxId: string, userId: string, enabled = tru
         .select("id, name, session_date, start_time, coach:coaches(name)")
         .eq("box_id", boxId)
         .in("id", sessionIds)
+        .neq("status", "cancelada")
         .gte("session_date", today)
         .order("session_date", { ascending: true })
         .order("start_time", { ascending: true });
