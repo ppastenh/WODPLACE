@@ -1,8 +1,31 @@
 # PLAN: lista de espera de clases
 
-Rama: `chore/expo-sdk-57`. Fecha: 2026-12-06. **Solo plan: no hay código, no hay migraciones, no se tocó la base.** Todo lo de la sección 1 se leyó del código (`artifacts/api-server/src/routes/bookings.ts`, `lib/classCancellation.ts`, el panel `box-admin` y la app `wodplace`); no se probó contra la base.
+Rama: `chore/expo-sdk-57`. Fecha: 2026-12-06 (decisiones aprobadas el mismo día, ver abajo). **Sin migraciones; la base solo se tocó con datos desechables, ya limpiados.** Todo lo de la sección 1 se leyó del código (`artifacts/api-server/src/routes/bookings.ts`, `lib/classCancellation.ts`, el panel `box-admin` y la app `wodplace`); no se probó contra la base.
 
 Reglas que mandan: la base es una sola y compartida con producción; las pruebas solo con datos desechables; ninguna migración sin el OK de Pía; nada de commit de código sin su aprobación.
+
+---
+
+## DECISIONES APROBADAS POR PÍA (2026-12-06) — mandan sobre el resto de este documento
+
+1. **Opción A, inscripción directa.** (La opción B queda descartada; no hace falta migración para lo aprobado.)
+2. **Aviso a quien se salta por no tener clases en su plan: SÍ**, y **conserva su lugar** en la lista (D1 y D2 tal como están más abajo).
+3. **Nadie sube con menos de 1 hora para empezar la clase** (D5 recomendada, aprobada). Dentro de la última hora el cupo queda libre y el administrador decide.
+4. No aplica (era solo de la opción B).
+5. **No se avisa, por ahora, a quien el administrador saca** de una clase.
+6. **Pasos opcionales después.** La migración que cierra el borrado directo del panel **solo con tu OK** explícito y con respaldo previo.
+
+**Se agregan a lo aprobado (pedido de Pía, 2026-12-06):**
+- **D8. Clase sobrevendida: no sube nadie hasta que haya cupo real.** Si hay más inscritos que el aforo (por ejemplo el administrador agregó un sobrecupo), una cancelación o un "quitar" **no sube a nadie** mientras los inscritos sigan siendo `aforo` o más. Sube solo cuando `inscritos < aforo`.
+- **D9. Si el administrador sube el aforo, suben de la lista los que quepan**, con **exactamente las mismas reglas** (en orden de llegada, saltando a quien no tiene clases o no está activo, nada dentro de la última hora, nada en clases canceladas o terminadas). Esto **ya no es un paso opcional**: se hace con la misma función que usan cancelar y quitar, que siempre llena **todos** los cupos reales libres (uno, o varios si se subió el aforo en más de uno). La parte del panel (avisar al servidor al guardar el aforo) queda para el paso del panel.
+- **"Activo" se define con `box_members.status = 'activo'`** (ver la verificación de abajo). Quien está pausado, suspendido, vencido o bloqueado se salta **sin aviso** y conserva su lugar (el aviso de D2 es solo para quien no tiene clases en el plan).
+
+### Verificado antes de implementar (2026-12-06, solo lectura y datos desechables, limpieza a 0 restos)
+
+- **Valores de `box_members.status`:** la base solo acepta cinco (restricción `box_members_status_check`): `activo`, `pausado`, `suspendido`, `vencido`, `bloqueado`. Hoy los datos reales usan solo `activo` (3 filas). Antes de esta tarea, ni reservar ni entrar a la lista miraban ese estado.
+- **Borrado del panel y RLS (confirmado):** con cuentas desechables y el mismo camino del panel (sesión real + PostgREST): el **administrador** del box borra la reserva (1 fila); el **coach con permiso de reservas en su propia clase** también (1 fila); el coach en clase **ajena**, el coach **sin** permiso de reservas, el **alumno** y el **administrador de otro box** borran 0 filas (sin error: RLS las oculta). Es decir, hoy el panel sigue pudiendo borrar directo sin pasar por el servidor, tal como se describe en la sección 1. Importante para la ruta nueva: el permiso de un coach para quitar reservas es **`bookings_manage`** (no `classes_edit`, que es el de cancelar clases), así que la ruta nueva usa ese.
+- **La app actual con el tipo de aviso nuevo:** el cliente (`wodplace`) no valida la respuesta con esquemas; solo compara `kind === 'class_cancelled'` para su ventana, así que un tipo desconocido se ve en la campana como un aviso normal y la lista nunca se cae (se agregó una prueba de eso en `test:cancellation-notices`). **Lo que sí se rompería es el servidor**: `GET /notifications` valida el tipo contra una lista fija y devolvería error 500 a quien tenga un aviso de tipo nuevo; por eso, en el servidor, el tipo nuevo se agrega a esa lista **antes** de crear el primer aviso, y hay prueba de ello.
+- **Límite de esta verificación:** se probó el código actual de la app, no una versión instalada antigua en un teléfono (no hay forma de hacerlo desde aquí).
 
 ---
 
@@ -45,9 +68,9 @@ Reglas que mandan: la base es una sola y compartida con producción; las pruebas
 *Recomendación: sí. Por qué:* es el hueco más grande de hoy (un cupo vacío con gente esperando). Hacerlo en el servidor y no en la base permite revisar el plan, el aforo y mandar el aviso en el mismo candado que ya protege las reservas. El panel mostrará, antes de confirmar, una línea del tipo *"Al quitar a Ana, subirá Pedro de la lista de espera"* (o *"no hay nadie que cumpla"*).
 
 **D4. Subir solo si hay cupo de verdad.** Antes de subir se compara inscritos con el aforo; si la clase sigue llena (sobrecupo), **no sube nadie**. Y si el administrador **sube el aforo** o aparece más de un cupo libre, se sube a tantos como cupos reales haya.
-*Recomendación: sí* (corrige el detalle 1). El caso "el administrador sube el aforo y nadie sube" (detalle 2) lo dejo como **paso opcional al final**, porque requiere cambiar la pantalla de edición de la clase; no hace falta para lo que pediste.
+*Recomendación: sí* (corrige el detalle 1). **Actualización (D8 y D9, aprobadas):** con sobrevendida no sube nadie hasta que haya cupo real, y si el administrador sube el aforo suben los que quepan (el detalle 2 ya no es opcional).
 
-**D5. Si la clase empieza pronto.** *Recomendación: sube hasta **1 hora antes** del inicio (el mismo corte que ya existe para cancelar en la app). Dentro de la última hora no sube nadie automáticamente: el cupo queda libre y el administrador decide.* *Por qué:* si sube a alguien con menos de una hora, la app ya no le deja cancelar y puede no enterarse (el aviso es solo dentro de la app, no llega al teléfono) y quedar como "ausente". El administrador sí puede agregar a mano, con la lista a la vista. Alternativa más permisiva (sube siempre, como hoy) la dejo como **decisión 3 para ti** en la sección 6.
+**D5. Si la clase empieza pronto.** *Recomendación: sube hasta **1 hora antes** del inicio (el mismo corte que ya existe para cancelar en la app). Dentro de la última hora no sube nadie automáticamente: el cupo queda libre y el administrador decide.* *Por qué:* si sube a alguien con menos de una hora, la app ya no le deja cancelar y puede no enterarse (el aviso es solo dentro de la app, no llega al teléfono) y quedar como "ausente". El administrador sí puede agregar a mano, con la lista a la vista. **Aprobado por Pía (decisión 3).**
 
 **D6. Texto del aviso, más claro.** Hoy: *"¡Tu clase se agendó! — Se liberó un cupo en {clase} del {dd}/{mm} a las {hh:mm}. Ya estás agendado."* No dice que **se descuenta del plan** ni cómo salirse. Propuesta:
 - **Título:** `Te inscribimos en una clase`
@@ -139,7 +162,7 @@ Cada paso es un commit chico con su prueba; nada de commit sin tu aprobación; n
 4. **App, lógica** (rama `chore/expo-sdk-57`): lectura del nuevo tipo de aviso y la regla de "tercera ventana"; el aviso se ve bien en la campana también para versiones antiguas.
 5. **App, diseño** (rama `rediseno`, después de unir `chore/expo-sdk-57`): la ventana "Te inscribimos en…" con el diseño aprobado, y el cableado mínimo en `app/home.tsx` (archivo sensible: **necesita `DESIGN_SENSITIVE_OK` solo puesto por ti**, como en la ventana de cancelación).
 6. **Prueba real en tu teléfono** con datos desechables (checklist y script de limpieza), como en la cancelación.
-7. **(Opcional, solo con tu OK y respaldo)** migración que cierra el borrado directo del panel; y, si lo quieres, subir de la lista cuando el administrador aumenta el aforo.
+7. **(Opcional, solo con tu OK y respaldo)** migración que cierra el borrado directo del panel; (subir de la lista cuando el administrador aumenta el aforo ya NO es opcional: pasó a D9).
 8. **ESTADO.md** y limpieza de datos de prueba.
 
 ---
