@@ -117,6 +117,50 @@ export interface ClassSessionStateResult {
 }
 
 /**
+ * `ok` = se intentó llenar los cupos; `cancelled`, `ended`, `too_late` (menos de 1 hora para empezar o ya empezó) y
+ * `no_seats` (sin cupo real: clase llena o sobrevendida) = no se subió a nadie por esa razón.
+ */
+export type WaitlistFillResultGate = typeof WaitlistFillResultGate[keyof typeof WaitlistFillResultGate];
+
+
+export const WaitlistFillResultGate = {
+  ok: 'ok',
+  cancelled: 'cancelled',
+  ended: 'ended',
+  too_late: 'too_late',
+  no_seats: 'no_seats',
+} as const;
+
+export interface WaitlistFillResult {
+  sessionId: string;
+  /**
+     * `ok` = se intentó llenar los cupos; `cancelled`, `ended`, `too_late` (menos de 1 hora para empezar o ya empezó) y
+     * `no_seats` (sin cupo real: clase llena o sobrevendida) = no se subió a nadie por esa razón.
+     */
+  gate: WaitlistFillResultGate;
+  promotedUserIds: string[];
+  /** Personas saltadas por no tener clases en su plan (se les avisó; conservan su lugar). */
+  skippedForPlanCount: number;
+  /** Personas saltadas por no estar activas en el box (sin aviso; conservan su lugar). */
+  skippedInactiveCount: number;
+}
+
+export type RemoveClassBookingResultRemovedStatus = typeof RemoveClassBookingResultRemovedStatus[keyof typeof RemoveClassBookingResultRemovedStatus];
+
+
+export const RemoveClassBookingResultRemovedStatus = {
+  confirmed: 'confirmed',
+  waiting: 'waiting',
+} as const;
+
+export interface RemoveClassBookingResult {
+  sessionId: string;
+  bookingId: string;
+  removedStatus: RemoveClassBookingResultRemovedStatus;
+  fill: WaitlistFillResult;
+}
+
+/**
  * `cancelled` = el box canceló la clase en la que tenía reserva o lista de espera (la reserva se conserva,
  * no cuenta para el plan y no se puede reservar de nuevo).
  */
@@ -206,7 +250,8 @@ export interface ClassSessionDto {
 
 /**
  * Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
- * cuando el box cancela o reactiva una clase.
+ * cuando el box cancela o reactiva una clase; `waitlist_promoted` (te inscribimos desde la lista de espera) y
+ * `waitlist_skipped` (había un cupo pero tu plan no tiene clases) los crea al subir gente de la lista de espera.
  */
 export type NotificationKind = typeof NotificationKind[keyof typeof NotificationKind];
 
@@ -215,6 +260,8 @@ export const NotificationKind = {
   general: 'general',
   class_cancelled: 'class_cancelled',
   class_restored: 'class_restored',
+  waitlist_promoted: 'waitlist_promoted',
+  waitlist_skipped: 'waitlist_skipped',
 } as const;
 
 export interface Notification {
@@ -226,7 +273,8 @@ export interface Notification {
   read: boolean;
   /**
      * Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
-     * cuando el box cancela o reactiva una clase.
+     * cuando el box cancela o reactiva una clase; `waitlist_promoted` (te inscribimos desde la lista de espera) y
+     * `waitlist_skipped` (había un cupo pero tu plan no tiene clases) los crea al subir gente de la lista de espera.
      */
   kind?: NotificationKind;
   /** La clase a la que se refiere el aviso (nula en los avisos generales). */

@@ -16,7 +16,8 @@ export interface Notification {
   read: boolean;
   /**
      * Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
-     * cuando el box cancela o reactiva una clase.
+     * cuando el box cancela o reactiva una clase; `waitlist_promoted` (te inscribimos desde la lista de espera) y
+     * `waitlist_skipped` (había un cupo pero tu plan no tiene clases) los crea al subir gente de la lista de espera.
      */
   kind?: NotificationKind;
   /** La clase a la que se refiere el aviso (nula en los avisos generales). */

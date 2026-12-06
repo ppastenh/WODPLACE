@@ -11,7 +11,7 @@
  * El texto (título y cuerpo) es el que envió el servidor, sin cambios. Los avisos `class_restored` nunca abren ventana (quedan en la campana).
  */
 
-export type NotificationKindLike = 'general' | 'class_cancelled' | 'class_restored';
+export type NotificationKindLike = 'general' | 'class_cancelled' | 'class_restored' | 'waitlist_promoted' | 'waitlist_skipped';
 
 export interface NoticeNotificationLike {
   id: string;

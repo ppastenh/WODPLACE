@@ -8,11 +8,7 @@ import {
   ListClassSessionsQueryParams,
   ListClassSessionsResponse,
 } from "@workspace/api-zod";
-import {
-  classBookingsTable,
-  db,
-  wodplaceNotificationsTable,
-} from "@workspace/db";
+import { classBookingsTable, db } from "@workspace/db";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 
@@ -22,6 +18,9 @@ import { computePendingSlugs } from "./contracts";
 import { isContractAcceptanceEnforced } from "../lib/featureFlags";
 import { assertOwnsAccount, resolveSupabaseUser } from "../lib/supabaseAuth";
 import { isSessionEndedInChile } from "../lib/dateUtils";
+import { lockPlanOf, readPlanUsage } from "../lib/planLimit";
+import { planLimitReached } from "../lib/waitlist";
+import { fillFreeSeats } from "../lib/waitlistPromotion";
 
 const router: IRouter = Router();
 const WAITLIST_LIMIT = 5;
@@ -40,25 +39,6 @@ const SESSION_CANCELLED = "cancelada";
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-/** Human label for the promotion notification — looks up the real session
- *  since `sessionId` is now an opaque class_sessions.id (a uuid), not the
- *  old "date_time" string a label could be parsed back out of. */
-async function describeSession(sessionId: string): Promise<string> {
-  const rows = await db.execute<{
-    name: string;
-    session_date: string;
-    start_time: string;
-  }>(sql`
-    SELECT name, session_date, start_time FROM public.class_sessions WHERE id = ${sessionId}
-  `);
-  const row = rows.rows[0];
-  if (!row) return "la clase seleccionada";
-  const [year, month, day] = row.session_date.split("-");
-  const time = row.start_time.slice(0, 5);
-  const label = row.name?.trim() || "tu clase";
-  return `${label} del ${day}/${month} a las ${time}`;
 }
 
 function positionInWaitingRows(
@@ -442,42 +422,12 @@ router.post("/bookings", async (req: Request, res: Response) => {
       // returning classesRemaining: null in those cases. Blocks both a
       // confirmed seat AND a waitlist spot — letting someone past their
       // limit onto the waitlist would just let a later promotion do it.
-      const planRows = await tx.execute<{
-        plan_id: string | null;
-        next_payment_at: string | null;
-        classes_per_period: number | null;
-        duration_days: number | null;
-      }>(sql`
-        SELECT bm.plan_id, bm.next_payment_at::text AS next_payment_at,
-               p.classes_per_period, p.duration_days
-        FROM public.box_members bm
-        LEFT JOIN public.plans p ON p.id = bm.plan_id
-        WHERE bm.box_id = ${boxId} AND bm.user_id = ${userId}
-        LIMIT 1
-      `);
-      const plan = planRows.rows[0];
-      if (
-        plan?.plan_id &&
-        plan.next_payment_at &&
-        plan.classes_per_period != null &&
-        plan.duration_days != null
-      ) {
-        const periodEnd = new Date(`${plan.next_payment_at}T00:00:00`);
-        const periodStart = new Date(periodEnd);
-        periodStart.setDate(periodStart.getDate() - plan.duration_days);
-        const usedRows = await tx.execute<{ count: number }>(sql`
-          SELECT count(*)::int AS count
-          FROM public.class_bookings cb
-          JOIN public.class_sessions cs ON cs.id = cb.session_id
-          WHERE cb.user_id = ${userId} AND cb.status = ${DB_CONFIRMED}
-            AND cs.status <> ${SESSION_CANCELLED}
-            AND cs.session_date >= ${periodStart.toISOString().slice(0, 10)}
-            AND cs.session_date < ${plan.next_payment_at}
-        `);
-        const usedInPeriod = usedRows.rows[0]?.count ?? 0;
-        if (usedInPeriod >= plan.classes_per_period) {
-          throw new Error("PLAN_LIMIT_REACHED");
-        }
+      // Candado por PERSONA (3.º en el orden: clase, persona+día, persona): sin él, reservar esta clase mientras la suben de la lista
+      // de otra pasaría el tope del plan las dos veces (PLAN-LISTA-ESPERA.md, R2).
+      await lockPlanOf(tx, [userId]);
+      const planUsage = await readPlanUsage(tx, boxId, userId);
+      if (planLimitReached(planUsage)) {
+        throw new Error("PLAN_LIMIT_REACHED");
       }
 
       const confirmed = await tx
@@ -580,11 +530,6 @@ router.post("/bookings/cancel", async (req: Request, res: Response) => {
   if (!(await assertOwnsAccount(req, res, userId))) return;
 
   try {
-    // Fetched once, up front — the promotion notification needs it inside
-    // the transaction below, and describeSession's own read doesn't need
-    // to run on that transaction's connection.
-    const sessionDescription = await describeSession(sessionId);
-
     // Solo la ruta de autoservicio del alumno -- igual que en POST
     // /bookings, el staff cancela/quita reservas escribiendo class_bookings
     // directo (RLS), nunca pasa por aquí. Cancelar una clase ya EMPEZADA
@@ -632,34 +577,12 @@ router.post("/bookings/cancel", async (req: Request, res: Response) => {
         .delete(classBookingsTable)
         .where(eq(classBookingsTable.id, current.id));
 
+      // Sube a la lista de espera (PLAN-LISTA-ESPERA.md): llena TODOS los cupos reales libres, en orden, saltando a quien no tiene clases en
+      // su plan o no está activo; nada con menos de 1 hora, ni con la clase sobrevendida. Una persona de la lista que cancela su propio lugar no libera cupo.
       let promotedUserId: string | null = null;
       if (current.status === DB_CONFIRMED && !sessionIsCancelled) {
-        const [next] = await tx
-          .select()
-          .from(classBookingsTable)
-          .where(
-            and(
-              eq(classBookingsTable.sessionId, sessionId),
-              eq(classBookingsTable.status, DB_WAITING),
-            ),
-          )
-          .orderBy(asc(classBookingsTable.createdAt), asc(classBookingsTable.id))
-          .limit(1);
-
-        if (next) {
-          promotedUserId = next.userId;
-          await tx
-            .update(classBookingsTable)
-            .set({ status: DB_CONFIRMED })
-            .where(eq(classBookingsTable.id, next.id));
-          await tx.insert(wodplaceNotificationsTable).values({
-            id: makeId("notification"),
-            userId: next.userId,
-            boxId: next.boxId,
-            title: "¡Tu clase se agendó!",
-            body: `Se liberó un cupo en ${sessionDescription}. Ya estás agendado.`,
-          });
-        }
+        const fill = await fillFreeSeats(tx, sessionId);
+        promotedUserId = fill.promoted[0] ?? null;
       }
 
       return {

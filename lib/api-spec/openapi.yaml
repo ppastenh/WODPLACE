@@ -317,6 +317,108 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
+  /class-sessions/{sessionId}/bookings/{bookingId}/remove:
+    post:
+      tags: [Bookings]
+      operationId: removeClassBooking
+      summary: Remove a booking or waitlist spot (box staff only) and fill the freed seat from the waitlist
+      description: |
+        Solo el panel de administración la usa (reemplaza el borrado directo de la fila). Quita la reserva o el lugar en la lista
+        de espera y, si quitó a alguien INSCRITO, sube de la lista a quienes quepan (PLAN-LISTA-ESPERA.md): en orden de llegada,
+        saltando a quien no tiene clases en su plan (se le avisa, conserva su lugar) o no está activo en el box; nada con menos de
+        1 hora para empezar la clase, ni con la clase cancelada o terminada, ni con la clase sobrevendida (hasta que haya cupo real).
+        No avisa a la persona que se quita. Mismo candado por clase que `POST /bookings`. Pueden: administrador y dueño de ESE
+        box, super admin, y un coach solo en SU clase y con el permiso `bookings_manage`. Quitar a alguien de la lista no sube a nadie.
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Booking removed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoveClassBookingResult"
+        "401":
+          description: Missing or invalid session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The caller cannot manage the bookings of this class.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Class or booking not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /class-sessions/{sessionId}/promote-waitlist:
+    post:
+      tags: [Bookings]
+      operationId: promoteClassWaitlist
+      summary: Fill the free seats of a class from its waitlist (box staff only)
+      description: |
+        Solo el panel de administración la usa, por ejemplo después de subir el aforo de una clase: llena TODOS los cupos reales
+        libres con gente de la lista de espera, con las mismas reglas de `removeClassBooking`. No hace nada (y lo dice en `gate`) si
+        la clase está cancelada, terminada, a menos de 1 hora de empezar o sin cupo real. Mismos permisos que `removeClassBooking`.
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Seats filled (possibly none; see `gate`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaitlistFillResult"
+        "401":
+          description: Missing or invalid session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: The caller cannot manage the bookings of this class.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Class not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /bookings:
     get:
       tags: [Bookings]
@@ -1569,6 +1671,43 @@ components:
             waiting:
               type: integer
 
+    WaitlistFillResult:
+      type: object
+      required: [sessionId, gate, promotedUserIds, skippedForPlanCount, skippedInactiveCount]
+      properties:
+        sessionId:
+          type: string
+        gate:
+          type: string
+          description: |
+            `ok` = se intentó llenar los cupos; `cancelled`, `ended`, `too_late` (menos de 1 hora para empezar o ya empezó) y
+            `no_seats` (sin cupo real: clase llena o sobrevendida) = no se subió a nadie por esa razón.
+          enum: [ok, cancelled, ended, too_late, no_seats]
+        promotedUserIds:
+          type: array
+          items:
+            type: string
+        skippedForPlanCount:
+          type: integer
+          description: Personas saltadas por no tener clases en su plan (se les avisó; conservan su lugar).
+        skippedInactiveCount:
+          type: integer
+          description: Personas saltadas por no estar activas en el box (sin aviso; conservan su lugar).
+
+    RemoveClassBookingResult:
+      type: object
+      required: [sessionId, bookingId, removedStatus, fill]
+      properties:
+        sessionId:
+          type: string
+        bookingId:
+          type: string
+        removedStatus:
+          type: string
+          enum: [confirmed, waiting]
+        fill:
+          $ref: "#/components/schemas/WaitlistFillResult"
+
     BookingRecord:
       type: object
       required: [id, sessionId, userId, status, createdAt, position]
@@ -1714,8 +1853,9 @@ components:
           type: string
           description: |
             Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
-            cuando el box cancela o reactiva una clase.
-          enum: [general, class_cancelled, class_restored]
+            cuando el box cancela o reactiva una clase; `waitlist_promoted` (te inscribimos desde la lista de espera) y
+            `waitlist_skipped` (había un cupo pero tu plan no tiene clases) los crea al subir gente de la lista de espera.
+          enum: [general, class_cancelled, class_restored, waitlist_promoted, waitlist_skipped]
         sessionId:
           type: string
           nullable: true

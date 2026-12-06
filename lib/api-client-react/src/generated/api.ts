@@ -67,6 +67,7 @@ import type {
   PrGoal,
   RedeemBoxCodeRequest,
   RedeemBoxCodeResult,
+  RemoveClassBookingResult,
   RmOkResult,
   SignedContractUrlResponse,
   SyncUserRequest,
@@ -76,7 +77,8 @@ import type {
   UploadUrlResponse,
   UpsertPrGoalRequest,
   UpsertTrainingSettingsRequest,
-  UserRecord
+  UserRecord,
+  WaitlistFillResult
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -654,6 +656,159 @@ export const useRestoreClassSession = <TError = ErrorType<ErrorEnvelope>,
         TContext
       > => {
       return useMutation(getRestoreClassSessionMutationOptions(options));
+    }
+
+export const getRemoveClassBookingUrl = (sessionId: string,
+    bookingId: string,) => {
+
+
+
+
+  return `/api/class-sessions/${sessionId}/bookings/${bookingId}/remove`
+}
+
+/**
+ * Solo el panel de administración la usa (reemplaza el borrado directo de la fila). Quita la reserva o el lugar en la lista
+ * de espera y, si quitó a alguien INSCRITO, sube de la lista a quienes quepan (PLAN-LISTA-ESPERA.md): en orden de llegada,
+ * saltando a quien no tiene clases en su plan (se le avisa, conserva su lugar) o no está activo en el box; nada con menos de
+ * 1 hora para empezar la clase, ni con la clase cancelada o terminada, ni con la clase sobrevendida (hasta que haya cupo real).
+ * No avisa a la persona que se quita. Mismo candado por clase que `POST /bookings`. Pueden: administrador y dueño de ESE
+ * box, super admin, y un coach solo en SU clase y con el permiso `bookings_manage`. Quitar a alguien de la lista no sube a nadie.
+ * @summary Remove a booking or waitlist spot (box staff only) and fill the freed seat from the waitlist
+ */
+export const removeClassBooking = async (sessionId: string,
+    bookingId: string, options?: RequestInit): Promise<RemoveClassBookingResult> => {
+
+  return customFetch<RemoveClassBookingResult>(getRemoveClassBookingUrl(sessionId,bookingId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveClassBookingMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeClassBooking>>, TError,{sessionId: string;bookingId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeClassBooking>>, TError,{sessionId: string;bookingId: string}, TContext> => {
+
+const mutationKey = ['removeClassBooking'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeClassBooking>>, {sessionId: string;bookingId: string}> = (props) => {
+          const {sessionId,bookingId} = props ?? {};
+
+          return  removeClassBooking(sessionId,bookingId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveClassBookingMutationResult = NonNullable<Awaited<ReturnType<typeof removeClassBooking>>>
+
+    export type RemoveClassBookingMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Remove a booking or waitlist spot (box staff only) and fill the freed seat from the waitlist
+ */
+export const useRemoveClassBooking = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeClassBooking>>, TError,{sessionId: string;bookingId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeClassBooking>>,
+        TError,
+        {sessionId: string;bookingId: string},
+        TContext
+      > => {
+      return useMutation(getRemoveClassBookingMutationOptions(options));
+    }
+
+export const getPromoteClassWaitlistUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/class-sessions/${sessionId}/promote-waitlist`
+}
+
+/**
+ * Solo el panel de administración la usa, por ejemplo después de subir el aforo de una clase: llena TODOS los cupos reales
+ * libres con gente de la lista de espera, con las mismas reglas de `removeClassBooking`. No hace nada (y lo dice en `gate`) si
+ * la clase está cancelada, terminada, a menos de 1 hora de empezar o sin cupo real. Mismos permisos que `removeClassBooking`.
+ * @summary Fill the free seats of a class from its waitlist (box staff only)
+ */
+export const promoteClassWaitlist = async (sessionId: string, options?: RequestInit): Promise<WaitlistFillResult> => {
+
+  return customFetch<WaitlistFillResult>(getPromoteClassWaitlistUrl(sessionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPromoteClassWaitlistMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof promoteClassWaitlist>>, TError,{sessionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof promoteClassWaitlist>>, TError,{sessionId: string}, TContext> => {
+
+const mutationKey = ['promoteClassWaitlist'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof promoteClassWaitlist>>, {sessionId: string}> = (props) => {
+          const {sessionId} = props ?? {};
+
+          return  promoteClassWaitlist(sessionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PromoteClassWaitlistMutationResult = NonNullable<Awaited<ReturnType<typeof promoteClassWaitlist>>>
+
+    export type PromoteClassWaitlistMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Fill the free seats of a class from its waitlist (box staff only)
+ */
+export const usePromoteClassWaitlist = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof promoteClassWaitlist>>, TError,{sessionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof promoteClassWaitlist>>,
+        TError,
+        {sessionId: string},
+        TContext
+      > => {
+      return useMutation(getPromoteClassWaitlistMutationOptions(options));
     }
 
 export const getListBookingsUrl = (params: ListBookingsParams,) => {

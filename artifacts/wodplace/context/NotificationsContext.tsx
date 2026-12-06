@@ -14,7 +14,7 @@ export interface AppNotification {
   createdAt: string;
   read: boolean;
   /** Tipo del aviso: `general` (lo de siempre) o, si el box cancela o reactiva una clase, `class_cancelled` / `class_restored`. */
-  kind?: 'general' | 'class_cancelled' | 'class_restored';
+  kind?: 'general' | 'class_cancelled' | 'class_restored' | 'waitlist_promoted' | 'waitlist_skipped';
   /** La clase a la que se refiere el aviso (nula o ausente en los avisos generales). */
   sessionId?: string | null;
 }

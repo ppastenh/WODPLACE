@@ -17,6 +17,26 @@ export async function canManageClassSession(
   caller: SessionCaller,
   session: { boxId: string; coachId: string | null },
 ): Promise<boolean> {
+  return canManageClassWith(caller, session, "classes_edit");
+}
+
+/**
+ * ¿Puede esta cuenta quitar reservas / mover la lista de espera de ESTA clase? Misma regla que canManageClassSession pero con el permiso
+ * de reservas del coach (`bookings_manage`), que es el que la base exige hoy para que un coach borre reservas de SU clase
+ * (política "coach manage own class_bookings"). Administrador/dueño del box y super admin: sí. Alumno y otro box: no.
+ */
+export async function canManageClassBookings(
+  caller: SessionCaller,
+  session: { boxId: string; coachId: string | null },
+): Promise<boolean> {
+  return canManageClassWith(caller, session, "bookings_manage");
+}
+
+async function canManageClassWith(
+  caller: SessionCaller,
+  session: { boxId: string; coachId: string | null },
+  permission: "classes_edit" | "bookings_manage",
+): Promise<boolean> {
   const panel = await resolvePanelAccess(caller.authUserId, caller.aal);
   if (panel.isSuper || panel.manageBoxIds.includes(session.boxId)) return true;
   if (!panel.coachBoxIds.includes(session.boxId)) return false;
@@ -30,7 +50,7 @@ export async function canManageClassSession(
              where ur.user_id = ${caller.authUserId}::uuid and ur.role = 'coach' and ur.box_id = ${session.boxId}
            ) as has_role,
            (c.status = 'activo') as active,
-           coalesce((c.permissions ->> 'classes_edit')::boolean, false) as can_edit
+           coalesce((c.permissions ->> ${permission})::boolean, false) as can_edit
     from public.coaches c
     where c.user_id = ${caller.authUserId}::uuid and c.box_id = ${session.boxId}
     order by (c.status = 'activo') desc
