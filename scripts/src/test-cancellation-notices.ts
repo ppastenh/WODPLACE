@@ -105,3 +105,19 @@ describe("unmatchedCancellationSessions (cuándo volver a pedir las reservas)", 
     assert.equal(a.signature, b.signature);
   });
 });
+
+describe("avisos de la lista de espera (tipos nuevos waitlist_promoted y waitlist_skipped; PLAN-LISTA-ESPERA.md)", () => {
+  // La app actual solo conoce tres tipos; el servidor ahora puede mandar dos más. No deben abrir la ventana de cancelación ni romper nada.
+  const nuevo = (kind: string, over: Partial<NoticeNotificationLike> = {}) => aviso({ id: kind, kind: kind as unknown as NoticeNotificationLike["kind"], ...over });
+  it("un tipo desconocido no abre la ventana 'Se canceló tu clase' ni hace caer el selector (con o sin reservas)", () => {
+    for (const kind of ["waitlist_promoted", "waitlist_skipped", "tipo_inventado"]) {
+      assert.deepEqual(elegir([nuevo(kind)], [reserva()]), [], kind);
+      assert.deepEqual(elegir([nuevo(kind)], undefined), [], kind);
+      assert.deepEqual(unmatchedCancellationSessions([nuevo(kind)], []).sessionIds, [], kind);
+    }
+  });
+  it("mezclados con un aviso de cancelación real, la cancelación sigue saliendo igual", () => {
+    const r = elegir([nuevo("waitlist_promoted", { sessionId: "s9" }), aviso()], [reserva()]);
+    assert.equal(r.length, 1);
+  });
+});

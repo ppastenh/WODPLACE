@@ -10,6 +10,7 @@
     "check:pressed-opacity": "tsx ./src/check-pressed-opacity.ts",
     "test:home-logic": "tsx --test ./src/test-home-logic.ts",
     "test:class-cancellation": "tsx --test ./src/test-class-cancellation.ts",
+    "test:waitlist": "tsx --test ./src/test-waitlist.ts",
     "test:cancelled-bookings": "tsx --test ./src/test-cancelled-bookings.ts",
     "test:cancellation-notices": "tsx --test ./src/test-cancellation-notices.ts",
     "test:admin-lock": "tsx --test ./src/test-admin-lock.ts",
@@ -19,6 +20,8 @@
     "check:design-boundary": "tsx ./src/check-design-boundary.ts",
     "check:booking-notifications": "tsx ./src/check-booking-notifications.ts",
     "check:class-cancellation": "tsx ./src/check-class-cancellation.ts",
+    "check:waitlist": "tsx ./src/check-waitlist.ts",
+    "check:waitlist-prod": "tsx ./src/check-waitlist-prod.ts",
     "check:community-comments": "tsx ./src/check-community-comments.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
