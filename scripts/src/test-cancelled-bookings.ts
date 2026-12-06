@@ -3,11 +3,13 @@
  * Corre con: pnpm --filter @workspace/scripts test:cancelled-bookings
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import {
   CANCELLED_WINDOW_DAYS,
   addDaysToKey,
+  cancelledSessionIds,
   longDateLabel,
   selectCancelledClasses,
   timeLabel24,
@@ -80,5 +82,47 @@ describe("selectCancelledClasses", () => {
     assert.deepEqual(selectCancelledClasses(undefined, HOY), []);
     assert.deepEqual(selectCancelledClasses(null, HOY), []);
     assert.deepEqual(selectCancelledClasses([], HOY), []);
+  });
+});
+
+describe("una clase cancelada por el box sale SOLO en 'Canceladas' (nunca también como tomada)", () => {
+  // Lo que tenía la app: la lista de clases en memoria (de antes de la cancelación) y las reservas ya actualizadas.
+  const clasesEnMemoria = [{ id: "s1", isBooked: true }, { id: "s2", isBooked: true }, { id: "s3", isBooked: false }];
+  const tomadas = (reservas: BookingRecordLike[]) => {
+    const canceladas = cancelledSessionIds(reservas);
+    return clasesEnMemoria.filter((c) => !canceladas.has(c.id)).filter((c) => c.isBooked).map((c) => c.id);
+  };
+
+  it("el box canceló s1: la reserva sale en 'Canceladas' y NO entre las tomadas", () => {
+    const reservas = [cancelada({ id: "b1", sessionId: "s1" }), { id: "b2", sessionId: "s2", status: "confirmed" }];
+    assert.deepEqual(selectCancelledClasses(reservas, HOY).map((c) => c.key), ["b1"]);
+    assert.deepEqual(tomadas(reservas), ["s2"]);
+  });
+  it("una clase cancelada de hace más de 7 días ya no se lista en 'Canceladas', pero tampoco vuelve a las tomadas", () => {
+    const vieja = cancelada({ id: "b1", sessionId: "s1", date: "2026-11-20" });
+    assert.deepEqual(selectCancelledClasses([vieja], HOY), []);
+    assert.ok(cancelledSessionIds([vieja]).has("s1"));
+    assert.deepEqual(tomadas([vieja]), ["s2"]);
+  });
+  it("lista de espera y reserva confirmada de la misma clase cancelada cuentan igual (ambas vuelven como 'cancelled')", () => {
+    assert.deepEqual([...cancelledSessionIds([cancelada({ id: "b1", sessionId: "s1" }), cancelada({ id: "b9", sessionId: "s2" })])].sort(), ["s1", "s2"]);
+  });
+  it("el alumno anuló su propia reserva: el servidor borra la fila, así que no hay reserva 'cancelled' ni sale en 'Canceladas' ni se quita nada", () => {
+    const sinLaReserva: BookingRecordLike[] = [{ id: "b2", sessionId: "s2", status: "confirmed" }];
+    assert.deepEqual(selectCancelledClasses(sinLaReserva, HOY), []);
+    assert.equal(cancelledSessionIds(sinLaReserva).size, 0);
+    // y una reserva en espera o confirmada de una clase NO cancelada nunca entra
+    assert.equal(cancelledSessionIds([{ id: "b3", sessionId: "s3", status: "waiting" }]).size, 0);
+  });
+  it("sin datos o con error de la consulta: no se oculta ninguna clase", () => {
+    assert.equal(cancelledSessionIds(null).size, 0);
+    assert.equal(cancelledSessionIds(undefined).size, 0);
+    assert.equal(cancelledSessionIds([]).size, 0);
+  });
+  it("la app usa esa regla en el contexto de reservas (Perfil, Calendario y la tarjeta de próxima clase de Inicio salen de ahí)", () => {
+    const src = readFileSync(new URL("../../artifacts/wodplace/context/BookingContext.tsx", import.meta.url), "utf8");
+    assert.ok(src.includes("cancelledSessionIds(bookingsQuery.isError ? null : bookingsQuery.data)"));
+    assert.ok(src.includes(".filter((s) => !cancelledIds.has(s.id))"));
+    assert.ok(src.includes("useListBookings("));
   });
 });

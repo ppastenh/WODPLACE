@@ -111,3 +111,15 @@ export function selectCancelledClasses(
   rows.sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
   return rows.map(({ sortKey: _sortKey, ...item }) => item);
 }
+
+/**
+ * Ids de TODAS las clases que el box canceló y en las que la persona tiene reserva o lista de espera (sin la ventana de 7 días de
+ * "Canceladas": esa solo decide qué se lista). Regla: una clase cancelada por el box sale SOLO en "Canceladas", nunca como tomada
+ * ni como próxima clase. Si el box la reactiva, el servidor devuelve la reserva como confirmada/en espera y deja de estar aquí.
+ * Una reserva que la persona anuló ella misma NO está aquí: el servidor borra esa fila, no la marca como cancelada.
+ */
+export function cancelledSessionIds(bookings: readonly BookingRecordLike[] | null | undefined): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const b of bookings ?? []) if (b.status === 'cancelled') ids.add(b.sessionId);
+  return ids;
+}

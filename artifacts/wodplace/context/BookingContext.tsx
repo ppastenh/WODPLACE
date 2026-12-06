@@ -5,9 +5,11 @@ import {
   cancelBooking,
   createBooking,
   listClassSessions,
+  useListBookings,
   type ClassSessionDto,
 } from '@workspace/api-client-react';
 import { addDays, formatDuration, isSessionEndedInChile, toDateKey } from '@/lib/dateUtils';
+import { cancelledSessionIds } from '@/lib/cancelledBookings';
 import { NO_COACH_LABEL } from '@/lib/nextClassCard';
 
 export interface ClassSession {
@@ -144,7 +146,21 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
     },
     enabled: !!user?.id && !!hasBoxMembership,
   });
-  const sessions = (hasBoxMembership && sessionsQuery.data) || [];
+  // Reservas del alumno (misma consulta que usan Perfil y Inicio: se comparte la caché). Si el box canceló una clase, la lista de
+  // clases que ya tenemos en memoria puede seguir mostrándola como tomada hasta su próxima actualización; el servidor ya devuelve esa
+  // reserva como "cancelled", así que esa clase se saca de aquí: sale SOLO en "Canceladas" y nunca como tomada ni como próxima clase.
+  const bookingsQuery = useListBookings(
+    { userId: user?.id ?? '' },
+    { query: { enabled: !!user?.id && !!hasBoxMembership, staleTime: 60_000 } as never },
+  );
+  const cancelledIds = useMemo(
+    () => cancelledSessionIds(bookingsQuery.isError ? null : bookingsQuery.data),
+    [bookingsQuery.data, bookingsQuery.isError],
+  );
+  const sessions = useMemo(
+    () => ((hasBoxMembership && sessionsQuery.data) || []).filter((s) => !cancelledIds.has(s.id)),
+    [hasBoxMembership, sessionsQuery.data, cancelledIds],
+  );
   const isLoading = sessionsQuery.isPending;
 
   useEffect(() => {
