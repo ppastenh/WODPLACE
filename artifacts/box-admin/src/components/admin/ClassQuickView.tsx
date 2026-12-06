@@ -203,15 +203,17 @@ export function ClassQuickView({
                 </p>
               )}
 
-              <div className="mt-4 flex items-center gap-3">
-                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
-                  <div className={`h-full rounded-full ${cancelada ? "bg-muted-foreground/50" : "bg-primary"}`} style={{ width: `${pct}%` }} />
+              {!cancelada && (
+                <div className="mt-4 flex items-center gap-3">
+                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                  </div>
+                  <p className="shrink-0 text-sm font-bold">
+                    <span className="text-primary">{enrolled}</span>
+                    <span className="text-muted-foreground"> / {c.capacity} cupos</span>
+                  </p>
                 </div>
-                <p className="shrink-0 text-sm font-bold">
-                  <span className={cancelada ? "text-muted-foreground" : "text-primary"}>{enrolled}</span>
-                  <span className="text-muted-foreground"> / {c.capacity} cupos</span>
-                </p>
-              </div>
+              )}
 
               {/* No onClick to close the drawer here on purpose — it used to
                   race the Link's own navigation (closing this Drawer could

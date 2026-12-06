@@ -213,13 +213,20 @@ export function RestoreClassButton({
   );
 }
 
-/** Quién canceló: nombre de la cuenta (si el panel puede leerlo) o, si no, "el equipo del box". */
+/**
+ * Quién canceló: primero la tabla de coaches (todo el staff del box ya puede leerla, así un coach ve su propio nombre sin abrir
+ * datos de nadie más) y, si no es coach, la cuenta en wodplace_users (solo la leen quienes tienen permiso de ver miembros).
+ * Si ninguna se puede leer, el llamador muestra "el equipo del box".
+ */
 function useCancelledByName(authUserId: string | null | undefined) {
+  const { boxId } = useBox();
   return useQuery({
-    queryKey: ["cancelled-by-name", authUserId],
-    enabled: !!authUserId,
+    queryKey: ["cancelled-by-name", boxId, authUserId],
+    enabled: !!authUserId && !!boxId,
     staleTime: 5 * 60_000,
     queryFn: async () => {
+      const { data: coach } = await supabase.from("coaches").select("name").eq("box_id", boxId).eq("user_id", authUserId!).maybeSingle();
+      if (coach?.name) return coach.name as string;
       const { data } = await supabase.from("wodplace_users").select("name").eq("auth_user_id", authUserId!).maybeSingle();
       return (data as { name: string } | null)?.name ?? null;
     },

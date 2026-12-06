@@ -187,15 +187,17 @@ function ClassDetail() {
           </p>
         )}
 
-        <div className="mt-4 flex items-center gap-3">
-          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
-            <div className={`h-full rounded-full ${cancelada ? "bg-muted-foreground/50" : "bg-primary"}`} style={{ width: `${pct}%` }} />
+        {!cancelada && (
+          <div className="mt-4 flex items-center gap-3">
+            <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
+              <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+            </div>
+            <p className="shrink-0 text-sm font-bold">
+              <span className="text-primary">{inscritos.length}</span>
+              <span className="text-muted-foreground"> / {c.capacity} cupos</span>
+            </p>
           </div>
-          <p className="shrink-0 text-sm font-bold">
-            <span className="text-primary">{inscritos.length}</span>
-            <span className="text-muted-foreground"> / {c.capacity} cupos</span>
-          </p>
-        </div>
+        )}
 
         <div className="mt-5 grid grid-cols-2 border-b border-border/60">
           {([["asistentes", `Asistentes (${inscritos.length})`], ["espera", `Lista de espera (${espera.length})`]] as const).map(([key, label]) => (
