@@ -11,6 +11,7 @@
     "test:home-logic": "tsx --test ./src/test-home-logic.ts",
     "test:class-cancellation": "tsx --test ./src/test-class-cancellation.ts",
     "test:cancelled-bookings": "tsx --test ./src/test-cancelled-bookings.ts",
+    "test:cancellation-notices": "tsx --test ./src/test-cancellation-notices.ts",
     "test:admin-lock": "tsx --test ./src/test-admin-lock.ts",
     "test:theme": "tsx --test ./src/test-theme.ts",
     "test:dark-contrast": "tsx --test ./src/test-dark-contrast.ts",
