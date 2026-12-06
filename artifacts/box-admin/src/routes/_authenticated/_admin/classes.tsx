@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { ClassQuickView } from "@/components/admin/ClassQuickView";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { formatTimeLabel, isClassEnded } from "@/lib/time";
+import { countBookings } from "@/lib/classCancellation";
 
 
 const WEEK_DAYS = [
@@ -98,9 +99,26 @@ type ClassRow = {
   level: string;
   status: string;
   notes: string | null;
+  cancel_reason: string | null;
+  cancelled_at: string | null;
+  cancelled_by: string | null;
+  cancel_notified: boolean | null;
   coach: { name: string } | null;
   class_bookings: { id: string; status: string; attended: boolean | null }[];
 };
+
+/** Lo que la vista rápida necesita de una clase del calendario (incluye reservas vigentes y datos de la cancelación). */
+function quickViewOf(c: ClassRow) {
+  const n = countBookings(c.class_bookings);
+  return {
+    ...c,
+    enrolled: c.class_bookings?.length ?? 0,
+    attended: (c.class_bookings ?? []).filter((a) => a.attended === true).length,
+    confirmed: n.confirmed,
+    waiting: n.waiting,
+    totalBookings: n.total,
+  };
+}
 
 function useClassesRange(from: Date, to: Date) {
   const { boxId } = useBox();
@@ -111,7 +129,7 @@ function useClassesRange(from: Date, to: Date) {
     queryFn: async () => {
       const { data: sessions } = await supabase
         .from("class_sessions")
-        .select("id, name, session_date, start_time, duration_minutes, capacity, level, status, notes, coach:coaches(name)")
+        .select("id, name, session_date, start_time, duration_minutes, capacity, level, status, notes, cancel_reason, cancelled_at, cancelled_by, cancel_notified, coach:coaches(name)")
         .eq("box_id", boxId)
         .gte("session_date", f)
         .lte("session_date", t)
@@ -305,12 +323,13 @@ function WeekView({ selected, onSelect }: { selected: Date; onSelect: (d: Date) 
               const attended = (c.class_bookings ?? []).filter((a) => a.attended === true).length;
               const widthPct = 100 / cols;
               const ended = isClassEnded(c.session_date, c.start_time, dur);
+              const cancelada = c.status === "cancelada";
               return (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => setQuick(c)}
-                  className={`absolute flex flex-col justify-center overflow-hidden rounded-[18px] border border-primary/30 bg-gradient-to-br from-primary/25 to-primary/5 px-3 py-1.5 text-left transition-transform active:scale-[0.99] ${ended ? "opacity-60" : ""}`}
+                  className={`absolute flex flex-col justify-center overflow-hidden rounded-[18px] border px-3 py-1.5 text-left transition-transform active:scale-[0.99] ${cancelada ? "border-border/60 bg-muted/40" : "border-primary/30 bg-gradient-to-br from-primary/25 to-primary/5"} ${ended ? "opacity-60" : ""}`}
                   style={{
                     top,
                     height,
@@ -319,12 +338,16 @@ function WeekView({ selected, onSelect }: { selected: Date; onSelect: (d: Date) 
                   }}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <p className="truncate text-sm font-bold leading-tight">{c.name}</p>
-                    <span className="shrink-0 text-[11px] font-bold text-primary">{attended}/{enrolled}</span>
+                    <p className={`truncate text-sm font-bold leading-tight ${cancelada ? "text-muted-foreground line-through" : ""}`}>{c.name}</p>
+                    {cancelada ? (
+                      <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Cancelada</span>
+                    ) : (
+                      <span className="shrink-0 text-[11px] font-bold text-primary">{attended}/{enrolled}</span>
+                    )}
                   </div>
                   <p className="truncate text-[11px] leading-tight text-muted-foreground">
                     {formatTimeLabel(c.start_time)} - {formatTimeLabel(`${Math.floor(endMin / 60) % 24}:${endMin % 60}`)}
-                    {ended ? " · Terminada" : ""}
+                    {!cancelada && ended ? " · Terminada" : ""}
                   </p>
                   {c.coach?.name && height > 52 && (
                     <p className="truncate text-[11px] leading-tight text-muted-foreground/80">{c.coach.name}</p>
@@ -337,7 +360,7 @@ function WeekView({ selected, onSelect }: { selected: Date; onSelect: (d: Date) 
       )}
 
       <ClassQuickView
-        c={quick ? { ...quick, enrolled: quick.class_bookings?.length ?? 0, attended: (quick.class_bookings ?? []).filter((a) => a.attended === true).length } : null}
+        c={quick ? quickViewOf(quick) : null}
         open={!!quick}
         onOpenChange={(v) => !v && setQuick(null)}
       />
@@ -394,6 +417,7 @@ function MobileClassCard({ c, onQuick }: { c: ClassRow; onQuick: () => void }) {
   const enrolled = c.class_bookings?.length ?? 0;
   const capacity = c.capacity ?? 0;
   const ended = isClassEnded(c.session_date, c.start_time, c.duration_minutes || 60);
+  const cancelada = c.status === "cancelada";
 
   return (
     <button
@@ -405,19 +429,23 @@ function MobileClassCard({ c, onQuick }: { c: ClassRow; onQuick: () => void }) {
         <p className="text-xs font-bold tabular-nums">{fmtMin(startMin)}</p>
         <p className="text-[10px] tabular-nums text-muted-foreground">{fmtMin(endMin)}</p>
       </div>
-      <div className="flex-1 rounded-2xl border border-l-4 border-border/60 border-l-primary bg-card p-3">
+      <div className={`flex-1 rounded-2xl border border-l-4 border-border/60 p-3 ${cancelada ? "border-l-muted-foreground/50 bg-muted/40" : "border-l-primary bg-card"}`}>
         <div className="flex items-start justify-between gap-2">
-          <p className="truncate text-sm font-bold">{c.name}</p>
-          <span className="shrink-0 text-xs font-bold text-primary">
-            {enrolled}/{capacity}
-          </span>
+          <p className={`truncate text-sm font-bold ${cancelada ? "text-muted-foreground line-through" : ""}`}>{c.name}</p>
+          {cancelada ? (
+            <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Cancelada</span>
+          ) : (
+            <span className="shrink-0 text-xs font-bold text-primary">
+              {enrolled}/{capacity}
+            </span>
+          )}
         </div>
         <div className="mt-1 flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <UserIcon className="h-3 w-3 shrink-0" />
             <span className="truncate">{c.coach?.name ?? "Sin coach asignado"}</span>
           </div>
-          {ended && <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Terminada</span>}
+          {!cancelada && ended && <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Terminada</span>}
         </div>
       </div>
     </button>
@@ -518,7 +546,7 @@ function MonthView({
       )}
 
       <ClassQuickView
-        c={quick ? { ...quick, enrolled: quick.class_bookings?.length ?? 0, attended: (quick.class_bookings ?? []).filter((a) => a.attended === true).length } : null}
+        c={quick ? quickViewOf(quick) : null}
         open={!!quick}
         onOpenChange={(v: boolean) => !v && setQuick(null)}
       />
@@ -532,21 +560,26 @@ function ClassCard({ c, onQuick }: { c: ClassRow; onQuick: () => void }) {
   const [h, m] = c.start_time.split(":").map(Number);
   const endMin = h * 60 + m + (c.duration_minutes || 60);
   const ended = isClassEnded(c.session_date, c.start_time, c.duration_minutes || 60);
+  const cancelada = c.status === "cancelada";
   return (
     <button
       type="button"
       onClick={onQuick}
-      className={`flex w-full items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-3 text-left active:scale-[0.99] ${ended ? "opacity-60" : ""}`}
+      className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left active:scale-[0.99] ${cancelada ? "border-border/60 bg-muted/40" : "border-primary/40 bg-primary/10"} ${ended ? "opacity-60" : ""}`}
     >
       <div className="min-w-0">
-        <p className="truncate text-sm font-bold">{c.name}</p>
+        <p className={`truncate text-sm font-bold ${cancelada ? "text-muted-foreground line-through" : ""}`}>{c.name}</p>
         <p className="truncate text-[11px] text-muted-foreground">
           {formatTimeLabel(c.start_time)} - {formatTimeLabel(`${Math.floor(endMin / 60) % 24}:${endMin % 60}`)}
-          {ended ? " · Terminada" : ""}
+          {!cancelada && ended ? " · Terminada" : ""}
         </p>
         {c.coach?.name && <p className="truncate text-[11px] text-muted-foreground">{c.coach.name}</p>}
       </div>
-      <span className="shrink-0 text-xs font-bold text-primary">{attended}/{enrolled}</span>
+      {cancelada ? (
+        <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Cancelada</span>
+      ) : (
+        <span className="shrink-0 text-xs font-bold text-primary">{attended}/{enrolled}</span>
+      )}
     </button>
   );
 }

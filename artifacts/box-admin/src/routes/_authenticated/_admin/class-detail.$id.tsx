@@ -17,6 +17,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { formatTimeLabel, isClassEnded } from "@/lib/time";
+import { countBookings } from "@/lib/classCancellation";
+import { CancelClassButton, CancelledInfo, RestoreClassButton } from "@/components/admin/ClassCancellation";
 
 // Sibling route, not nested under classes.tsx — classes.tsx (the "Clases"
 // tab) has no <Outlet/>, so a route file named classes.$id.tsx would change
@@ -44,8 +46,8 @@ type BookingRow = {
 function ClassDetail() {
   const { id } = Route.useParams();
   const { boxId, isAdmin, myPermissions } = useBox();
-  const canMarkAttendance = isAdmin || !!myPermissions?.bookings_manage;
-  const canEditClass = isAdmin || !!myPermissions?.classes_edit;
+  const canMarkAttendanceBase = isAdmin || !!myPermissions?.bookings_manage;
+  const canEditClassBase = isAdmin || !!myPermissions?.classes_edit;
   const qc = useQueryClient();
   const [tab, setTab] = useState<"asistentes" | "espera">("asistentes");
   const [q, setQ] = useState("");
@@ -126,6 +128,10 @@ function ClassDetail() {
   // "Terminada" se calcula de verdad con la hora de fin, en hora de Chile.
   const terminada = c.status !== "cancelada" && isClassEnded(c.session_date, String(c.start_time), c.duration_minutes || 60);
   const cancelada = c.status === "cancelada";
+  // Una clase cancelada queda de solo lectura: no se toma asistencia, no se agregan ni se quitan alumnos, no se edita.
+  const canMarkAttendance = canMarkAttendanceBase && !cancelada;
+  const canEditClass = canEditClassBase && !cancelada;
+  const counts = countBookings(attendees.data);
 
   return (
     <AdminShell title="Clases" showBack backTo="/classes">
@@ -156,6 +162,25 @@ function ClassDetail() {
           <span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{format(parseISO(c.session_date), "dd MMM yyyy", { locale: es })}</span>
         </div>
 
+        {cancelada && (
+          <CancelledInfo reason={c.cancel_reason ?? null} cancelledAt={c.cancelled_at ?? null} cancelledBy={c.cancelled_by ?? null} />
+        )}
+
+        {canEditClassBase && !terminada && (
+          <div className="mt-3">
+            {cancelada ? (
+              <RestoreClassButton
+                session={{ id, name: c.name, session_date: c.session_date }}
+                counts={counts}
+                notified={c.cancel_notified ?? null}
+                className="w-full"
+              />
+            ) : (
+              <CancelClassButton session={{ id, name: c.name, session_date: c.session_date }} counts={counts} className="w-full" />
+            )}
+          </div>
+        )}
+
         {c.notes && (
           <p className="mt-3 rounded-2xl border border-border/60 bg-secondary/40 p-3 text-sm text-foreground">
             {c.notes}
@@ -164,7 +189,7 @@ function ClassDetail() {
 
         <div className="mt-4 flex items-center gap-3">
           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+            <div className={`h-full rounded-full ${cancelada ? "bg-muted-foreground/50" : "bg-primary"}`} style={{ width: `${pct}%` }} />
           </div>
           <p className="shrink-0 text-sm font-bold">
             <span className="text-primary">{inscritos.length}</span>
@@ -243,9 +268,11 @@ function ClassDetail() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-[76px] z-30 mx-auto max-w-md px-4 pb-2">
-        <AddParticipant classId={id} />
-      </div>
+      {!cancelada && (
+        <div className="fixed inset-x-0 bottom-[76px] z-30 mx-auto max-w-md px-4 pb-2">
+          <AddParticipant classId={id} />
+        </div>
+      )}
 
       <ConfirmDialog
         open={toRemove != null}

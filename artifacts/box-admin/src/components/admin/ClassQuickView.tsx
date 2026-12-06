@@ -14,6 +14,7 @@ import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
 import { formatTimeLabel, isClassEnded } from "@/lib/time";
+import { CancelClassButton, CancelledInfo, RestoreClassButton } from "@/components/admin/ClassCancellation";
 
 export type QuickViewClass = {
   id: string;
@@ -26,6 +27,15 @@ export type QuickViewClass = {
   enrolled?: number;
   attended?: number;
   notes?: string | null;
+  status?: string;
+  cancel_reason?: string | null;
+  cancelled_at?: string | null;
+  cancelled_by?: string | null;
+  cancel_notified?: boolean | null;
+  /** Reservas vigentes (agendados y lista de espera) y total de filas de reserva, de cualquier estado. */
+  confirmed?: number;
+  waiting?: number;
+  totalBookings?: number;
 };
 
 export function ClassQuickView({
@@ -95,7 +105,15 @@ export function ClassQuickView({
   const del = useMutation({
     mutationFn: async () => {
       if (!c) return;
-      await supabase.from("class_bookings").delete().eq("box_id", boxId).eq("session_id", c.id);
+      // Eliminar es solo para clases SIN reservas ni lista de espera. Se vuelve a mirar en la base justo antes de borrar
+      // (la pantalla pudo quedar vieja): si alguien alcanzó a reservar, NO se borra nada y se pide cancelar.
+      const { count, error: countError } = await supabase
+        .from("class_bookings")
+        .select("id", { count: "exact", head: true })
+        .eq("box_id", boxId)
+        .eq("session_id", c.id);
+      if (countError) throw countError;
+      if ((count ?? 0) > 0) throw new Error("Esta clase ya tiene reservas. Para quitarla, cancélala.");
       const { error } = await supabase.from("class_sessions").delete().eq("box_id", boxId).eq("id", c.id);
       if (error) throw error;
     },
@@ -115,6 +133,9 @@ export function ClassQuickView({
   const enrolled = c.enrolled ?? 0;
   const pct = c.capacity ? Math.min(100, (enrolled / c.capacity) * 100) : 0;
   const ended = isClassEnded(c.session_date, String(c.start_time), c.duration_minutes || 60);
+  const cancelada = c.status === "cancelada";
+  const counts = { confirmed: c.confirmed ?? 0, waiting: c.waiting ?? 0 };
+  const hasBookings = (c.totalBookings ?? 0) > 0 || counts.confirmed + counts.waiting > 0;
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
@@ -122,7 +143,10 @@ export function ClassQuickView({
         <DrawerHeader className="pb-2">
           <DrawerTitle className="flex items-center gap-2 text-base">
             {editing ? "Editar clase" : c.name}
-            {!editing && ended && (
+            {!editing && cancelada && (
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Cancelada</span>
+            )}
+            {!editing && !cancelada && ended && (
               <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Terminada</span>
             )}
           </DrawerTitle>
@@ -169,6 +193,10 @@ export function ClassQuickView({
                 </span>
               </div>
 
+              {cancelada && (
+                <CancelledInfo reason={c.cancel_reason ?? null} cancelledAt={c.cancelled_at ?? null} cancelledBy={c.cancelled_by ?? null} />
+              )}
+
               {c.notes && (
                 <p className="mt-3 rounded-2xl border border-border/60 bg-secondary/40 p-3 text-sm text-foreground">
                   {c.notes}
@@ -177,10 +205,10 @@ export function ClassQuickView({
 
               <div className="mt-4 flex items-center gap-3">
                 <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                  <div className={`h-full rounded-full ${cancelada ? "bg-muted-foreground/50" : "bg-primary"}`} style={{ width: `${pct}%` }} />
                 </div>
                 <p className="shrink-0 text-sm font-bold">
-                  <span className="text-primary">{enrolled}</span>
+                  <span className={cancelada ? "text-muted-foreground" : "text-primary"}>{enrolled}</span>
                   <span className="text-muted-foreground"> / {c.capacity} cupos</span>
                 </p>
               </div>
@@ -198,23 +226,54 @@ export function ClassQuickView({
                 params={{ id: c.id }}
                 className="mt-4 flex items-center justify-between rounded-2xl border bg-card px-4 py-3 text-sm font-semibold"
               >
-                <span className="flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> Ver asistentes</span>
+                <span className="flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> {cancelada ? "Ver reservas" : "Ver asistentes"}</span>
                 <ArrowRight className="h-4 w-4 text-muted-foreground" />
               </Link>
 
-              {canEditClass && (
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <Button variant="outline" className="h-11 rounded-full" onClick={() => setEditing(true)}>
+              {canEditClass && !cancelada && (
+                <div className="mt-3 space-y-2">
+                  <Button variant="outline" className="h-11 w-full rounded-full" onClick={() => setEditing(true)}>
                     <Pencil className="mr-2 h-4 w-4" /> Editar
                   </Button>
-                  <Button
-                    variant="outline"
-                    disabled={del.isPending}
-                    onClick={() => setConfirmDelete(true)}
-                    className="h-11 rounded-full border-destructive/40 text-destructive"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" /> Eliminar
-                  </Button>
+                  {!ended && (
+                    <CancelClassButton
+                      session={{ id: c.id, name: c.name, session_date: c.session_date }}
+                      counts={counts}
+                      onDone={() => onOpenChange(false)}
+                      className="w-full"
+                    />
+                  )}
+                </div>
+              )}
+
+              {canEditClass && cancelada && !ended && (
+                <div className="mt-3">
+                  <RestoreClassButton
+                    session={{ id: c.id, name: c.name, session_date: c.session_date }}
+                    counts={counts}
+                    notified={c.cancel_notified ?? null}
+                    onDone={() => onOpenChange(false)}
+                    className="w-full"
+                  />
+                </div>
+              )}
+
+              {canEditClass && (
+                <div className="mt-6 border-t border-border/60 pt-3">
+                  {hasBookings ? (
+                    !cancelada && (
+                      <p className="text-center text-xs text-muted-foreground">Para quitar esta clase, cancélala.</p>
+                    )
+                  ) : (
+                    <Button
+                      variant="outline"
+                      disabled={del.isPending}
+                      onClick={() => setConfirmDelete(true)}
+                      className="h-11 w-full rounded-full border-destructive/40 text-destructive"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                    </Button>
+                  )}
                 </div>
               )}
             </>
@@ -225,7 +284,7 @@ export function ClassQuickView({
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title="Eliminar clase"
-        description={`¿Eliminar "${c?.name ?? "esta clase"}"? Esta acción no se puede deshacer.`}
+        description={`¿Eliminar "${c?.name ?? "esta clase"}"? Nadie la tiene reservada. Esta acción no se puede deshacer.`}
         confirmLabel="Eliminar"
         destructive
         loading={del.isPending}
