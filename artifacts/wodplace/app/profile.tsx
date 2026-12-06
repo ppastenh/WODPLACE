@@ -26,7 +26,11 @@ import { useAuth } from '@/context/AuthContext';
 import { useBooking, ClassSession } from '@/context/BookingContext';
 import { useNotifications } from '@/context/NotificationsContext';
 import { useColors } from '@/hooks/useColors';
-import { useMyPosts, uploadAvatarImage, SKILL_LEVEL_LABELS, type SocialPost } from '@workspace/api-client-react';
+import { useMyPosts, useListBookings, uploadAvatarImage, SKILL_LEVEL_LABELS, type SocialPost } from '@workspace/api-client-react';
+import { CancelledClassCard } from '@/components/CancelledClassCard';
+import { selectCancelledClasses } from '@/lib/cancelledBookings';
+import { nowInChileParts } from '@/lib/dateUtils';
+import { useRefetchOnFocusIfStale } from '@/lib/useRefetchOnFocusIfStale';
 import { getAdminNavItem, shouldShowContracts } from '@/lib/navigation';
 
 // Interruptor de tema: solo en desarrollo, y el require dentro de la condición deja el componente fuera del paquete de
@@ -70,9 +74,20 @@ export default function ProfileScreen() {
     fetchNextPage: fetchMorePosts,
   } = useMyPosts(user?.id ?? '');
 
+  // Clases que el box canceló y en las que tenía reserva (GET /class-sessions las esconde). Mientras carga o si falla, la
+  // sección simplemente no aparece: nunca se muestra "Canceladas" vacía.
+  const bookingsQuery = useListBookings(
+    { userId: user?.id ?? '' },
+    { query: { enabled: !!user && !!hasBoxMembership, staleTime: 60_000 } as never },
+  );
+  useRefetchOnFocusIfStale(bookingsQuery);
+
   if (!user) return null;
 
   const bookedSessions = getUpcomingBooked(10);
+  const cancelledClasses = bookingsQuery.isError
+    ? []
+    : selectCancelledClasses(bookingsQuery.data, nowInChileParts(now).dateKey);
 
   const adminNavItem = getAdminNavItem(adminStatus);
   // Contratos Activos and Plan only make sense once the athlete belongs to
@@ -294,6 +309,19 @@ export default function ProfileScreen() {
               ))}
             </View>
           )}
+
+          {cancelledClasses.length > 0 ? (
+            <View style={styles.cancelledSection}>
+              <Text accessibilityRole="header" style={[styles.cancelledTitle, { color: colors.foreground }]}>
+                Canceladas
+              </Text>
+              <View style={styles.list}>
+                {cancelledClasses.map((item) => (
+                  <CancelledClassCard key={item.key} item={item} />
+                ))}
+              </View>
+            </View>
+          ) : null}
         </ScrollView>
       ) : (
         <PostsGrid
@@ -416,6 +444,8 @@ const styles = StyleSheet.create({
   // Agendado tab
   agendadoContent: { paddingHorizontal: 20, paddingBottom: 110, paddingTop: 8 },
   list: { gap: 12 },
+  cancelledSection: { marginTop: 24, gap: 12 },
+  cancelledTitle: { fontSize: 15, fontFamily: 'Inter_700Bold' },
   emptyState: {
     alignItems: 'center',
     gap: 8,
