@@ -33,6 +33,7 @@ import { classesNoticeTitle, planNoticeLines, planNoticeTitle } from '../../arti
 import { COPPER_TEXTURE_RAMP } from '../../artifacts/wodplace/components/home/copperSurface';
 import { CANCEL_NOTICE_ACK_LABEL, CANCEL_NOTICE_MAX_ITEMS, CANCEL_NOTICE_VIEW_LABEL, cancelNoticeDateLabel, cancelNoticeTimeLabel, cancelNoticeView, isImportantWindowPending, shouldShowCancelNotice, type ImportantWindowState } from '../../artifacts/wodplace/components/home/cancelNoticeModel';
 import type { CancellationNotice } from '../../artifacts/wodplace/lib/cancellationNotices';
+import darkModule from '../../artifacts/wodplace/constants/darkColors';
 import { contrastRatio as ratio, contrastRatio, mixHex } from '../../artifacts/wodplace/components/home/colorMath';
 import { progressColors, progressMeasure, progressPasses } from '../../artifacts/wodplace/components/home/progressColors';
 import { levelStreakColors, levelStreakMeasure, levelStreakPasses } from '../../artifacts/wodplace/components/home/levelStreakColors';
@@ -106,6 +107,7 @@ import {
 // tsx entrega el export por defecto de un módulo sin "type" a veces envuelto en otro `default`.
 const colors = ((colorsModule as { default?: typeof colorsModule }).default ?? colorsModule) as typeof colorsModule;
 const light = colors.light;
+const darkColors = ((darkModule as { default?: typeof darkModule }).default ?? darkModule) as typeof darkModule;
 
 function luminance(hex: string): number {
   const c = [1, 3, 5]
@@ -3130,5 +3132,59 @@ describe('Ventana "Se canceló tu clase" (CancelNoticeModal.tsx y cancelNoticeMo
     assert.ok(states.includes("import type { CancellationNotice } from '@/lib/cancellationNotices';"), 'solo un import de tipo');
     // 7 avisos de ejemplo → 5 filas y "y 2 más"
     assert.equal(cancelNoticeView(many(7))!.moreLabel, 'y 2 más');
+  });
+});
+
+describe('Tarjeta de clase cancelada (components/CancelledClassCard.tsx; Perfil > Agendado > Canceladas): etiqueta solo con borde + ícono, contraste en claro y oscuro', () => {
+  const card = readFileSync(new URL('../../artifacts/wodplace/components/CancelledClassCard.tsx', import.meta.url), 'utf8');
+  const palettes = { claro: { ...light }, oscuro: { ...light, ...darkColors } } as const;
+  const code = card.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*')).join('\n');
+
+  it('diseño: nombre tachado, foreground; etiqueta SIN relleno con ícono calendario con X, borde y texto del mismo token; línea "No se descontó de tu plan."', () => {
+    assert.ok(card.includes("export const NOT_DISCOUNTED_NOTE = 'No se descontó de tu plan.';"));
+    assert.ok(code.includes("textDecorationLine: 'line-through'") && code.includes('{ color: colors.foreground }'));
+    assert.ok(code.includes('name="calendar-remove"') && code.includes('color={colors.navActiveTextSmall}'));
+    assert.ok(code.includes('borderColor: colors.navActiveTextSmall') && code.includes('borderWidth: 1.5'));
+    assert.ok(!/backgroundColor: colors\.(secondary|navActiveTextSmall|nextClassCard)/.test(code), 'la etiqueta no lleva relleno');
+    assert.ok(code.includes('{ color: colors.navActiveTextSmall }]}>{NOT_DISCOUNTED_NOTE}'));
+    assert.ok(!code.includes('mutedForeground') && !code.includes('secondaryForeground'), 'ya no usa el gris ni el violeta antiguos');
+  });
+
+  it('reglas: sin opacidad, sin colores escritos a mano, ícono decorativo con pointerEvents="none" (nunca en un Text), la tarjeta no se toca', () => {
+    assert.ok(!/opacity/i.test(code), 'opacidad en CancelledClassCard.tsx');
+    assert.deepEqual(code.match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano');
+    assert.ok(code.includes('<View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>'));
+    assert.ok(!/<Text[^>]*pointerEvents/.test(code), 'pointerEvents en un Text');
+    assert.ok(!code.includes('Pressable'), 'la tarjeta no es un botón: sin estado presionado');
+    assert.ok(code.includes('accessibilityLabel={`${item.accessibilityLabel} ${NOT_DISCOUNTED_NOTE}`}'));
+  });
+
+  for (const [modo, p] of Object.entries(palettes)) {
+    it(`MEDIDO (${modo}): texto ≥ 4,5:1 sobre la tarjeta (nombre, fecha, motivo, etiqueta y línea) y ícono y borde de la etiqueta ≥ 3:1`, () => {
+      const r2 = (n: number) => Math.round(n * 100) / 100;
+      const text: Array<[string, string]> = [
+        ['nombre, fecha y motivo (foreground)', p.foreground],
+        ['texto de la etiqueta (navActiveTextSmall)', p.navActiveTextSmall],
+        ['línea "No se descontó de tu plan." (navActiveTextSmall)', p.navActiveTextSmall],
+      ];
+      for (const [label, fg] of text) assert.ok(contrastRatio(fg, p.card) >= 4.5, `${modo}: ${label} ${r2(contrastRatio(fg, p.card))}`);
+      // El ícono y el borde de la etiqueta son del mismo token que el texto: mismo valor, mínimo 3:1.
+      assert.ok(contrastRatio(p.navActiveTextSmall, p.card) >= 3, `${modo}: ícono y borde ${r2(contrastRatio(p.navActiveTextSmall, p.card))}`);
+    });
+  }
+
+  it('valores medidos (para que un cambio de paleta no pase desapercibido)', () => {
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    assert.equal(r2(contrastRatio(palettes.claro.foreground, palettes.claro.card)), 17.61);
+    assert.equal(r2(contrastRatio(palettes.claro.navActiveTextSmall, palettes.claro.card)), 5.6);
+    assert.equal(r2(contrastRatio(palettes.oscuro.foreground, palettes.oscuro.card)), 12.98);
+    assert.equal(r2(contrastRatio(palettes.oscuro.navActiveTextSmall, palettes.oscuro.card)), 5.96);
+    // El gris de antes no llegaba en claro (por eso se cambió): 3,67:1.
+    assert.equal(r2(contrastRatio(palettes.claro.mutedForeground, palettes.claro.card)), 3.67);
+  });
+
+  it('Perfil sigue usando la tarjeta tal cual (app/profile.tsx no se toca): mismo componente y mismas propiedades', () => {
+    const profile = readFileSync(new URL('../../artifacts/wodplace/app/profile.tsx', import.meta.url), 'utf8');
+    assert.ok(profile.includes('<CancelledClassCard key={item.key} item={item} />'));
   });
 });
