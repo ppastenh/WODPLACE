@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync as readFileRaw, statSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -51,6 +51,9 @@ import {
   streakView,
 } from '../../artifacts/wodplace/components/home/levelStreakModel';
 import { prColors, prMeasure, prPasses, prWorstBackground } from '../../artifacts/wodplace/components/home/prHighlightColors';
+
+// Lee un archivo de texto con saltos de linea normalizados (\r\n -> \n): en Windows, con core.autocrlf=true, el disco trae \r\n y estas pruebas comparan texto con \n.
+const readFileSync = (path: Parameters<typeof readFileRaw>[0], encoding: 'utf8'): string => readFileRaw(path, encoding).replace(/\r\n/g, '\n');
 import {
   PR_A11Y_LABEL,
   PR_A11Y_NO_DATA,
@@ -1828,7 +1831,7 @@ describe('Fondos de foto de "Progreso mensual" y "Medallas" (decisiones (v) y (y
     for (const f of Object.values(FILES)) {
       const url = new URL(imgDir + f.name, import.meta.url);
       assert.ok(existsSync(url), f.name + ' existe');
-      const buf = readFileSync(url);
+      const buf = readFileRaw(url);
       const info = jpegInfo(buf);
       assert.deepEqual([info.w, info.h], [f.w, f.h], f.name + ' mide lo previsto (372 x alto de la tarjeta a 3x)');
       assert.ok(statSync(url).size <= 120_000, f.name + ' pesa más de 120 KB');
@@ -2464,7 +2467,7 @@ describe('Fondo con textura de "Todavía no tienes un box" (pedido 62; decisión
     assert.ok(card.includes('minHeight: 48') && card.includes('Todavía no tienes un box') && card.includes('Ingresa el código de invitación que te dio tu box para unirte y desbloquear el resto de la app.') && card.includes('Ingresar código de invitación'), 'mismos textos y botón');
   });
   it('el archivo versionado está FIJO: hash, tamaño (≤ 120 KB), medidas 1116 × 597, solo los segmentos JPEG básicos (sin EXIF, XMP, perfil ni comentarios) y NO está ignorado por git', () => {
-    const b = readFileSync(img);
+    const b = readFileRaw(img);
     assert.equal(createHash('sha256').update(b).digest('hex'), NOBOX_BACKDROP.sha256, 'el archivo cambió: hay que volver a medir');
     assert.equal(b.length, NOBOX_BACKDROP.bytes);
     assert.ok(b.length <= NOBOX_BACKDROP.maxBytes);
