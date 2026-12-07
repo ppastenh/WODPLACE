@@ -10,6 +10,7 @@
     "check:pressed-opacity": "tsx ./src/check-pressed-opacity.ts",
     "test:home-logic": "tsx --test ./src/test-home-logic.ts",
     "test:class-cancellation": "tsx --test ./src/test-class-cancellation.ts",
+    "test:coach-roster": "tsx ./src/test-coach-roster.ts",
     "test:waitlist": "tsx --test ./src/test-waitlist.ts",
     "test:waitlist-panel": "tsx ./src/test-waitlist-panel.ts",
     "test:cancelled-bookings": "tsx --test ./src/test-cancelled-bookings.ts",
