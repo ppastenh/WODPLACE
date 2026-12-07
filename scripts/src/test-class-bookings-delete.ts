@@ -1,8 +1,10 @@
 /**
- * Prueba de la migración 20261207160000_class_bookings_no_direct_delete.sql. TODO dentro de UNA transacción que SIEMPRE termina en
- * ROLLBACK. Comprueba, con la base real: antes (borrado directo posible), después (admin, coach con bookings_manage y alumno ya NO
- * pueden borrar directo; INSERT/UPDATE/SELECT igual que antes; el servidor —rol postgres— sí borra y sube a la lista; borrar una clase
- * funciona) y la reversa. Al final compara conteos y las políticas de class_bookings antes/después.
+ * Prueba de la migración 20261207160000_class_bookings_no_direct_delete.sql, que YA ESTÁ APLICADA en la base real (2026-12-07). TODO
+ * dentro de transacciones que SIEMPRE terminan en ROLLBACK. Comprueba, con la base real tal como está: el estado actual (sin política
+ * DELETE ni ALL; quedan SELECT + 2 INSERT + 2 UPDATE), que admin, coach con bookings_manage y alumno NO pueden borrar directo, que
+ * INSERT/UPDATE/SELECT siguen como estaban, que el servidor —rol postgres— sí borra y sube a la lista, que borrar una clase funciona, y
+ * (en una segunda transacción) que la reversa vuelve a las políticas ALL y que volver a aplicar la migración deja EXACTAMENTE las
+ * políticas actuales. Al final compara conteos y políticas antes/después: la prueba no deja ningún cambio.
  *   node --env-file=<env> ... test-class-bookings-delete.ts   (necesita DATABASE_URL)
  */
 import { readFileSync } from "node:fs";
@@ -45,14 +47,10 @@ async function main() {
     const exists = async (id: string) => Number((await c.query("select count(*) from public.class_bookings where id=$1", [id])).rows[0].count) === 1;
     await seed();
 
-    console.log("Antes de la migración (línea base)");
-    check("admin SÍ borra directo (hueco actual)", (await del(U.admin, "k1")) === 1);
-    await seed();
-    check("coach con bookings_manage SÍ borra directo en su clase (hueco actual)", (await del(U.coachA, "k1")) === 1);
-    await seed();
-
-    await c.query(sqlOf(MIG));
-    console.log("Después de la migración");
+    console.log("Estado actual (la migración ya está aplicada)");
+    const actuales = JSON.parse(polBefore) as { cmd: string }[];
+    check("no existe ninguna política DELETE ni ALL en class_bookings", !actuales.some((p) => p.cmd === "DELETE" || p.cmd === "ALL"), JSON.stringify(actuales.map((p) => p.cmd)));
+    check("quedan SELECT + 2 INSERT + 2 UPDATE", actuales.length === 5, String(actuales.length));
     check("admin ya NO borra directo", (await del(U.admin, "k1")) === 0 && (await exists("k1")));
     check("coach con bookings_manage ya NO borra directo (su clase)", (await del(U.coachA, "k2")) === 0 && (await exists("k2")));
     check("coach ajeno ya NO borra directo", (await del(U.coachB, "k1")) === 0 && (await exists("k1")));
@@ -105,17 +103,17 @@ async function main() {
   // la reversa y la migración se prueban en una segunda transacción corta (políticas)
   await c.query("begin");
   try {
-    await c.query(sqlOf(MIG));
-    const withMig = JSON.parse(await policies(c)) as { policyname: string; cmd: string }[];
-    check("tras la migración no existe ninguna política DELETE ni ALL", !withMig.some((p) => p.cmd === "DELETE" || p.cmd === "ALL"), JSON.stringify(withMig.map((p) => p.cmd)));
-    check("quedan SELECT + 2 INSERT + 2 UPDATE", withMig.length === 5, String(withMig.length));
     await c.query(sqlOf(REV));
-    check("la reversa deja EXACTAMENTE las políticas originales", (await policies(c)) === polBefore, "distintas");
+    const reverted = JSON.parse(await policies(c)) as { policyname: string; cmd: string }[];
+    check("la reversa vuelve a dejar las políticas ALL (admin y coach)", reverted.filter((p) => p.cmd === "ALL").length === 2, JSON.stringify(reverted.map((p) => p.cmd)));
+    check("la reversa deja SELECT + 2 ALL", reverted.length === 3, String(reverted.length));
+    await c.query(sqlOf(MIG));
+    check("volver a aplicar la migración deja EXACTAMENTE las políticas actuales", (await policies(c)) === polBefore, "distintas");
   } finally {
     await c.query("rollback");
   }
   check("datos reales sin cambios (conteos iguales)", (await counts(c)) === before);
-  check("las políticas reales no cambiaron (la migración NO está aplicada)", (await policies(c)) === polBefore);
+  check("las políticas reales no cambiaron (la prueba no deja nada)", (await policies(c)) === polBefore);
   const rest = (await c.query("select (select count(*) from public.boxes where id='cb1') + (select count(*) from auth.users where email like 'cbd-%@wodplace.test') as n")).rows[0].n;
   check("0 restos", Number(rest) === 0);
   await c.end();
