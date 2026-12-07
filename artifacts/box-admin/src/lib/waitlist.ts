@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { withRosterNames } from "@/lib/classRoster";
 import { ApiError, apiFetch } from "@/lib/apiClient";
 import { checkPlanLimit } from "@/lib/planLimit";
 import { previewRemoval, previewText, resultText, type WaitingPerson } from "@/lib/waitlistRules";
@@ -54,7 +55,7 @@ export async function loadClassQueue(boxId: string, sessionId: string): Promise<
     .eq("box_id", boxId)
     .eq("session_id", sessionId);
   if (error) throw error;
-  const rows = (data ?? []) as unknown as BookingQueryRow[];
+  const rows = await withRosterNames((data ?? []) as unknown as BookingQueryRow[], [sessionId]);
   const waiting = rows
     .filter((r) => r.status === "lista_espera")
     .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1))
