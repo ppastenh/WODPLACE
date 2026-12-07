@@ -18,6 +18,8 @@ import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { formatTimeLabel, isClassEnded } from "@/lib/time";
 import { countBookings } from "@/lib/classCancellation";
+import { promoteAfterCapacityRaise, removeAndDescribe, useRemovalPreview, waitlistErrorMessage } from "@/lib/waitlist";
+import { RemovalPreviewNote } from "@/components/admin/RemovalPreviewNote";
 import { CancelClassButton, CancelledInfo, RestoreClassButton } from "@/components/admin/ClassCancellation";
 
 // Sibling route, not nested under classes.tsx — classes.tsx (the "Clases"
@@ -40,6 +42,7 @@ type BookingRow = {
   id: string;
   status: string;
   attended: boolean | null;
+  created_at: string;
   wodplace_users: { name: string } | null;
 };
 
@@ -63,7 +66,7 @@ function ClassDetail() {
     queryKey: ["class-bookings", boxId, id],
     queryFn: async () => ((await supabase
       .from("class_bookings")
-      .select("id, status, attended, wodplace_users(name)")
+      .select("id, status, attended, created_at, wodplace_users(name)")
       .eq("box_id", boxId)
       .eq("session_id", id)).data ?? []) as unknown as BookingRow[],
   });
@@ -88,32 +91,33 @@ function ClassDetail() {
   // Admin-side cancellation, bypassing the 1-hour-before-class cutoff that
   // only exists client-side in the athlete's own app (BookingContext.tsx) —
   // for when a student asks staff to cancel because they can't do it
-  // themselves anymore. Deliberately just deletes the row: no waitlist
-  // auto-promotion/notification here (unlike POST /bookings/cancel's self-
-  // cancel path) — if a spot needs filling, staff adds someone manually via
-  // "Agregar miembro" below. classesUsedInPeriod is a live COUNT(*) over
+  // themselves anymore. Va SIEMPRE por el servidor (POST /class-sessions/:id/
+  // bookings/:bookingId/remove): él borra y sube a la siguiente persona de la
+  // lista de espera si corresponde (lista-espera, 2026-12-06); el panel ya no
+  // borra la fila directo. classesUsedInPeriod is a live COUNT(*) over
   // class_bookings (see api-server's GET /box-memberships/my-box), so
   // deleting this row alone already gives the athlete their class credit
   // back — no separate counter to touch.
   const removeBooking = useMutation({
-    mutationFn: async (bookingId: string) => {
-      const { error } = await supabase.from("class_bookings").delete().eq("box_id", boxId).eq("id", bookingId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success("Reserva eliminada");
+    mutationFn: (bookingId: string) => removeAndDescribe(boxId, id, bookingId),
+    onSuccess: (message) => {
+      toast.success(message);
       qc.invalidateQueries({ queryKey: ["class-bookings", boxId, id] });
       qc.invalidateQueries({ queryKey: ["classes-range"] });
       setToRemove(null);
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo eliminar la reserva"),
+    onError: (e) => toast.error(waitlistErrorMessage(e, "remove")),
   });
+  const removalPreview = useRemovalPreview(boxId, toRemove ? id : null, toRemove?.id ?? null);
 
   const c = cls.data;
   if (!c) return <AdminShell title="Clase" showBack backTo="/classes"><p className="p-6 text-center text-sm">Cargando...</p></AdminShell>;
 
   const inscritos = attendees.data?.filter((a) => a.status !== "lista_espera") ?? [];
-  const espera = attendees.data?.filter((a) => a.status === "lista_espera") ?? [];
+  // La lista de espera se muestra EN EL ORDEN en que subirá: la reserva más antigua primero (igual que el servidor).
+  const esperaOrdenada = (attendees.data?.filter((a) => a.status === "lista_espera") ?? []).sort((a, b) =>
+    a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1);
+  const espera = esperaOrdenada;
   const pct = c.capacity ? Math.min(100, (inscritos.length / c.capacity) * 100) : 0;
 
   const list = (tab === "asistentes" ? inscritos : espera).filter((a) =>
@@ -226,6 +230,9 @@ function ClassDetail() {
           )}
           {list.map((a) => (
             <div key={a.id} className="flex items-center gap-3 py-3">
+              {tab === "espera" && (
+                <span className="w-5 shrink-0 text-center text-xs font-bold text-muted-foreground">{esperaOrdenada.findIndex((e) => e.id === a.id) + 1}</span>
+              )}
               <Avatar name={a.wodplace_users?.name ?? "?"} size={40} />
               <p className="min-w-0 flex-1 truncate text-sm font-semibold">{a.wodplace_users?.name}</p>
               {tab === "asistentes" && canMarkAttendance && (
@@ -285,7 +292,9 @@ function ClassDetail() {
         destructive
         loading={removeBooking.isPending}
         onConfirm={() => { if (toRemove) removeBooking.mutate(toRemove.id); }}
-      />
+      >
+        <RemovalPreviewNote loading={removalPreview.isLoading} text={removalPreview.data ?? null} />
+      </ConfirmDialog>
     </AdminShell>
   );
 }
@@ -307,9 +316,20 @@ function EditClass({ classId, initial }: {
         .eq("box_id", boxId)
         .eq("id", classId);
       if (error) throw error;
+      // Cupos más altos: el servidor sube de la lista de espera a quienes quepan (mismas reglas que al quitar a alguien).
+      // Si esto falla la clase YA quedó guardada: se avisa aparte, no se deshace nada.
+      if (form.capacity > initial.capacity) {
+        try {
+          return await promoteAfterCapacityRaise(boxId, classId);
+        } catch (e) {
+          return `La clase se guardó, pero no se pudo subir gente de la lista de espera. ${waitlistErrorMessage(e, "promote")}`;
+        }
+      }
+      return null;
     },
-    onSuccess: () => {
-      toast.success("Clase actualizada");
+    onSuccess: (waitlistMessage) => {
+      toast.success(waitlistMessage ? `Clase actualizada. ${waitlistMessage}` : "Clase actualizada");
+      qc.invalidateQueries({ queryKey: ["class-bookings", boxId, classId] });
       qc.invalidateQueries({ queryKey: ["class", boxId, classId] });
       qc.invalidateQueries({ queryKey: ["classes-range"] });
       setOpen(false);

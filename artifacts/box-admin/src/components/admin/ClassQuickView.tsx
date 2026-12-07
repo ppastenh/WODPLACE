@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useBox } from "@/lib/box-context";
+import { promoteAfterCapacityRaise, waitlistErrorMessage } from "@/lib/waitlist";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -84,8 +85,8 @@ export function ClassQuickView({
   };
 
   const save = useMutation({
-    mutationFn: async () => {
-      if (!c) return;
+    mutationFn: async (): Promise<string | null> => {
+      if (!c) return null;
       const { notes, ...rest } = form;
       const { error } = await supabase
         .from("class_sessions")
@@ -93,9 +94,19 @@ export function ClassQuickView({
         .eq("box_id", boxId)
         .eq("id", c.id);
       if (error) throw error;
+      // Cupos más altos: el servidor sube de la lista de espera a quienes quepan. Si falla, la clase ya quedó guardada.
+      if (form.capacity > (c.capacity ?? 0)) {
+        try {
+          return await promoteAfterCapacityRaise(boxId, c.id);
+        } catch (e) {
+          return `La clase se guardó, pero no se pudo subir gente de la lista de espera. ${waitlistErrorMessage(e, "promote")}`;
+        }
+      }
+      return null;
     },
-    onSuccess: () => {
-      toast.success("Clase actualizada");
+    onSuccess: (waitlistMessage) => {
+      toast.success(waitlistMessage ? `Clase actualizada. ${waitlistMessage}` : "Clase actualizada");
+      qc.invalidateQueries({ queryKey: ["class-bookings"] });
       invalidate();
       onOpenChange(false);
     },
