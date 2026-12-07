@@ -59,6 +59,8 @@ const ALLOWED_AUTHENTICATED: Record<string, string> = {
   box_status: "mismo caso y misma razón que box_owner_user_id (la misma política RLS la usa).",
   class_roster:
     "chequea internamente user_is_box_admin_or_super_admin(box) o ser el coach dueño de la clase (my_coach_id), y devuelve 0 filas si no -- solo nombre, avatar y nivel de inscritos y lista de espera de las clases pedidas, sin correo, teléfono, nacimiento, plan ni pagos. Ninguna política RLS la llama. Migración 20261207 (PLAN-PERMISOS-COACH.md).",
+  class_student_emergency_contact:
+    "chequea internamente user_is_box_admin_or_super_admin(box) o ser el coach dueño de ESA clase (my_coach_id), con la clase vigente y la persona inscrita o en lista de espera de ella; si no, devuelve null. Solo nombre y teléfono del contacto de emergencia (contrato o ficha), nada más. Ninguna política RLS la llama. Migración 20261207140000 (PLAN-PERMISOS-COACH.md).",
   coach_current: "chequea internamente user_is_box_staff(c.box_id) o que el coach sea el propio llamador.",
   contract_acceptance_immutable_snapshot: "chequea internamente user_is_box_staff(box_id) o el propio llamador.",
   current_wodplace_user_id: "solo puede devolver el propio id del llamador (auth.uid()), nunca el de otra cuenta.",
