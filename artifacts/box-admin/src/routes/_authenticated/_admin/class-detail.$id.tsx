@@ -18,7 +18,8 @@ import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { formatTimeLabel, isClassEnded } from "@/lib/time";
 import { countBookings } from "@/lib/classCancellation";
-import { promoteAfterCapacityRaise, removeAndDescribe, useRemovalPreview, waitlistErrorMessage } from "@/lib/waitlist";
+import { loadWaitingPeople, promoteAfterCapacityRaise, removeAndDescribe, useRemovalPreview, waitlistErrorMessage } from "@/lib/waitlist";
+import { blockReason } from "@/lib/waitlistRules";
 import { RemovalPreviewNote } from "@/components/admin/RemovalPreviewNote";
 import { CancelClassButton, CancelledInfo, RestoreClassButton } from "@/components/admin/ClassCancellation";
 
@@ -42,6 +43,7 @@ type BookingRow = {
   id: string;
   status: string;
   attended: boolean | null;
+  user_id: string;
   created_at: string;
   wodplace_users: { name: string } | null;
 };
@@ -66,7 +68,7 @@ function ClassDetail() {
     queryKey: ["class-bookings", boxId, id],
     queryFn: async () => ((await supabase
       .from("class_bookings")
-      .select("id, status, attended, created_at, wodplace_users(name)")
+      .select("id, user_id, status, attended, created_at, wodplace_users(name)")
       .eq("box_id", boxId)
       .eq("session_id", id)).data ?? []) as unknown as BookingRow[],
   });
@@ -109,6 +111,16 @@ function ClassDetail() {
     onError: (e) => toast.error(waitlistErrorMessage(e, "remove")),
   });
   const removalPreview = useRemovalPreview(boxId, toRemove ? id : null, toRemove?.id ?? null);
+
+  // Quién de la lista NO podría subir hoy y por qué (misma regla que el servidor); se muestra bajo su nombre.
+  const waitingIds = (attendees.data ?? []).filter((a) => a.status === "lista_espera").map((a) => a.user_id).sort().join(",");
+  const waitingPeople = useQuery({
+    queryKey: ["waitlist-people", boxId, id, waitingIds],
+    enabled: waitingIds !== "",
+    staleTime: 0,
+    queryFn: () => loadWaitingPeople(boxId, (attendees.data ?? []).filter((a) => a.status === "lista_espera").map((a) => ({ bookingId: a.id, userId: a.user_id, name: a.wodplace_users?.name ?? "", createdAt: a.created_at }))),
+  });
+  const reasonOf = new Map((waitingPeople.data ?? []).map((p) => [p.userId, blockReason(p)?.short ?? null]));
 
   const c = cls.data;
   if (!c) return <AdminShell title="Clase" showBack backTo="/classes"><p className="p-6 text-center text-sm">Cargando...</p></AdminShell>;
@@ -234,7 +246,12 @@ function ClassDetail() {
                 <span className="w-5 shrink-0 text-center text-xs font-bold text-muted-foreground">{esperaOrdenada.findIndex((e) => e.id === a.id) + 1}</span>
               )}
               <Avatar name={a.wodplace_users?.name ?? "?"} size={40} />
-              <p className="min-w-0 flex-1 truncate text-sm font-semibold">{a.wodplace_users?.name}</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{a.wodplace_users?.name}</p>
+                {tab === "espera" && reasonOf.get(a.user_id) && (
+                  <p className="truncate text-xs text-muted-foreground">{reasonOf.get(a.user_id)}</p>
+                )}
+              </div>
               {tab === "asistentes" && canMarkAttendance && (
                 <div className="flex shrink-0 items-center gap-1">
                   <button

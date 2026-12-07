@@ -55,6 +55,24 @@ export function judge(p: WaitingPerson): Verdict {
   return "ok";
 }
 
+const STATUS_WORD: Record<string, { short: string; because: string }> = {
+  pausado: { short: "Membresía pausada", because: "tiene la membresía pausada" },
+  suspendido: { short: "Membresía suspendida", because: "tiene la membresía suspendida" },
+  vencido: { short: "Membresía vencida", because: "tiene la membresía vencida" },
+  bloqueado: { short: "Membresía bloqueada", because: "tiene la membresía bloqueada" },
+};
+
+/**
+ * Por qué una persona de la lista NO subiría hoy (misma regla que `judge`), o `null` si sí podría.
+ * `short` va bajo su nombre en la lista; `because` completa la frase "{nombre} {because}" en la confirmación.
+ */
+export function blockReason(p: WaitingPerson): { short: string; because: string } | null {
+  const v = judge(p);
+  if (v === "ok") return null;
+  if (v === "plan_full") return { short: "Sin clases en su plan", because: "no tiene clases en su plan" };
+  return STATUS_WORD[p.memberStatus ?? ""] ?? { short: "No está activo en el box", because: "no está activo en el box" };
+}
+
 /** Recorre la lista EN ORDEN y llena `seats` cupos; quien no cumple se salta (igual que el servidor). */
 export function fillOrder(waiting: WaitingPerson[], seats: number): { promote: WaitingPerson[]; planFull: WaitingPerson[]; inactive: WaitingPerson[] } {
   const promote: WaitingPerson[] = [];
@@ -72,7 +90,7 @@ export function fillOrder(waiting: WaitingPerson[], seats: number): { promote: W
 
 export type Preview =
   | { kind: "none" } // no hay lista de espera o quitar no libera cupo: no se dice nada de la lista
-  | { kind: "promote"; names: string[] }
+  | { kind: "promote"; names: string[]; skipped: { name: string; because: string }[] } // skipped: a quienes se pasó por encima
   | { kind: "nobody"; reason: string };
 
 const REASON_GATE: Record<Exclude<PromotionGate, "ok">, string> = {
@@ -104,7 +122,7 @@ export function previewRemoval(input: {
   if (gate !== "ok") return { kind: "nobody", reason: REASON_GATE[gate] };
   const seats = freeSeats(input.session.capacity, input.confirmedBefore - 1);
   if (seats <= 0) return { kind: "nobody", reason: "la clase sigue sin cupo (tiene más inscritos que cupos)" };
-  return summarize(fillOrder(input.waiting, seats));
+  return summarize(fillOrder(input.waiting, seats), input.waiting);
 }
 
 /** Vista previa de SUBIR el aforo de una clase: quién subirá de la lista con los cupos nuevos. */
@@ -119,11 +137,20 @@ export function previewCapacityRaise(input: {
   if (gate !== "ok") return { kind: "nobody", reason: REASON_GATE[gate] };
   const seats = freeSeats(input.session.capacity, input.confirmed);
   if (seats <= 0) return { kind: "nobody", reason: "los cupos nuevos no alcanzan para nadie más" };
-  return summarize(fillOrder(input.waiting, seats));
+  return summarize(fillOrder(input.waiting, seats), input.waiting);
 }
 
-function summarize(f: ReturnType<typeof fillOrder>): Preview {
-  if (f.promote.length > 0) return { kind: "promote", names: f.promote.map((p) => p.name) };
+function summarize(f: ReturnType<typeof fillOrder>, waiting: WaitingPerson[]): Preview {
+  const waitingIndex = new Map(waiting.map((p, i) => [p, i]));
+  if (f.promote.length > 0) {
+    // Solo se nombra a quien está ANTES de la última persona que sube (a quien está más abajo ni se le miró).
+    const lastIdx = Math.max(...f.promote.map((p) => waitingIndex.get(p) ?? 0));
+    const skipped = [...f.planFull, ...f.inactive]
+      .filter((p) => (waitingIndex.get(p) ?? 0) < lastIdx)
+      .sort((a, b) => (waitingIndex.get(a) ?? 0) - (waitingIndex.get(b) ?? 0))
+      .map((p) => ({ name: p.name, because: blockReason(p)!.because }));
+    return { kind: "promote", names: f.promote.map((p) => p.name), skipped };
+  }
   return { kind: "nobody", reason: skipReason(f.planFull.length, f.inactive.length) || "nadie de la lista cumple las condiciones" };
 }
 
@@ -136,7 +163,11 @@ export function joinNames(names: string[]): string {
 /** Texto de la vista previa para la confirmación. `null` = no agregar nada. */
 export function previewText(p: Preview): string | null {
   if (p.kind === "none") return null;
-  if (p.kind === "promote") return `Subirá ${joinNames(p.names)} de la lista de espera.`;
+  if (p.kind === "promote") {
+    const main = `Subirá ${joinNames(p.names)}.`;
+    if (p.skipped.length === 0) return main;
+    return `${main} (${p.skipped.map((s) => `${s.name} ${s.because}`).join("; ")}.)`;
+  }
   return `Nadie de la lista puede subir: ${p.reason}.`;
 }
 
