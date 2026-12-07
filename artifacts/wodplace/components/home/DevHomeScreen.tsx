@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnnouncementModal } from '@/components/AnnouncementModal';
 import { BottomNavView, NAV_ITEMS, type NavKey } from '@/components/BottomNavBar';
 import { CancelNoticeModal } from '@/components/home/CancelNoticeModal';
+import { WaitlistNoticeModal } from '@/components/home/WaitlistNoticeModal';
+import { shouldShowWaitlistNotice } from '@/components/home/waitlistNoticeModel';
 import { shouldShowCancelNotice } from '@/components/home/cancelNoticeModel';
 import { DevAvisosView } from '@/components/home/DevAvisosView';
 import { DevTodosAvisosView } from '@/components/home/DevTodosAvisosView';
@@ -389,7 +391,8 @@ function DevHomeBody() {
   );
 
   // Ventana "Se canceló tu clase" (nivel 2): con el popup importante abierto espera; al confirmar el popup, aparece. Los botones solo cierran la ventana de ejemplo (nada se marca ni se pide al servidor).
-  const closeCancel = () => setSelection((s) => ({ ...s, cancelacion: 'ninguna' }));
+  // Si la cancelación venía de "Cancelación + inscripción", al cerrarla queda solo la inscripción (la que esperaba pasa a verse).
+  const closeCancel = () => setSelection((s) => ({ ...s, cancelacion: 'ninguna', inscripcion: s.inscripcion === 'con-cancelacion' ? 'una' : s.inscripcion }));
   const cancelModal = (
     <CancelNoticeModal
       visible={shouldShowCancelNotice(state.cancelNotices.length, { pushQueueLength: state.popup ? 1 : 0, pinnedSheetOpen: false, joinBoxOpen: false, announcementsLoading: false })}
@@ -400,6 +403,21 @@ function DevHomeBody() {
         Alert.alert('Toque simulado', 'En Inicio real te llevaría a Perfil > Agendado');
       }}
       onDismiss={closeCancel}
+    />
+  );
+
+  // Ventana "Te inscribimos en una clase" (nivel 3): espera a la importante y a la de cancelación. Los botones solo cierran la de ejemplo.
+  const closeWaitlist = () => setSelection((s) => ({ ...s, inscripcion: 'ninguna' }));
+  const waitlistModal = (
+    <WaitlistNoticeModal
+      visible={shouldShowWaitlistNotice(state.waitlistNotices.length, state.cancelNotices.length, { pushQueueLength: state.popup ? 1 : 0, pinnedSheetOpen: false, joinBoxOpen: false, announcementsLoading: false })}
+      notices={state.waitlistNotices}
+      onAcknowledge={closeWaitlist}
+      onViewBookings={() => {
+        closeWaitlist();
+        Alert.alert('Toque simulado', 'En Inicio real te llevaría a Perfil > Agendado');
+      }}
+      onDismiss={closeWaitlist}
     />
   );
 
@@ -443,6 +461,7 @@ function DevHomeBody() {
       {menuNode}
       {popup}
       {cancelModal}
+      {waitlistModal}
     </View>
   );
 }

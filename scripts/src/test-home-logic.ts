@@ -32,6 +32,8 @@ import { classesNoticeTitle, planNoticeLines, planNoticeTitle } from '../../arti
 import { COPPER_TEXTURE_RAMP } from '../../artifacts/wodplace/components/home/copperSurface';
 import { CANCEL_NOTICE_ACK_LABEL, CANCEL_NOTICE_MAX_ITEMS, CANCEL_NOTICE_VIEW_LABEL, cancelNoticeDateLabel, cancelNoticeTimeLabel, cancelNoticeView, isImportantWindowPending, shouldShowCancelNotice, type ImportantWindowState } from '../../artifacts/wodplace/components/home/cancelNoticeModel';
 import type { CancellationNotice } from '../../artifacts/wodplace/lib/cancellationNotices';
+import type { WaitlistNotice } from '../../artifacts/wodplace/lib/waitlistNotices';
+import { WAITLIST_NOTICE_ACK_LABEL, WAITLIST_NOTICE_ICON, WAITLIST_NOTICE_NOTE, WAITLIST_NOTICE_TITLE_MANY, WAITLIST_NOTICE_TITLE_ONE, WAITLIST_NOTICE_VIEW_LABEL, shouldShowWaitlistNotice, waitlistNoticeView } from '../../artifacts/wodplace/components/home/waitlistNoticeModel';
 import darkModule from '../../artifacts/wodplace/constants/darkColors';
 import { contrastRatio as ratio, contrastRatio, mixHex } from '../../artifacts/wodplace/components/home/colorMath';
 import { progressColors, progressMeasure, progressPasses } from '../../artifacts/wodplace/components/home/progressColors';
@@ -3093,7 +3095,7 @@ describe('Ventana "Se canceló tu clase" (CancelNoticeModal.tsx y cancelNoticeMo
   });
 
   it('presentación: mismo estilo que AnnouncementModal (grafito, cobre, Anton/Inter, RADIUS.xl, 80 % del alto), ícono calendario con X, sin dependencias nuevas', () => {
-    assert.ok(modal.includes('name="calendar-remove"') && modal.includes("from '@expo/vector-icons'"), 'ícono calendario con X');
+    assert.ok(modal.includes("iconName = 'calendar-remove',") && modal.includes('name={iconName}') && modal.includes("from '@expo/vector-icons'"), 'ícono calendario con X (por defecto; la ventana de inscripción pasa otro)');
     assert.ok(modal.includes("const c = noBoxColors(colors.light);") && modal.includes('colors.light.nextClassCardPressed'), 'mismos colores de AnnouncementModal');
     assert.ok(modal.includes("fontFamily: 'Anton_400Regular'") && modal.includes("fontFamily: 'Inter_600SemiBold'") && modal.includes("fontFamily: 'Inter_400Regular'"));
     assert.ok(modal.includes('borderRadius: RADIUS.xl') && modal.includes('height * 0.8') && modal.includes('minHeight: 48') && modal.includes('borderRadius: 999'));
@@ -3214,5 +3216,136 @@ describe('Tarjeta de clase cancelada (components/CancelledClassCard.tsx; Perfil 
   it('Perfil sigue usando la tarjeta tal cual (app/profile.tsx no se toca): mismo componente y mismas propiedades', () => {
     const profile = readFileSync(new URL('../../artifacts/wodplace/app/profile.tsx', import.meta.url), 'utf8');
     assert.ok(profile.includes('<CancelledClassCard key={item.key} item={item} />'));
+  });
+});
+
+/** Huella (sha256 del bloque de estilos de CancelNoticeModal.tsx, sin espacios sobrantes) tomada ANTES de compartir la hoja con la ventana de inscripción: si cambia algún valor visual de la de cancelación, esta prueba falla. */
+const CANCEL_STYLE_FINGERPRINT = 'bd0984ca37b86bbbd98c3d5ffa8a40f37ce719b22a1d5aa23a361380243bc7c7';
+
+describe('Ventana "Te inscribimos en una clase" (WaitlistNoticeModal.tsx y waitlistNoticeModel.ts; lista de espera): textos, lista, orden y presentación', () => {
+  const homeF = (f: string) => readFileSync(new URL('../../artifacts/wodplace/components/home/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const appF = (f: string) => readFileSync(new URL('../../artifacts/wodplace/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const modal = homeF('WaitlistNoticeModal.tsx');
+  const cancelModal = homeF('CancelNoticeModal.tsx');
+  const notice = (n: number, over: Partial<WaitlistNotice> = {}): WaitlistNotice => ({ id: `w${n}`, sessionId: `s${n}`, className: `Clase ${n}`, date: '2026-12-15', startTime: '07:00', ...over });
+  const many = (count: number) => Array.from({ length: count }, (_, i) => notice(i + 1));
+  const free: ImportantWindowState = { pushQueueLength: 0, pinnedSheetOpen: false, joinBoxOpen: false, announcementsLoading: false };
+
+  it('título: una clase "Te inscribimos en una clase"; varias "Te inscribimos en tus clases"; sin avisos no hay vista', () => {
+    assert.equal(waitlistNoticeView([]), null);
+    assert.equal(waitlistNoticeView([notice(1)])!.title, 'Te inscribimos en una clase');
+    assert.equal(waitlistNoticeView(many(2))!.title, 'Te inscribimos en tus clases');
+    assert.equal(WAITLIST_NOTICE_TITLE_ONE, 'Te inscribimos en una clase');
+    assert.equal(WAITLIST_NOTICE_TITLE_MANY, 'Te inscribimos en tus clases');
+  });
+
+  it('texto fijo, rótulos de los botones e ícono', () => {
+    assert.equal(WAITLIST_NOTICE_NOTE, 'Se liberó un cupo y ya estás agendado. Si no puedes ir, cancela con al menos 1 hora de anticipación.');
+    assert.equal(waitlistNoticeView([notice(1)])!.note, WAITLIST_NOTICE_NOTE);
+    assert.equal(waitlistNoticeView(many(3))!.note, WAITLIST_NOTICE_NOTE);
+    assert.equal(WAITLIST_NOTICE_ACK_LABEL, 'Entendido');
+    assert.equal(WAITLIST_NOTICE_VIEW_LABEL, 'Ver mis reservas');
+    assert.equal(WAITLIST_NOTICE_ICON, 'calendar-check');
+  });
+
+  it('filas: nombre, fecha corta y hora en 24 h; sin motivo', () => {
+    const v = waitlistNoticeView([notice(1, { className: 'CrossFit', date: '2026-12-15', startTime: '06:05' }), notice(2, { date: '2026-12-16', startTime: '18:30:00' })])!;
+    assert.deepEqual(v.rows.map((r) => [r.name, r.when, r.reason]), [['CrossFit', 'mar 15 dic · 06:05', null], ['Clase 2', 'mié 16 dic · 18:30', null]]);
+  });
+
+  it('hasta 5 filas y "y N más"; los ids son TODOS (también los de "y N más")', () => {
+    assert.equal(waitlistNoticeView(many(5))!.rows.length, 5);
+    assert.equal(waitlistNoticeView(many(5))!.moreLabel, null);
+    const v = waitlistNoticeView(many(7))!;
+    assert.equal(v.rows.length, 5);
+    assert.equal(v.moreCount, 2);
+    assert.equal(v.moreLabel, 'y 2 más');
+    assert.deepEqual(v.ids, ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7']);
+  });
+
+  it('orden: importante primero, luego cancelación, luego esta; nunca dos a la vez', () => {
+    assert.equal(shouldShowWaitlistNotice(1, 0, free), true);
+    assert.equal(shouldShowWaitlistNotice(0, 0, free), false, 'sin avisos');
+    assert.equal(shouldShowWaitlistNotice(3, 0, { ...free, pushQueueLength: 1 }), false, 'aviso importante en cola');
+    assert.equal(shouldShowWaitlistNotice(3, 0, { ...free, pinnedSheetOpen: true }), false, 'hoja del aviso fijo abierta');
+    assert.equal(shouldShowWaitlistNotice(3, 0, { ...free, joinBoxOpen: true }), false, 'ventana para unirse abierta');
+    assert.equal(shouldShowWaitlistNotice(3, 0, { ...free, announcementsLoading: true }), false, 'todavía no se sabe si hay un aviso importante');
+    assert.equal(shouldShowWaitlistNotice(1, 1, free), false, 'hay una cancelación esperando: sale primero');
+    // Para todas las combinaciones, la de cancelación y esta NUNCA están visibles a la vez.
+    for (const wl of [0, 1, 4]) for (const cn of [0, 1, 4]) for (const push of [0, 1]) for (const loading of [false, true]) {
+      const important = { ...free, pushQueueLength: push, announcementsLoading: loading };
+      assert.ok(!(shouldShowCancelNotice(cn, important) && shouldShowWaitlistNotice(wl, cn, important)), `dos ventanas: wl=${wl} cn=${cn} push=${push} loading=${loading}`);
+      assert.ok(!((push > 0 || loading) && shouldShowWaitlistNotice(wl, cn, important)), 'con una ventana importante pendiente no sale');
+    }
+    // al cerrar la cancelación, la inscripción pasa a verse
+    assert.equal(shouldShowWaitlistNotice(1, 1, free), false);
+    assert.equal(shouldShowWaitlistNotice(1, 0, free), true);
+  });
+
+  it('presentación: la MISMA hoja que la de cancelación (CancelNoticeCard) con el ícono calendario con check y sus rótulos; sin estilos propios ni dependencias nuevas', () => {
+    assert.ok(modal.includes("import { CancelNoticeCard, noticeSheetStyles } from '@/components/home/CancelNoticeModal';"));
+    assert.ok(modal.includes('<CancelNoticeCard') && modal.includes('iconName={WAITLIST_NOTICE_ICON}') && modal.includes('ackLabel={WAITLIST_NOTICE_ACK_LABEL}') && modal.includes('viewLabel={WAITLIST_NOTICE_VIEW_LABEL}'));
+    assert.ok(!modal.includes('StyleSheet.create') && !modal.includes('backgroundColor') && !modal.includes('fontFamily'), 'sin estilos propios: todo viene de la hoja compartida');
+    const imports = [...modal.matchAll(/ from [']([^']+)[']/g)].map((m) => m[1]!);
+    const declared = JSON.parse(readFileSync(new URL('../../artifacts/wodplace/package.json', import.meta.url), 'utf8')) as { dependencies: Record<string, string>; devDependencies?: Record<string, string> };
+    for (const imp of imports) {
+      if (imp.startsWith('@/') || imp.startsWith('.')) continue;
+      const pkg = imp.startsWith('@') ? imp.split('/').slice(0, 2).join('/') : imp.split('/')[0]!;
+      assert.ok(pkg in declared.dependencies || pkg in (declared.devDependencies ?? {}), `dependencia no declarada: ${imp}`);
+    }
+  });
+
+  it('reglas: sin opacidad ni hex a mano, y presionado sólido, porque la hoja es la compartida', () => {
+    const code = modal.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*')).join('\n');
+    assert.ok(!/opacity/i.test(code), 'opacidad en WaitlistNoticeModal.tsx');
+    assert.deepEqual(code.match(/#[0-9A-Fa-f]{3,8}\b/g) ?? [], [], 'hex escrito a mano');
+    assert.ok(cancelModal.includes('pressed ? c.buttonPressed : c.button') && cancelModal.includes("pressed ? PRESSED_GRAPHITE : 'transparent'"));
+    assert.ok(cancelModal.includes('<View pointerEvents="none" style={[styles.iconCircle'), 'el círculo del ícono sigue siendo decorativo (pointerEvents none)');
+  });
+
+  it('cierre: el fondo y "atrás" llaman a onDismiss (sin marcar leído); los botones van por onAcknowledge / onViewBookings', () => {
+    assert.ok(modal.includes('onRequestClose={dismiss}') && modal.includes('<Pressable style={noticeSheetStyles.backdrop} onPress={dismiss}'));
+    assert.ok(modal.includes('const dismiss = () => onDismiss(view.ids);'));
+    assert.ok(modal.includes('onAcknowledge={() => onAcknowledge(view.ids)}') && modal.includes('onViewBookings={() => onViewBookings(view.ids)}'));
+    assert.ok(!/onAcknowledge\(view\.ids\)[^]*onDismiss/.test(modal.split('const dismiss')[1]!.split('return')[0]!), 'dismiss no marca leído');
+  });
+
+  it('la ventana de cancelación queda IDÉNTICA: sin props nuevas dibuja el mismo ícono, los mismos rótulos y los mismos estilos', () => {
+    assert.ok(cancelModal.includes("iconName = 'calendar-remove',") && cancelModal.includes('<MaterialCommunityIcons name={iconName} size={22} color={c.icon} />'), 'ícono calendario con X por defecto');
+    assert.ok(cancelModal.includes('ackLabel = CANCEL_NOTICE_ACK_LABEL,') && cancelModal.includes('viewLabel = CANCEL_NOTICE_VIEW_LABEL,'), 'rótulos por defecto');
+    assert.ok(cancelModal.includes('<SheetButton label={ackLabel} kind="primary" onPress={onAcknowledge} />') && cancelModal.includes('<SheetButton label={viewLabel} kind="secondary" onPress={onViewBookings} />'));
+    // La función de la ventana de cancelación no pasa props nuevas: usa los valores por defecto.
+    const cancelFn = cancelModal.split('export function CancelNoticeModal(')[1]!.split('/**')[0]!;
+    assert.ok(cancelFn.includes('<CancelNoticeCard view={view} onAcknowledge={() => onAcknowledge(view.ids)} onViewBookings={() => onViewBookings(view.ids)} />'));
+    // Los estilos de la hoja siguen siendo los mismos (huella de cada valor visual).
+    const styleBlock = cancelModal.split('const styles = StyleSheet.create({')[1]!.split('/** Estilos de la hoja')[0]!;
+    const huella = styleBlock.replace(/\s+/g, ' ').trim();
+    assert.equal(createHash('sha256').update(huella).digest('hex'), CANCEL_STYLE_FINGERPRINT);
+  });
+
+  it('Inicio: la ventana está conectada con pocas líneas y en el lugar correcto (después de la de cancelación)', () => {
+    const home = appF('app/home.tsx');
+    assert.ok(home.includes("import { useWaitlistNotices } from '@/lib/useWaitlistNotices';") && home.includes('const waitlist = useWaitlistNotices(!!hasBoxMembership);'));
+    assert.ok(home.indexOf('<CancelNoticeModal') < home.indexOf('<WaitlistNoticeModal'), 'cancelación primero en el árbol');
+    assert.ok(home.includes('visible={shouldShowWaitlistNotice(waitlist.notices.length, cancellation.notices.length, {'));
+    assert.ok(home.includes('onAcknowledge={waitlist.acknowledge}') && home.includes('onDismiss={waitlist.dismiss}'));
+    assert.ok(/waitlist\.acknowledge\(ids\);\s*router\.replace\('\/profile'\);/.test(home), '"Ver mis reservas" marca leído y va a Perfil');
+  });
+
+  it('estados de desarrollo: una clase, 7 clases y cancelación + inscripción (con la de cancelación primero)', () => {
+    const states = homeF('devHomeStates.ts');
+    const screen = homeF('DevHomeScreen.tsx');
+    assert.ok(states.includes("id: 'inscripcion',") && states.includes('Ventana "Te inscribimos en una clase"'));
+    assert.ok(states.includes("{ id: 'una', label: 'Una clase (inscripción)', apply: (d) => { d.waitlistNotices = WAITLIST_DEMO_ONE; } }"));
+    assert.ok(states.includes("{ id: 'siete', label: '7 clases (inscripción, y 2 más)', apply: (d) => { d.waitlistNotices = WAITLIST_DEMO_SEVEN; } }"));
+    assert.ok(/id: 'con-cancelacion',[^]*d.cancelNotices = CANCEL_DEMO_ONE;[^]*d.waitlistNotices = WAITLIST_DEMO_ONE;/.test(states), 'cancelación + inscripción juntas');
+    assert.ok(states.includes('WAITLIST_DEMO_SEVEN: WaitlistNotice[] = [0, 1, 2, 3, 4, 5, 6]'), '7 clases de ejemplo');
+    // la de cancelación sale primero; al cerrarla, la que esperaba pasa a verse
+    assert.ok(screen.includes("inscripcion: s.inscripcion === 'con-cancelacion' ? 'una' : s.inscripcion"));
+    assert.ok(screen.includes('shouldShowWaitlistNotice(state.waitlistNotices.length, state.cancelNotices.length,'));
+    assert.ok(screen.indexOf('{cancelModal}') < screen.indexOf('{waitlistModal}'));
+    assert.equal(shouldShowCancelNotice(1, free), true);
+    assert.equal(shouldShowWaitlistNotice(1, 1, free), false);
+    assert.equal(shouldShowWaitlistNotice(1, 0, free), true);
   });
 });

@@ -52,15 +52,33 @@ export function CancelNoticeModal({ visible, notices, onAcknowledge, onViewBooki
   );
 }
 
-/** La hoja, separada para dibujarla también dentro de una pantalla (estados de desarrollo y capturas). Sin lógica propia. */
-export function CancelNoticeCard({ view, onAcknowledge, onViewBookings }: { view: CancelNoticeView; onAcknowledge: () => void; onViewBookings: () => void }) {
+/**
+ * La hoja, separada para dibujarla también dentro de una pantalla (estados de desarrollo y capturas). Sin lógica propia.
+ * La comparte WaitlistNoticeModal ("Te inscribimos en una clase"): solo cambian el ícono y los rótulos de los botones; sin esas props se dibuja
+ * EXACTAMENTE como siempre (calendario con X, "Entendido" y "Ver mis reservas").
+ */
+export function CancelNoticeCard({
+  view,
+  onAcknowledge,
+  onViewBookings,
+  iconName = 'calendar-remove',
+  ackLabel = CANCEL_NOTICE_ACK_LABEL,
+  viewLabel = CANCEL_NOTICE_VIEW_LABEL,
+}: {
+  view: CancelNoticeView;
+  onAcknowledge: () => void;
+  onViewBookings: () => void;
+  iconName?: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  ackLabel?: string;
+  viewLabel?: string;
+}) {
   // Alto máximo en dp (80 % de la pantalla): con 5 filas el texto se desplaza dentro, los botones quedan siempre a la vista.
   const maxCardHeight = Math.round(useWindowDimensions().height * 0.8);
   return (
     <View style={[styles.card, { backgroundColor: c.background, maxHeight: maxCardHeight }]}>
       <View style={styles.header}>
         <View pointerEvents="none" style={[styles.iconCircle, { borderColor: c.circleBorder }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <MaterialCommunityIcons name="calendar-remove" size={22} color={c.icon} />
+          <MaterialCommunityIcons name={iconName} size={22} color={c.icon} />
         </View>
         <Text style={[styles.title, { color: c.primary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
           {view.title}
@@ -94,8 +112,8 @@ export function CancelNoticeCard({ view, onAcknowledge, onViewBookings }: { view
       </ScrollView>
 
       <View style={styles.actions}>
-        <SheetButton label={CANCEL_NOTICE_ACK_LABEL} kind="primary" onPress={onAcknowledge} />
-        <SheetButton label={CANCEL_NOTICE_VIEW_LABEL} kind="secondary" onPress={onViewBookings} />
+        <SheetButton label={ackLabel} kind="primary" onPress={onAcknowledge} />
+        <SheetButton label={viewLabel} kind="secondary" onPress={onViewBookings} />
       </View>
     </View>
   );
@@ -218,3 +236,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
   },
 });
+
+/** Estilos de la hoja y su fondo, compartidos con WaitlistNoticeModal (para que las dos ventanas queden idénticas). */
+export const noticeSheetStyles = styles;

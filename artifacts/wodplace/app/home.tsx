@@ -17,6 +17,8 @@ import {
 import { AnnouncementModal } from '@/components/AnnouncementModal';
 import { CancelNoticeModal } from '@/components/home/CancelNoticeModal';
 import { shouldShowCancelNotice } from '@/components/home/cancelNoticeModel';
+import { WaitlistNoticeModal } from '@/components/home/WaitlistNoticeModal';
+import { shouldShowWaitlistNotice } from '@/components/home/waitlistNoticeModel';
 import { HomeView, type HomeViewData } from '@/components/home/HomeView';
 import { streakStatusFrom } from '@/components/home/levelStreakModel';
 import { prStatusFrom } from '@/components/home/prHighlightModel';
@@ -31,6 +33,7 @@ import { getAdminNavItem, shouldShowContracts } from '@/lib/navigation';
 import { nextClassCardState } from '@/lib/nextClassCard';
 import { planProgressView } from '@/lib/planProgress';
 import { useCancellationNotices } from '@/lib/useCancellationNotices';
+import { useWaitlistNotices } from '@/lib/useWaitlistNotices';
 import { useRefetchOnFocusIfStale } from '@/lib/useRefetchOnFocusIfStale';
 import { isBirthdayToday, toDateKey, todayInChile } from '@/lib/dateUtils';
 import { hashString } from '@/constants/classSchedule';
@@ -209,6 +212,8 @@ export default function HomeScreen() {
   useRefetchOnFocusIfStale(announcementsQuery);
   // Ventana "Se canceló tu clase" (nivel 2): espera a que no haya otra ventana (ver cancelNoticeModel.ts).
   const cancellation = useCancellationNotices(!!hasBoxMembership);
+  // Ventana "Te inscribimos en una clase" (nivel 3): espera a la importante y a la de cancelación (ver waitlistNoticeModel.ts).
+  const waitlist = useWaitlistNotices(!!hasBoxMembership);
   const queueSyncedWith = useRef<unknown>(undefined);
 
   // Pending-contracts aviso: GET /contracts/acceptance's pendingSlugs is
@@ -417,6 +422,21 @@ export default function HomeScreen() {
           router.replace('/profile');
         }}
         onDismiss={cancellation.dismiss}
+      />
+      <WaitlistNoticeModal
+        visible={shouldShowWaitlistNotice(waitlist.notices.length, cancellation.notices.length, {
+          pushQueueLength: pushQueue.length,
+          pinnedSheetOpen: pinnedOpen && !!pinnedPush,
+          joinBoxOpen: joinBoxVisible,
+          announcementsLoading: !!hasBoxMembership && (announcementsQuery.isPending || announcementsQuery.data !== queueSyncedWith.current),
+        })}
+        notices={waitlist.notices}
+        onAcknowledge={waitlist.acknowledge}
+        onViewBookings={(ids) => {
+          waitlist.acknowledge(ids);
+          router.replace('/profile');
+        }}
+        onDismiss={waitlist.dismiss}
       />
     </View>
   );
