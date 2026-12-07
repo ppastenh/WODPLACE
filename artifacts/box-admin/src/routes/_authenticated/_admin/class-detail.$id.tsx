@@ -22,6 +22,7 @@ import { countBookings } from "@/lib/classCancellation";
 import { loadWaitingPeople, promoteAfterCapacityRaise, removeAndDescribe, useRemovalPreview, waitlistErrorMessage } from "@/lib/waitlist";
 import { blockReason } from "@/lib/waitlistRules";
 import { RemovalPreviewNote } from "@/components/admin/RemovalPreviewNote";
+import { EmergencyContactButton } from "@/components/admin/EmergencyContactButton";
 import { CancelClassButton, CancelledInfo, RestoreClassButton } from "@/components/admin/ClassCancellation";
 
 // Sibling route, not nested under classes.tsx — classes.tsx (the "Clases"
@@ -51,8 +52,7 @@ type BookingRow = {
 
 function ClassDetail() {
   const { id } = Route.useParams();
-  const { boxId, isAdmin, myPermissions } = useBox();
-  const canMarkAttendanceBase = isAdmin || !!myPermissions?.bookings_manage;
+  const { boxId, isAdmin, myPermissions, myCoachId } = useBox();
   const canEditClassBase = isAdmin || !!myPermissions?.classes_edit;
   const qc = useQueryClient();
   const [tab, setTab] = useState<"asistentes" | "espera">("asistentes");
@@ -126,9 +126,11 @@ function ClassDetail() {
   const c = cls.data;
   if (!c) return <AdminShell title="Clase" showBack backTo="/classes"><p className="p-6 text-center text-sm">Cargando...</p></AdminShell>;
 
+  // La lista de espera solo la ve quien administra o dicta la clase (un alumno tampoco la ve); en clases ajenas, solo los inscritos.
+  const canSeeWaitlist = isAdmin || (!!myCoachId && c.coach_id === myCoachId);
   const inscritos = attendees.data?.filter((a) => a.status !== "lista_espera") ?? [];
   // La lista de espera se muestra EN EL ORDEN en que subirá: la reserva más antigua primero (igual que el servidor).
-  const esperaOrdenada = (attendees.data?.filter((a) => a.status === "lista_espera") ?? []).sort((a, b) =>
+  const esperaOrdenada = (canSeeWaitlist ? (attendees.data?.filter((a) => a.status === "lista_espera") ?? []) : []).sort((a, b) =>
     a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1);
   const espera = esperaOrdenada;
   const pct = c.capacity ? Math.min(100, (inscritos.length / c.capacity) * 100) : 0;
@@ -146,7 +148,13 @@ function ClassDetail() {
   const terminada = c.status !== "cancelada" && isClassEnded(c.session_date, String(c.start_time), c.duration_minutes || 60);
   const cancelada = c.status === "cancelada";
   // Una clase cancelada queda de solo lectura: no se toma asistencia, no se agregan ni se quitan alumnos, no se edita.
-  const canMarkAttendance = canMarkAttendanceBase && !cancelada;
+  // Misma regla que aplica la base (políticas de class_bookings): administrador en todas las clases; un coach, solo en las SUYAS y
+  // con el permiso bookings_manage. En una clase ajena el coach ve los nombres de los inscritos pero ningún botón de gestión.
+  const isMyClass = !!myCoachId && c.coach_id === myCoachId;
+  const canManageBookings = isAdmin || (isMyClass && !!myPermissions?.bookings_manage);
+  const canMarkAttendance = canManageBookings && !cancelada;
+  // Contacto de emergencia: la base lo entrega solo a administradores y al coach DUEÑO de la clase (clase vigente); no depende de bookings_manage.
+  const canSeeEmergency = (isAdmin || isMyClass) && !cancelada;
   const canEditClass = canEditClassBase && !cancelada;
   const counts = countBookings(attendees.data);
 
@@ -216,8 +224,8 @@ function ClassDetail() {
           </div>
         )}
 
-        <div className="mt-5 grid grid-cols-2 border-b border-border/60">
-          {([["asistentes", `Asistentes (${inscritos.length})`], ["espera", `Lista de espera (${espera.length})`]] as const).map(([key, label]) => (
+        <div className={`mt-5 grid border-b border-border/60 ${canSeeWaitlist ? "grid-cols-2" : "grid-cols-1"}`}>
+          {([["asistentes", `Asistentes (${inscritos.length})`], ...(canSeeWaitlist ? [["espera", `Lista de espera (${espera.length})`]] : [])] as unknown as ReadonlyArray<readonly ["asistentes" | "espera", string]>).map(([key, label]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
@@ -253,6 +261,9 @@ function ClassDetail() {
                   <p className="truncate text-xs text-muted-foreground">{reasonOf.get(a.user_id)}</p>
                 )}
               </div>
+              {canSeeEmergency && a.wodplace_users?.name && (
+                <EmergencyContactButton sessionId={id} userId={a.user_id} personName={a.wodplace_users.name} />
+              )}
               {tab === "asistentes" && canMarkAttendance && (
                 <div className="flex shrink-0 items-center gap-1">
                   <button
@@ -295,7 +306,7 @@ function ClassDetail() {
         </div>
       </div>
 
-      {!cancelada && (
+      {!cancelada && canManageBookings && (
         <div className="fixed inset-x-0 bottom-[76px] z-30 mx-auto max-w-md px-4 pb-2">
           <AddParticipant classId={id} />
         </div>
