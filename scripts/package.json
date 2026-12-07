@@ -14,6 +14,7 @@
     "test:waitlist-panel": "tsx ./src/test-waitlist-panel.ts",
     "test:cancelled-bookings": "tsx --test ./src/test-cancelled-bookings.ts",
     "test:cancellation-notices": "tsx --test ./src/test-cancellation-notices.ts",
+    "test:waitlist-notices": "tsx --test ./src/test-waitlist-notices.ts",
     "test:admin-lock": "tsx --test ./src/test-admin-lock.ts",
     "test:theme": "tsx --test ./src/test-theme.ts",
     "test:dark-contrast": "tsx --test ./src/test-dark-contrast.ts",
