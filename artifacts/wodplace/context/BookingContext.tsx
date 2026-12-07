@@ -200,7 +200,9 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
         code === 'DAILY_LIMIT_REACHED' ||
         code === 'PLAN_LIMIT_REACHED' ||
         code === 'CONTRACTS_PENDING' ||
-        code === 'SESSION_ENDED'
+        code === 'SESSION_ENDED' ||
+        code === 'BOOKING_WINDOW_CLOSED' ||
+        code === 'PLAN_EXPIRED'
       ) {
         throw new Error(code);
       }
