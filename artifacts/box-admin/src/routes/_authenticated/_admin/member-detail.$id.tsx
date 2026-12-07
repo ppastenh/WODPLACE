@@ -18,6 +18,8 @@ import { registerPayment } from "@/lib/payments";
 import { membershipStatusLabel } from "@/lib/membershipStatus";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useUpcomingBookings, type UpcomingClass } from "@/lib/upcomingBookings";
+import { removeAndDescribe, useRemovalPreview, waitlistErrorMessage } from "@/lib/waitlist";
+import { RemovalPreviewNote } from "@/components/admin/RemovalPreviewNote";
 import { Switch } from "@/components/ui/switch";
 import { MOVEMENT_ACHIEVEMENTS } from "@/lib/movementAchievements";
 import { COMPETITION_ACHIEVEMENTS } from "@/lib/competitionAchievements";
@@ -402,22 +404,19 @@ function MemberDetail() {
   });
 
   // Same behavior as class-detail.$id.tsx's Trash2: bypasses the athlete's
-  // own 1-hour cutoff, deletes the row outright with no waitlist
-  // auto-promotion (staff adds someone manually via "Agregar miembro" there
-  // if a spot needs filling).
+  // own 1-hour cutoff. Va por el servidor, que sube a la siguiente persona de
+  // la lista de espera si corresponde (lista-espera, 2026-12-06); nunca borra directo.
   const removeBooking = useMutation({
-    mutationFn: async (bookingId: string) => {
-      const { error } = await supabase.from("class_bookings").delete().eq("box_id", boxId).eq("id", bookingId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success("Reserva eliminada");
+    mutationFn: (c: UpcomingClass) => removeAndDescribe(boxId, c.sessionId, c.bookingId),
+    onSuccess: (message) => {
+      toast.success(message);
       qc.invalidateQueries({ queryKey: ["member-upcoming-classes", boxId, id] });
       qc.invalidateQueries({ queryKey: ["classes-range"] });
       setToRemove(null);
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo eliminar la reserva"),
+    onError: (e) => toast.error(waitlistErrorMessage(e, "remove")),
   });
+  const removalPreview = useRemovalPreview(boxId, toRemove?.sessionId ?? null, toRemove?.bookingId ?? null);
 
   // Coach-assigned skill level — writes wodplace_users.rank directly (RLS:
   // box staff can update only the `rank` column, only for athletes in a box
@@ -811,8 +810,10 @@ function MemberDetail() {
         confirmLabel="Eliminar"
         destructive
         loading={removeBooking.isPending}
-        onConfirm={() => { if (toRemove) removeBooking.mutate(toRemove.bookingId); }}
-      />
+        onConfirm={() => { if (toRemove) removeBooking.mutate(toRemove); }}
+      >
+        <RemovalPreviewNote loading={removalPreview.isLoading} text={removalPreview.data ?? null} />
+      </ConfirmDialog>
       <ConfirmDialog
         open={wodResultToRemove != null}
         onOpenChange={(v) => { if (!v) setWodResultToRemove(null); }}

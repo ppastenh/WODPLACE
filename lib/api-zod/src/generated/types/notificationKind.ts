@@ -8,7 +8,8 @@
 
 /**
  * Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor
- * cuando el box cancela o reactiva una clase.
+ * cuando el box cancela o reactiva una clase; `waitlist_promoted` (te inscribimos desde la lista de espera) y
+ * `waitlist_skipped` (había un cupo pero tu plan no tiene clases) los crea al subir gente de la lista de espera.
  */
 export type NotificationKind = typeof NotificationKind[keyof typeof NotificationKind];
 
@@ -17,4 +18,6 @@ export const NotificationKind = {
   general: 'general',
   class_cancelled: 'class_cancelled',
   class_restored: 'class_restored',
+  waitlist_promoted: 'waitlist_promoted',
+  waitlist_skipped: 'waitlist_skipped',
 } as const;

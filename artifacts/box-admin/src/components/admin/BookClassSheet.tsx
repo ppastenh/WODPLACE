@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useBox } from "@/lib/box-context";
 import { checkPlanLimit } from "@/lib/planLimit";
 import { useUpcomingBookings, type UpcomingClass } from "@/lib/upcomingBookings";
+import { removeAndDescribe, useRemovalPreview, waitlistErrorMessage } from "@/lib/waitlist";
+import { RemovalPreviewNote } from "@/components/admin/RemovalPreviewNote";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -104,25 +106,23 @@ export function BookClassSheet({
     onError: (e) => toast.error(e instanceof Error ? e.message : "Error"),
   });
 
-  // Same delete-by-id behavior as class-detail.$id.tsx / member-detail's
-  // "Clases" tab — no waitlist auto-promotion. Also invalidates
+  // Same server-side removal as class-detail.$id.tsx / member-detail's
+  // "Clases" tab (sube a la lista de espera si corresponde). Also invalidates
   // bookable-classes (unlike those two) so THIS sheet's own "Ya inscrito"/
   // capacity numbers refresh immediately if the removed booking was one of
   // today's or tomorrow's sessions.
   const removeBooking = useMutation({
-    mutationFn: async (bookingId: string) => {
-      const { error } = await supabase.from("class_bookings").delete().eq("box_id", boxId).eq("id", bookingId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success("Reserva eliminada");
+    mutationFn: (c: UpcomingClass) => removeAndDescribe(boxId, c.sessionId, c.bookingId),
+    onSuccess: (message) => {
+      toast.success(message);
       qc.invalidateQueries({ queryKey: ["member-upcoming-classes", boxId, memberId] });
       qc.invalidateQueries({ queryKey: ["classes-range"] });
       qc.invalidateQueries({ queryKey: ["bookable-classes"] });
       setToRemove(null);
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "No se pudo eliminar la reserva"),
+    onError: (e) => toast.error(waitlistErrorMessage(e, "remove")),
   });
+  const removalPreview = useRemovalPreview(boxId, toRemove?.sessionId ?? null, toRemove?.bookingId ?? null);
 
   // Unlike the athlete's own POST /bookings, this writes class_bookings
   // directly and never went through that limit check — an admin CAN book a
@@ -297,8 +297,10 @@ export function BookClassSheet({
       confirmLabel="Eliminar"
       destructive
       loading={removeBooking.isPending}
-      onConfirm={() => { if (toRemove) removeBooking.mutate(toRemove.bookingId); }}
-    />
+      onConfirm={() => { if (toRemove) removeBooking.mutate(toRemove); }}
+    >
+      <RemovalPreviewNote loading={removalPreview.isLoading} text={removalPreview.data ?? null} />
+    </ConfirmDialog>
     </>
   );
 }

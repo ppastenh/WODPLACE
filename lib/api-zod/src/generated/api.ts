@@ -182,6 +182,53 @@ export const RestoreClassSessionResponse = zod.object({
 
 
 /**
+ * Solo el panel de administración la usa (reemplaza el borrado directo de la fila). Quita la reserva o el lugar en la lista
+ * de espera y, si quitó a alguien INSCRITO, sube de la lista a quienes quepan (PLAN-LISTA-ESPERA.md): en orden de llegada,
+ * saltando a quien no tiene clases en su plan (se le avisa, conserva su lugar) o no está activo en el box; nada con menos de
+ * 1 hora para empezar la clase, ni con la clase cancelada o terminada, ni con la clase sobrevendida (hasta que haya cupo real).
+ * No avisa a la persona que se quita. Mismo candado por clase que `POST /bookings`. Pueden: administrador y dueño de ESE
+ * box, super admin, y un coach solo en SU clase y con el permiso `bookings_manage`. Quitar a alguien de la lista no sube a nadie.
+ * @summary Remove a booking or waitlist spot (box staff only) and fill the freed seat from the waitlist
+ */
+export const RemoveClassBookingParams = zod.object({
+  "sessionId": zod.coerce.string(),
+  "bookingId": zod.coerce.string()
+})
+
+export const RemoveClassBookingResponse = zod.object({
+  "sessionId": zod.string(),
+  "bookingId": zod.string(),
+  "removedStatus": zod.enum(['confirmed', 'waiting']),
+  "fill": zod.object({
+  "sessionId": zod.string(),
+  "gate": zod.enum(['ok', 'cancelled', 'ended', 'too_late', 'no_seats']).describe('`ok` = se intentó llenar los cupos; `cancelled`, `ended`, `too_late` (menos de 1 hora para empezar o ya empezó) y\n`no_seats` (sin cupo real: clase llena o sobrevendida) = no se subió a nadie por esa razón.\n'),
+  "promotedUserIds": zod.array(zod.string()),
+  "skippedForPlanCount": zod.number().describe('Personas saltadas por no tener clases en su plan (se les avisó; conservan su lugar).'),
+  "skippedInactiveCount": zod.number().describe('Personas saltadas por no estar activas en el box (sin aviso; conservan su lugar).')
+})
+})
+
+
+/**
+ * Solo el panel de administración la usa, por ejemplo después de subir el aforo de una clase: llena TODOS los cupos reales
+ * libres con gente de la lista de espera, con las mismas reglas de `removeClassBooking`. No hace nada (y lo dice en `gate`) si
+ * la clase está cancelada, terminada, a menos de 1 hora de empezar o sin cupo real. Mismos permisos que `removeClassBooking`.
+ * @summary Fill the free seats of a class from its waitlist (box staff only)
+ */
+export const PromoteClassWaitlistParams = zod.object({
+  "sessionId": zod.coerce.string()
+})
+
+export const PromoteClassWaitlistResponse = zod.object({
+  "sessionId": zod.string(),
+  "gate": zod.enum(['ok', 'cancelled', 'ended', 'too_late', 'no_seats']).describe('`ok` = se intentó llenar los cupos; `cancelled`, `ended`, `too_late` (menos de 1 hora para empezar o ya empezó) y\n`no_seats` (sin cupo real: clase llena o sobrevendida) = no se subió a nadie por esa razón.\n'),
+  "promotedUserIds": zod.array(zod.string()),
+  "skippedForPlanCount": zod.number().describe('Personas saltadas por no tener clases en su plan (se les avisó; conservan su lugar).'),
+  "skippedInactiveCount": zod.number().describe('Personas saltadas por no estar activas en el box (sin aviso; conservan su lugar).')
+})
+
+
+/**
  * @summary List a user's active class bookings and waitlist entries
  */
 export const ListBookingsQueryParams = zod.object({
@@ -267,7 +314,7 @@ export const ListNotificationsResponseItem = zod.object({
   "body": zod.string(),
   "createdAt": zod.string(),
   "read": zod.boolean(),
-  "kind": zod.enum(['general', 'class_cancelled', 'class_restored']).optional().describe('Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor\ncuando el box cancela o reactiva una clase.\n'),
+  "kind": zod.enum(['general', 'class_cancelled', 'class_restored', 'waitlist_promoted', 'waitlist_skipped']).optional().describe('Tipo del aviso. `general` es todo lo de siempre; `class_cancelled` y `class_restored` los crea el servidor\ncuando el box cancela o reactiva una clase; `waitlist_promoted` (te inscribimos desde la lista de espera) y\n`waitlist_skipped` (había un cupo pero tu plan no tiene clases) los crea al subir gente de la lista de espera.\n'),
   "sessionId": zod.string().nullish().describe('La clase a la que se refiere el aviso (nula en los avisos generales).')
 })
 export const ListNotificationsResponse = zod.array(ListNotificationsResponseItem)

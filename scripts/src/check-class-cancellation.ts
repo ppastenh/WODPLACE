@@ -233,7 +233,7 @@ async function main() {
     const [b4, b5] = [await reservar("u4", "ccc-x2"), await reservar("u5", "ccc-x2")];
     check("10. control (clase normal): u4 confirmada, u5 en espera", [b4.status, b4.json.status, b5.json.status], [200, "confirmed", "waiting"]);
     const kc = await api("POST", "/bookings/cancel", jwt.u4, { sessionId: "ccc-x2", userId: wid("u4") });
-    check("10. control (clase normal): al cancelar, u5 asciende y recibe '¡Tu clase se agendó!'", [kc.status, kc.json.promotedUserId, (await sql("select title from wodplace_notifications where user_id=$1", [wid("u5")])).rows.map((x: any) => x.title)], [200, wid("u5"), ["¡Tu clase se agendó!"]]);
+    check("10. control (clase normal): al cancelar, u5 asciende y recibe 'Te inscribimos en una clase'", [kc.status, kc.json.promotedUserId, (await sql("select title from wodplace_notifications where user_id=$1", [wid("u5")])).rows.map((x: any) => x.title)], [200, wid("u5"), ["Te inscribimos en una clase"]]);
 
     // ── 10b: una reserva en clase cancelada no bloquea otra el mismo día
     // ESPERADO: u3 tiene su espera en S2 cancelada (día +5); reservar otra clase ese día responde 200 y queda confirmada.

@@ -8,7 +8,7 @@
  *   A. GET /box-memberships/my-plans: clases realizadas y reservadas del período (plan por cantidad e ilimitado), el cupo
  *      gastado, y que una reserva en lista de espera o fuera del período no cuenta;
  *   B. cancelar una reserva confirmada CON alguien en lista de espera: responde 200, la persona en espera asciende y recibe
- *      la notificación "¡Tu clase se agendó!" con el box_id de la clase;
+ *      la notificación "Te inscribimos en una clase" con el box_id de la clase;
  *   C. cancelar una reserva SIN lista de espera: responde 200, la reserva desaparece y no se crea ninguna notificación;
  *   D. aislamiento: un alumno de OTRO box no ve esas notificaciones, ni puede pedir la lista de otra cuenta;
  *   E. comentar y reaccionar a una publicación crea "Nuevo comentario" y "Nueva reacción" para su autor (con box_id);
@@ -158,9 +158,9 @@ async function main() {
     const reservas = (await sql("select user_id, status from class_bookings where session_id='cbn-cap1' order by user_id")).rows.map((x: any) => `${x.user_id}:${x.status}`);
     check("B. la reserva cancelada desaparece y a4 asciende a inscrito", reservas, ["cbn-a4:inscrito"]);
     const nA4 = (await sql("select title, box_id, read_at is null nueva from wodplace_notifications where user_id=$1", [wid("a4")])).rows;
-    check("B. a4 recibe '¡Tu clase se agendó!' con el box_id de la clase, sin leer", nA4.map((x: any) => [x.title, x.box_id === BOX_A, x.nueva]), [["¡Tu clase se agendó!", true, true]]);
+    check("B. a4 recibe 'Te inscribimos en una clase' con el box_id de la clase, sin leer", nA4.map((x: any) => [x.title, x.box_id === BOX_A, x.nueva]), [["Te inscribimos en una clase", true, true]]);
     const listaA4 = await api("GET", `/notifications?userId=${wid("a4")}`, jwt.a4);
-    check("B. la app de a4 la recibe por la API (nueva)", [listaA4.status, (listaA4.json as any[]).map((x) => [x.title, x.read])], [200, [["¡Tu clase se agendó!", false]]]);
+    check("B. la app de a4 la recibe por la API (nueva)", [listaA4.status, (listaA4.json as any[]).map((x) => [x.title, x.read])], [200, [["Te inscribimos en una clase", false]]]);
 
     // ── C. cancelar SIN lista de espera
     const total0 = (await sql("select count(*)::int n from wodplace_notifications where box_id=$1", [BOX_A])).rows[0].n;

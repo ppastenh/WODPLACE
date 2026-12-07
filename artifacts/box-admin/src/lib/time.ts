@@ -2,7 +2,7 @@
  *  independiente de la zona del navegador -- mismo patrón que
  *  wodplace/lib/dateUtils.ts: comparar dos tuplas (dateKey, minutos) es
  *  exacto, nunca hace falta un objeto Date para esto. */
-function nowInChileParts(reference: Date = new Date()): { dateKey: string; minutesOfDay: number } {
+export function nowInChileParts(reference: Date = new Date()): { dateKey: string; minutesOfDay: number } {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Santiago",
     year: "numeric",

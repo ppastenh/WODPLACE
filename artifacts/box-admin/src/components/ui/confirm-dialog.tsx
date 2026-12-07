@@ -18,6 +18,7 @@ export function ConfirmDialog({
   onConfirm,
   destructive = false,
   loading = false,
+  children,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -28,6 +29,8 @@ export function ConfirmDialog({
   onConfirm: () => void;
   destructive?: boolean;
   loading?: boolean;
+  /** Contenido extra bajo la descripción (p. ej. la vista previa de quién subirá de la lista de espera). */
+  children?: React.ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -35,6 +38,7 @@ export function ConfirmDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
+          {children}
         </DialogHeader>
         <div className="mt-2 flex gap-2">
           <Button
