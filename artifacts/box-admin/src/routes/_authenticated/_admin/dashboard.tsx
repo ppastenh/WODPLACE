@@ -3,6 +3,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { MetricCard } from "@/components/admin/MetricCard";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { withRosterNames } from "@/lib/classRoster";
 import { useBox } from "@/lib/box-context";
 import { Users, CalendarDays, DollarSign, AlertTriangle, Plus, CreditCard, Dumbbell, UserPlus, ChevronRight, Megaphone, User as UserIcon, Award, Check, X } from "lucide-react";
 import { toast } from "sonner";
@@ -186,7 +187,8 @@ function useMyClassesToday(boxId: string, coachId: string | null) {
         .in("session_id", sessions.map((s) => s.id));
 
       const bySession = new Map<string, MyClassRow["athletes"]>();
-      for (const b of (bookings ?? []) as unknown as {
+      const withNames = await withRosterNames((bookings ?? []) as unknown as { id: string; wodplace_users: { name: string; rank: string | null } | null }[], sessions.map((s) => s.id));
+      for (const b of withNames as unknown as {
         id: string;
         session_id: string;
         status: string;

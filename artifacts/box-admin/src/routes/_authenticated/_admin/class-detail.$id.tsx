@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { withRosterNames } from "@/lib/classRoster";
 import { useBox } from "@/lib/box-context";
 import { checkPlanLimit } from "@/lib/planLimit";
 import { Button } from "@/components/ui/button";
@@ -66,11 +67,11 @@ function ClassDetail() {
 
   const attendees = useQuery({
     queryKey: ["class-bookings", boxId, id],
-    queryFn: async () => ((await supabase
+    queryFn: async () => withRosterNames(((await supabase
       .from("class_bookings")
       .select("id, user_id, status, attended, created_at, wodplace_users(name)")
       .eq("box_id", boxId)
-      .eq("session_id", id)).data ?? []) as unknown as BookingRow[],
+      .eq("session_id", id)).data ?? []) as unknown as BookingRow[], [id]),
   });
 
   // Fase C: "asistencia real" -- whether the athlete actually showed up,
