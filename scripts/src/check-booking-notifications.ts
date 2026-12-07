@@ -147,7 +147,8 @@ async function main() {
     check("A. una reserva que pasa a lista de espera deja de contar (1 realizada, 2 reservadas, quedan 5)", [p1b.plan?.classesCompletedInPeriod, p1b.plan?.classesReservedInPeriod, p1b.plan?.classesRemaining], [1, 2, 5]);
 
     // ── B. cancelar CON lista de espera
-    const futura = await dia(7);
+    // hoy + 6 es el último día que se puede agendar (ventana de 7 días corridos, 2026-12-07): las clases de B y C deben caer dentro.
+    const futura = await dia(6);
     await sql("insert into class_sessions(id,box_id,name,session_date,start_time,duration_minutes,capacity,status) values('cbn-cap1',$1,'Check cupo 1',$2,'18:00',60,1,'programada'),('cbn-cap5',$1,'Check cupo 5',$2,'19:00',60,5,'programada')", [BOX_A, futura]);
     const reservar = (k: U, sid: string) => api("POST", "/bookings", jwt[k], { sessionId: sid, userId: wid(k) });
     const r3 = await reservar("a3", "cbn-cap1");

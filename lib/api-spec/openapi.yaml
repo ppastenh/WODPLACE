@@ -476,7 +476,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: The class is full and its waitlist has five people.
+          description: |
+            The booking is refused. `code` tells why: `WAITLIST_FULL` (the class is full and its waitlist has
+            five people), `DAILY_LIMIT_REACHED`, `PLAN_LIMIT_REACHED`, `CONTRACTS_PENDING`, `SESSION_ENDED`,
+            `BOOKING_WINDOW_CLOSED` (the class is beyond the 7-day window, today included, Chile time; the
+            body also carries `opensOn`) or `PLAN_EXPIRED` (the class is after the plan's `next_payment_at`; that
+            day itself still counts; the body also carries `planExpiresOn`). Self-service only: box-admin
+            writes directly and is not affected; existing bookings are never touched.
           content:
             application/json:
               schema:

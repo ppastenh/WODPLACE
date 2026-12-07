@@ -63,6 +63,8 @@ export type MyPlan = {
    *  null on the subscribed one too until a payment (or first assignment)
    *  seeds box_members.next_payment_at. */
   daysUntilRenewal: number | null;
+  /** Fecha de vencimiento del plan ("YYYY-MM-DD"; ese día aún cuenta como vigente). Solo en el plan suscrito, y null mientras no haya fecha. Opcional para tolerar un servidor anterior. */
+  nextPaymentAt?: string | null;
   /** Reservas confirmadas del período (realizadas + reservadas): lo que gasta cupo en un plan por cantidad. */
   classesUsedInPeriod: number | null;
   classesRemaining: number | null;

@@ -228,7 +228,7 @@ router.post("/social/posts", async (req: Request, res: Response) => {
   try {
     const boxId = await resolveBoxIdForAthlete(userId);
     if (!boxId) {
-      res.status(403).json({ error: "Necesitás pertenecer a un box para publicar." });
+      res.status(403).json({ error: "Necesitas pertenecer a un box para publicar." });
       return;
     }
     // Enforce image size/content limits against the ACTUAL uploaded bytes.
@@ -341,7 +341,7 @@ router.post("/social/posts/:id/comments", async (req: Request, res: Response) =>
     if (!post || post.deletedAt) { res.status(404).json({ error: "No encontrado." }); return; }
     const boxId = await resolveBoxIdForAthlete(userId);
     if (!boxId) {
-      res.status(403).json({ error: "Necesitás pertenecer a un box para comentar." });
+      res.status(403).json({ error: "Necesitas pertenecer a un box para comentar." });
       return;
     }
     const id = makeId("comment");
@@ -404,7 +404,7 @@ router.post("/social/posts/:id/reactions", async (req: Request, res: Response) =
     } else {
       const boxId = await resolveBoxIdForAthlete(userId);
       if (!boxId) {
-        res.status(403).json({ error: "Necesitás pertenecer a un box para reaccionar." });
+        res.status(403).json({ error: "Necesitas pertenecer a un box para reaccionar." });
         return;
       }
       await db.insert(socialReactionsTable).values({ id: makeId("reaction"), postId: paramString(req.params.id), userId, emoji, boxId });

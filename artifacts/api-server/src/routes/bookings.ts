@@ -17,8 +17,10 @@ import { isAnyStaff } from "../lib/boxOwnership";
 import { computePendingSlugs } from "./contracts";
 import { isContractAcceptanceEnforced } from "../lib/featureFlags";
 import { assertOwnsAccount, resolveSupabaseUser } from "../lib/supabaseAuth";
-import { isSessionEndedInChile } from "../lib/dateUtils";
-import { lockPlanOf, readPlanUsage } from "../lib/planLimit";
+import { formatClassDate } from "../lib/classCancellation";
+import { isSessionEndedInChile, todayDateKey } from "../lib/dateUtils";
+import { lockPlanOf, readPlanExpiry, readPlanUsage } from "../lib/planLimit";
+import { isAfterPlanExpiry, isBeyondBookingWindow, windowOpensOnDateKey } from "../lib/bookingWindow";
 import { planLimitReached } from "../lib/waitlist";
 import { fillFreeSeats } from "../lib/waitlistPromotion";
 
@@ -284,7 +286,7 @@ router.post("/bookings", async (req: Request, res: Response) => {
   try {
     const boxId = await resolveBoxIdForAthlete(userId);
     if (!boxId) {
-      res.status(403).json({ error: "Necesitás pertenecer a un box para agendar." });
+      res.status(403).json({ error: "Necesitas pertenecer a un box para agendar." });
       return;
     }
 
@@ -413,6 +415,17 @@ router.post("/bookings", async (req: Request, res: Response) => {
         throw new Error("DAILY_LIMIT_REACHED");
       }
 
+      // Ventana de 7 días corridos (hoy + 6, hora de Chile) y vencimiento del plan (el día de next_payment_at aún vale): solo el
+      // autoservicio del alumno pasa por aquí; el panel escribe directo y no se ve afectado. Va DESPUÉS de devolver una reserva que ya
+      // existía (esas no se tocan) y también frena entrar a la lista de espera. Ver lib/bookingWindow.ts.
+      if (isBeyondBookingWindow(sessionDate, todayDateKey())) {
+        throw new Error("BOOKING_WINDOW_CLOSED:" + sessionDate);
+      }
+      const planExpiry = await readPlanExpiry(tx, boxId, userId);
+      if (isAfterPlanExpiry(sessionDate, planExpiry)) {
+        throw new Error("PLAN_EXPIRED:" + planExpiry);
+      }
+
       // A plan's classes_per_period is a real cap, not just the informational
       // "N clases restantes" banner Home shows — same period math as
       // GET /box-memberships/my-plans (periodStart = next_payment_at -
@@ -502,6 +515,24 @@ router.post("/bookings", async (req: Request, res: Response) => {
       res.status(409).json({
         code: "DAILY_LIMIT_REACHED",
         error: "Ya tienes algo agendado hoy. Para una segunda clase el mismo día, pídeselo al administrador de tu box.",
+      });
+      return;
+    }
+    if (error instanceof Error && error.message.startsWith("BOOKING_WINDOW_CLOSED:")) {
+      const opens = windowOpensOnDateKey(error.message.slice("BOOKING_WINDOW_CLOSED:".length));
+      res.status(409).json({
+        code: "BOOKING_WINDOW_CLOSED",
+        error: `Todavía no puedes agendar esta clase: se abre el ${formatClassDate(opens)}. Puedes agendar desde hoy hasta los próximos 6 días.`,
+        opensOn: opens,
+      });
+      return;
+    }
+    if (error instanceof Error && error.message.startsWith("PLAN_EXPIRED:")) {
+      const expires = error.message.slice("PLAN_EXPIRED:".length);
+      res.status(409).json({
+        code: "PLAN_EXPIRED",
+        error: `Tu plan vence el ${formatClassDate(expires)}, antes de esta clase. Renueva tu plan para poder agendarla.`,
+        planExpiresOn: expires,
       });
       return;
     }

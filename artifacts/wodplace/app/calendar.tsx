@@ -23,7 +23,7 @@ import {
   formatWeekdayLong,
   isSameDay,
   MONTH_NAMES,
-  startOfDay,
+  todayInChile,
 } from '@/lib/dateUtils';
 import { SPACING } from '@/constants/spacing';
 import { FONT_SIZE } from '@/constants/typography';
@@ -43,7 +43,11 @@ export default function CalendarScreen() {
   const { now, getSessionsForDate, bookedDateKeys, hasAnyBookingOnDate, book, cancel, getAttendeeNames, sessionsQuery } = useBooking();
   const { unreadCount } = useNotifications();
   const pathname = usePathname();
-  const today = startOfDay(now);
+  // "Hoy" SIEMPRE en hora de Chile (no la del teléfono): la fecha de Chile como medianoche local, que es lo que usan los calendarios.
+  // `now` solo hace que se recalcule cada minuto (cambio de día a medianoche de Chile).
+  void now;
+  const chileToday = todayInChile();
+  const today = new Date(chileToday.year, chileToday.month - 1, chileToday.day);
   // Booking is limited to a 7-day rolling window (today included) — see
   // MonthCalendar/WeekCalendar's `maxDate`, which dims/disables anything past it
   // the same way past days already are.
@@ -127,6 +131,21 @@ export default function CalendarScreen() {
       // terminada ya no muestra "Agendar" (ver ClassCard) -- pero puede
       // pasar si justo terminó mientras el diálogo de confirmación estaba
       // abierto.
+      // El servidor también aplica la ventana de 7 días (hoy + 6, hora de Chile) y el vencimiento del plan (el día de la fecha aún vale).
+      if (error instanceof Error && error.message === 'BOOKING_WINDOW_CLOSED') {
+        Alert.alert(
+          'Todavía no puedes agendar esta clase',
+          'Solo puedes agendar desde hoy hasta los próximos 6 días. Esta clase se abre más cerca de su fecha.',
+        );
+        return;
+      }
+      if (error instanceof Error && error.message === 'PLAN_EXPIRED') {
+        Alert.alert(
+          'Tu plan vence antes de esta clase',
+          'Renueva tu plan con tu box para poder agendar clases después de su fecha de vencimiento.',
+        );
+        return;
+      }
       if (error instanceof Error && error.message === 'SESSION_ENDED') {
         Alert.alert('Esta clase ya terminó', 'Ya no se puede reservar.');
         return;

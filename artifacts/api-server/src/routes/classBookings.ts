@@ -47,7 +47,7 @@ function fillPayload(sessionId: string, fill: FillResult) {
     sessionId,
     gate: fill.gate === "no_session" ? ("no_seats" as const) : fill.gate,
     promotedUserIds: fill.promoted,
-    skippedForPlanCount: fill.skippedPlan.length,
+    skippedForPlanCount: fill.skippedPlan.length + fill.skippedExpired.length,
     skippedInactiveCount: fill.skippedInactive.length,
   };
 }
@@ -71,7 +71,7 @@ router.post("/class-sessions/:sessionId/bookings/:bookingId/remove", async (req:
       await tx.execute(sql`DELETE FROM public.class_bookings WHERE id = ${bookingId} AND session_id = ${sessionId} AND box_id = ${boxId}`);
       const wasConfirmed = booking.status === "inscrito";
       // Solo quitar a alguien INSCRITO libera un cupo; quitar a alguien de la lista no sube a nadie.
-      const fill: FillResult = wasConfirmed ? await fillFreeSeats(tx, sessionId) : { gate: "ok", promoted: [], skippedPlan: [], skippedInactive: [] };
+      const fill: FillResult = wasConfirmed ? await fillFreeSeats(tx, sessionId) : { gate: "ok", promoted: [], skippedPlan: [], skippedExpired: [], skippedInactive: [] };
       return {
         http: 200,
         payload: { sessionId, bookingId, removedStatus: wasConfirmed ? "confirmed" : "waiting", fill: fillPayload(sessionId, fill) },

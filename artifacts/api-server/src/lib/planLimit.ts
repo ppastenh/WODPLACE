@@ -57,3 +57,18 @@ export async function lockPlanOf(tx: Executor, userIds: string[]): Promise<void>
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"plan:" + id}))`);
   }
 }
+
+/**
+ * Fecha de vencimiento del plan de UNA persona en su box (`box_members.next_payment_at`, "YYYY-MM-DD"), o `null` si no tiene plan
+ * asignado o todavía no tiene fecha (sin vencimiento que revisar). Vale también para los planes ilimitados. Ver lib/bookingWindow.ts.
+ */
+export async function readPlanExpiry(tx: Executor, boxId: string, userId: string): Promise<string | null> {
+  const rows = await tx.execute<{ plan_id: string | null; next_payment_at: string | null }>(sql`
+    SELECT plan_id, next_payment_at::text AS next_payment_at
+    FROM public.box_members
+    WHERE box_id = ${boxId} AND user_id = ${userId}
+    LIMIT 1
+  `);
+  const r = rows.rows[0];
+  return r?.plan_id && r.next_payment_at ? r.next_payment_at.slice(0, 10) : null;
+}
