@@ -308,7 +308,7 @@ router.get("/box-memberships/my-plans", async (req: Request, res: Response) => {
     }
 
     const myMembershipRows = await db.execute<{ plan_id: string | null; next_payment_at: string | null }>(sql`
-      SELECT plan_id, next_payment_at FROM box_members WHERE box_id = ${boxId} AND user_id = ${userId} LIMIT 1
+      SELECT plan_id, next_payment_at::text AS next_payment_at FROM box_members WHERE box_id = ${boxId} AND user_id = ${userId} LIMIT 1
     `);
     const myPlanId = myMembershipRows.rows[0]?.plan_id ?? null;
     const nextPaymentAt = myMembershipRows.rows[0]?.next_payment_at ?? null;
@@ -385,6 +385,8 @@ router.get("/box-memberships/my-plans", async (req: Request, res: Response) => {
         isFeatured: r.is_featured,
         isSubscribed: r.id === myPlanId,
         daysUntilRenewal: r.id === myPlanId ? daysUntilRenewal : null,
+        // Fecha de vencimiento ("YYYY-MM-DD"; el día mismo aún vale): para "Tu plan vence el…" sin calcularla con el reloj del teléfono.
+        nextPaymentAt: r.id === myPlanId && nextPaymentAt ? String(nextPaymentAt).slice(0, 10) : null,
         classesUsedInPeriod: r.id === myPlanId ? classesUsedInPeriod : null,
         classesRemaining: r.id === myPlanId ? classesRemaining : null,
         classesCompletedInPeriod: r.id === myPlanId ? classesCompletedInPeriod : null,
@@ -799,7 +801,7 @@ router.post("/box-memberships/announcements/:id/comments", async (req: Request, 
     }
     const athleteBoxId = await resolveBoxIdForAthlete(userId);
     if (athleteBoxId !== boxId) {
-      res.status(403).json({ error: "Necesitás pertenecer a este box para comentar." });
+      res.status(403).json({ error: "Necesitas pertenecer a este box para comentar." });
       return;
     }
 
@@ -897,7 +899,7 @@ router.post("/box-memberships/announcements/:id/reactions", async (req: Request,
     } else {
       const athleteBoxId = await resolveBoxIdForAthlete(userId);
       if (athleteBoxId !== boxId) {
-        res.status(403).json({ error: "Necesitás pertenecer a este box para reaccionar." });
+        res.status(403).json({ error: "Necesitas pertenecer a este box para reaccionar." });
         return;
       }
       await db.execute(sql`

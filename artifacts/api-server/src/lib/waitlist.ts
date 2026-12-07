@@ -59,11 +59,15 @@ export function planLimitReached(plan: PlanUsage): boolean {
   return plan !== null && plan.used >= plan.cap;
 }
 
-export type CandidateVerdict = "ok" | "inactive" | "plan_full";
+export type CandidateVerdict = "ok" | "inactive" | "plan_full" | "plan_expired";
 
-/** Veredicto de una persona de la lista: no activa en el box se salta sin aviso; sin clases en el plan se salta con aviso. */
-export function judgeCandidate(input: { memberStatus: string | null; plan: PlanUsage }): CandidateVerdict {
+/**
+ * Veredicto de una persona de la lista: no activa en el box se salta sin aviso; con el plan vencido antes de la clase
+ * (`planExpired`, ver lib/bookingWindow.ts: el día de next_payment_at aún vale) o sin clases en el plan se salta con aviso.
+ */
+export function judgeCandidate(input: { memberStatus: string | null; plan: PlanUsage; planExpired?: boolean }): CandidateVerdict {
   if (input.memberStatus !== MEMBER_ACTIVE_STATUS) return "inactive";
+  if (input.planExpired) return "plan_expired";
   if (planLimitReached(input.plan)) return "plan_full";
   return "ok";
 }
@@ -78,18 +82,20 @@ export function planFill(
   ordered: Candidate[],
   verdicts: CandidateVerdict[],
   seats: number,
-): { promote: Candidate[]; skippedPlan: Candidate[]; skippedInactive: Candidate[] } {
+): { promote: Candidate[]; skippedPlan: Candidate[]; skippedExpired: Candidate[]; skippedInactive: Candidate[] } {
   const promote: Candidate[] = [];
   const skippedPlan: Candidate[] = [];
+  const skippedExpired: Candidate[] = [];
   const skippedInactive: Candidate[] = [];
   for (let i = 0; i < ordered.length && promote.length < seats; i++) {
     const c = ordered[i]!;
     const v = verdicts[i];
     if (v === "ok") promote.push(c);
     else if (v === "plan_full") skippedPlan.push(c);
+    else if (v === "plan_expired") skippedExpired.push(c);
     else skippedInactive.push(c);
   }
-  return { promote, skippedPlan, skippedInactive };
+  return { promote, skippedPlan, skippedExpired, skippedInactive };
 }
 
 export type Notice = { title: string; body: string };
@@ -112,5 +118,14 @@ export function buildSkippedNotice(s: SessionForText): Notice {
   return {
     title: "Había un cupo, pero tu plan no tiene clases",
     body: `Se liberó un cupo en ${classLabel(s.name)} del ${when(s)}, pero ya usaste todas las clases de tu plan en este período, así que pasamos al siguiente. Sigues en la lista de espera.`,
+  };
+}
+
+/** Aviso a quien se saltó porque su plan vence antes de la clase (decisión de Pía, 2026-12-07; mismo trato que "sin clases en su plan"). */
+export function buildExpiredNotice(s: SessionForText, expiresOn: string | null): Notice {
+  const hasta = expiresOn ? ` el ${formatClassDate(expiresOn)}` : "";
+  return {
+    title: "Había un cupo, pero tu plan vence antes",
+    body: `Se liberó un cupo en ${classLabel(s.name)} del ${when(s)}, pero tu plan vence${hasta}, antes de esa clase, así que pasamos al siguiente. Renueva tu plan para poder entrar. Sigues en la lista de espera.`,
   };
 }

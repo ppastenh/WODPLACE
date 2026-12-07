@@ -145,8 +145,8 @@ async function main() {
     await sql("update box_members set plan_id='ccc-planU', next_payment_at=$1 where box_id=$2 and user_id=$3", [finPeriodo, BOX, wid("u2")]);
     await sql("update box_members set plan_id='ccc-plan1', next_payment_at=$1 where box_id=$2 and user_id=$3", [finPeriodo, BOX, wid("u6")]);
 
-    // Clases de los puntos 4 a 8: S3 pasada (hace 3 días, ya realizada), S1 (+2), S2 (+5), S4 (+8). u1 (plan 8) y u2 (ilimitado) en las cuatro.
-    const sesiones: Array<[string, number]> = [["ccc-s3", -3], ["ccc-s1", 2], ["ccc-s2", 5], ["ccc-s4", 8]];
+    // Clases de los puntos 4 a 8: S3 pasada (hace 3 días, ya realizada), S1 (+2), S2 (+5), S4 (+6). u1 (plan 8) y u2 (ilimitado) en las cuatro.
+    const sesiones: Array<[string, number]> = [["ccc-s3", -3], ["ccc-s1", 2], ["ccc-s2", 5], ["ccc-s4", 6]];
     for (const [id, off] of sesiones) {
       await sql("insert into class_sessions(id,box_id,name,session_date,start_time,duration_minutes,capacity,status) values($1,$2,$3,$4,'07:00',60,10,'programada')", [id, BOX, `Check ${id}`, await dia(off)]);
       for (const k of ["u1", "u2"] as U[]) await sql("insert into class_bookings(id,session_id,user_id,status,box_id) values($1,$2,$3,'inscrito',$4)", [`ccc-b-${k}-${id}`, id, wid(k), BOX]);
@@ -218,11 +218,11 @@ async function main() {
     // ── 10: cancelar la reserva propia en una clase cancelada no sube a nadie
     // ESPERADO: clase cancelada (cupo 1): u4 confirmada, u5 en espera. u4 cancela -> 200, estado "cancelled", promotedUserId null,
     //   u5 sigue en lista_espera y no se crea ninguna notificación. Control: clase normal igual -> u5 asciende y recibe la notificación.
-    const futura = await dia(9);
+    const futura = await dia(5); // dentro de la ventana de agendamiento (hoy..hoy+6)
     await sql("insert into class_sessions(id,box_id,name,session_date,start_time,duration_minutes,capacity,status) values('ccc-x1',$1,'Check cupo 1 cancelada',$2,'18:00',60,1,'programada'),('ccc-x2',$1,'Check cupo 1 normal',$2,'19:00',60,1,'programada')", [BOX, futura]);
     const reservar = (k: U, sid: string) => api("POST", "/bookings", jwt[k], { sessionId: sid, userId: wid(k) });
     // u4 y u5 no pueden reservar dos clases el mismo día (tope diario): la clase normal va otro día
-    await sql("update class_sessions set session_date=$1 where id='ccc-x2'", [await dia(10)]);
+    await sql("update class_sessions set session_date=$1 where id='ccc-x2'", [await dia(6)]);
     const [a4, a5] = [await reservar("u4", "ccc-x1"), await reservar("u5", "ccc-x1")];
     check("10. preparación: u4 confirmada y u5 en lista de espera", [a4.json.status, a5.json.status], ["confirmed", "waiting"]);
     await sql("update class_sessions set status='cancelada' where id='ccc-x1'");
