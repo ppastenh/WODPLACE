@@ -133,6 +133,13 @@ Para cada pantalla, el método de Inicio: **un cambio a la vez, primero en una p
 5. **Orden**: ¿confirmas Agenda → Perfil → Comunidad → Plan/Medallas → Progreso → resto → Datos personales/Contratos?
 6. **Aprobaciones sensibles**: cuando llegue el momento, `DESIGN_SENSITIVE_OK` para `calendar.tsx` y sus dos modales, `profile.tsx`, y más adelante `personal-data.tsx`, `active-contracts.tsx`, `PhoneModal.tsx`, `BirthdateModal.tsx`.
 
+## 9-bis. Decisiones de Pía (2026-12-07), ya respondidas
+
+- **(1) Acento:** el violeta `#4B3CF5` pasa a **cobre en todas las pantallas** (cambio explícito autorizado sobre la regla de "claro idéntico"; lo que congela `test:theme` se actualiza junto con ese cambio, a propósito).
+- **(2) Cabecera:** todas las pantallas internas llevan la **cabecera de carbón**, igual que Inicio.
+- **(3) Horas:** todas las horas se muestran en **formato 24 h** ("07:00", "19:30"), sin AM/PM, en toda la app. Es solo cómo se dibujan; "hoy" sigue en hora de Chile.
+- **Sin responder todavía:** preguntas 3 (Fondo), 4 (Progreso), 5 (Orden) y 6 (Aprobaciones sensibles) de la sección 9. No se empieza ninguna pantalla hasta que Pía lo indique.
+
 ## 10. Hallazgos que NO son de diseño (para el chat de seguridad/código)
 
 - **Hooks en `community.tsx`**: `/community` abierto directo se cae con "Rendered more hooks than during the previous render" (confirmado por la consola del navegador). Puede ocurrir también en teléfono al volver a abrir la app en esa pantalla. Revisar antes de dividir el archivo.
