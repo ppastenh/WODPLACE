@@ -77,6 +77,7 @@ export function PostsGrid({
   onSelectPost,
   emptyTitle = 'Sin publicaciones aún',
   emptyText = 'Comparte algo en la Comunidad para verlo aquí.',
+  emptyColors,
 }: {
   posts: SocialPost[];
   isLoading: boolean;
@@ -86,6 +87,8 @@ export function PostsGrid({
   onSelectPost: (post: SocialPost) => void;
   emptyTitle?: string;
   emptyText?: string;
+  /** Colores del estado vacío (ícono, título y texto). Sin esto se ven como siempre; Perfil los pasa con contraste sobre la crema. */
+  emptyColors?: { icon: string; title: string; text: string };
 }) {
   const colors = useColors();
   return (
@@ -108,9 +111,9 @@ export function PostsGrid({
           <ActivityIndicator color={colors.navActive} style={{ margin: 40 }} />
         ) : (
           <View style={styles.emptyState}>
-            <Feather name="image" size={26} color={colors.mutedForeground} />
-            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{emptyTitle}</Text>
-            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>{emptyText}</Text>
+            <Feather name="image" size={26} color={emptyColors?.icon ?? colors.mutedForeground} />
+            <Text style={[styles.emptyTitle, { color: emptyColors?.title ?? colors.foreground }]}>{emptyTitle}</Text>
+            <Text style={[styles.emptyText, { color: emptyColors?.text ?? colors.mutedForeground }]}>{emptyText}</Text>
           </View>
         )
       }

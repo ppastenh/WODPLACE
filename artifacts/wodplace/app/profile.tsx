@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,9 +12,12 @@ import { Feather } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as FileSystem from 'expo-file-system/legacy';
-import { AppHeader } from '@/components/AppHeader';
+import { ScreenFrame } from '@/components/ScreenFrame';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { ProfileTop } from '@/components/profile/ProfileTop';
+import { profileTopPalette } from '@/components/profile/profileColors';
+import { useAgendaColors } from '@/components/agenda/useAgendaColors';
 import { Avatar } from '@/components/Avatar';
-import { AppButton } from '@/components/AppButton';
 import { PostsGrid, PostDetailModal } from '@/components/PostsGrid';
 import { EditPhraseModal } from '@/components/EditPhraseModal';
 import { SideDrawer, DrawerNavItem } from '@/components/SideDrawer';
@@ -52,6 +54,8 @@ const NAV_ITEMS: Omit<DrawerNavItem, 'badge'>[] = [
 
 export default function ProfileScreen() {
   const colors = useColors();
+  const a = useAgendaColors();
+  const top = profileTopPalette(colors);
   const { user, adminStatus, hasBoxMembership, updateProfile, logout } = useAuth();
   const { now, getUpcomingBooked, getAttendeeNames, cancel } = useBooking();
   const { unreadCount } = useNotifications();
@@ -164,178 +168,104 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <AppHeader showBell onMenu={() => setDrawerVisible(true)} menuOpen={drawerVisible} />
-
-      {/* ── Profile top — always rendered, never unmounts ── */}
-      <View style={[styles.profileTopSection, { backgroundColor: colors.background }]}>
-        <View style={styles.profileRow}>
-          <View>
-            <Avatar uri={user.avatarUri} onChange={handleAvatarChange} />
-            {avatarUploading && (
-              <View style={styles.avatarUploadingOverlay} pointerEvents="none">
-                <ActivityIndicator color="#fff" />
-              </View>
-            )}
-          </View>
-          <View style={styles.profileInfo}>
-            <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
-              {user.name}
-            </Text>
-            <Pressable onPress={() => setPhraseVisible(true)} style={styles.phraseRow} hitSlop={6}>
-              <Text
-                style={[
-                  styles.phrase,
-                  { color: colors.mutedForeground },
-                  !user.phrase && styles.phrasePlaceholder,
-                ]}
-                numberOfLines={1}
-              >
-                {user.phrase ? `"${user.phrase}"` : '"Inserte texto"'}
-              </Text>
-              <Feather name="edit-2" size={12} color={colors.mutedForeground} />
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.badgeRow}>
-          {user.status === 'active' ? (
-            <View style={[styles.statusBadge, { backgroundColor: colors.success }]}>
-              <View style={[styles.statusDot, { backgroundColor: colors.successForeground }]} />
-              <Text style={[styles.statusText, { color: colors.successForeground }]}>Cuenta Activa</Text>
-            </View>
-          ) : (
-            // Soft, not alarming — this isn't an error state, just a nudge
-            // to go finish Contratos Activos.
-            <View style={[styles.statusBadge, { backgroundColor: 'rgba(224, 82, 74, 0.15)' }]}>
-              <View style={[styles.statusDot, { backgroundColor: colors.destructiveAccent }]} />
-              <Text style={[styles.statusText, { color: colors.destructiveAccent }]}>Cuenta no activa</Text>
-            </View>
-          )}
-          <View style={[styles.rankBadge, { backgroundColor: colors.secondary }]}>
-            <Text style={[styles.rankText, { color: colors.secondaryForeground }]}>
-              {SKILL_LEVEL_LABELS[user.rank] ?? user.rank}
-            </Text>
-          </View>
-        </View>
-
-        <AppButton
-          label="Agenda Ahora"
-          variant="dark"
-          fullWidth
-          onPress={() => router.push('/calendar')}
-          style={styles.scheduleButton}
-          icon={<Feather name="calendar" size={18} color={colors.authText} />}
-        />
-
-        {ThemeSwitch ? <ThemeSwitch /> : null}
-
-        {/* Tab bar */}
-        <View style={[styles.tabBar, { borderBottomColor: colors.navBorder }]}>
-          <Pressable
-            onPress={() => setActiveTab('agendado')}
-            style={[
-              styles.tab,
-              activeTab === 'agendado' && {
-                borderBottomColor: colors.navActive,
-                borderBottomWidth: 2,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                { color: activeTab === 'agendado' ? colors.navActive : colors.navInactive },
-              ]}
-            >
-              Agendado
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setActiveTab('posts')}
-            style={[
-              styles.tab,
-              activeTab === 'posts' && {
-                borderBottomColor: colors.navActive,
-                borderBottomWidth: 2,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                { color: activeTab === 'posts' ? colors.navActive : colors.navInactive },
-              ]}
-            >
-              Mis publicaciones
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {/* ── Tab content (scrollable, below the fixed ProfileTop) ── */}
-      {activeTab === 'agendado' ? (
-        <ScrollView
-          contentContainerStyle={styles.agendadoContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {bookedSessions.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Feather name="calendar" size={26} color={colors.mutedForeground} />
-              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-                Aún no tienes clases agendadas
-              </Text>
-              <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-                Toca "Agenda Ahora" para reservar tu próximo WOD.
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.list}>
-              {bookedSessions.map((session) => (
-                <ClassCard
-                  key={session.id}
-                  session={session}
-                  now={now}
-                  showDayLabel
-                  onPressAttendees={() => setAttendeesSession(session)}
-                  actionSlot={
-                    <AgendadoBadge
-                      canCancel={session.canCancel}
-                      active={cancelSession?.id === session.id}
-                      onRequestCancel={() => setCancelSession(session)}
-                    />
-                  }
+    <View style={styles.container}>
+      <ScreenFrame showBell onMenu={() => setDrawerVisible(true)} menuOpen={drawerVisible}>
+        {/* ── Parte de arriba — siempre dibujada, nunca se desmonta ── */}
+        <View style={styles.profileTopSection}>
+          <ProfileTop
+            avatar={
+              <View>
+                <Avatar
+                  uri={user.avatarUri}
+                  onChange={handleAvatarChange}
+                  cameraColors={{ background: top.cameraBg, icon: top.cameraIcon, border: top.cameraBorder }}
                 />
-              ))}
-            </View>
-          )}
+                {avatarUploading && (
+                  <View style={styles.avatarUploadingOverlay} pointerEvents="none">
+                    <ActivityIndicator color="#fff" />
+                  </View>
+                )}
+              </View>
+            }
+            name={user.name}
+            phrase={user.phrase}
+            status={user.status}
+            rank={user.rank}
+            onEditPhrase={() => setPhraseVisible(true)}
+          />
 
-          {cancelledClasses.length > 0 ? (
-            <View style={styles.cancelledSection}>
-              <Text accessibilityRole="header" style={[styles.cancelledTitle, { color: colors.foreground }]}>
-                Canceladas
-              </Text>
+          {ThemeSwitch ? <ThemeSwitch /> : null}
+
+          <SegmentedControl
+            options={[
+              { key: 'agendado', label: 'Agendado' },
+              { key: 'posts', label: 'Mis publicaciones' },
+            ]}
+            value={activeTab}
+            onChange={(key) => setActiveTab(key as 'agendado' | 'posts')}
+          />
+        </View>
+
+        {/* ── Contenido de la pestaña (con scroll, bajo la parte de arriba fija) ── */}
+        {activeTab === 'agendado' ? (
+          <ScrollView contentContainerStyle={styles.agendadoContent} showsVerticalScrollIndicator={false}>
+            {bookedSessions.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Feather name="calendar" size={26} color={a.surfaceTextMuted} />
+                <Text style={[styles.emptyTitle, { color: a.surfaceText }]}>Aún no tienes clases agendadas</Text>
+                <Text style={[styles.emptyText, { color: a.surfaceTextMuted }]}>
+                  Reserva tu próximo WOD desde Agenda, en el menú de abajo.
+                </Text>
+              </View>
+            ) : (
               <View style={styles.list}>
-                {cancelledClasses.map((item) => (
-                  <CancelledClassCard key={item.key} item={item} />
+                {bookedSessions.map((session) => (
+                  <ClassCard
+                    key={session.id}
+                    session={session}
+                    now={now}
+                    showDayLabel
+                    onPressAttendees={() => setAttendeesSession(session)}
+                    actionSlot={
+                      <AgendadoBadge
+                        canCancel={session.canCancel}
+                        active={cancelSession?.id === session.id}
+                        onRequestCancel={() => setCancelSession(session)}
+                      />
+                    }
+                  />
                 ))}
               </View>
-            </View>
-          ) : null}
-        </ScrollView>
-      ) : (
-        <PostsGrid
-          posts={myPosts}
-          isLoading={postsLoading}
-          isFetchingNextPage={postsLoadingMore}
-          hasMore={postsHasMore}
-          onFetchNextPage={fetchMorePosts}
-          onSelectPost={(post) => {
-            setSelectedPost(post);
-            setPostDetailVisible(true);
-          }}
-        />
-      )}
+            )}
+
+            {cancelledClasses.length > 0 ? (
+              <View style={styles.cancelledSection}>
+                <Text accessibilityRole="header" style={[styles.cancelledTitle, { color: a.surfaceText }]}>
+                  Canceladas
+                </Text>
+                <View style={styles.list}>
+                  {cancelledClasses.map((item) => (
+                    <CancelledClassCard key={item.key} item={item} />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </ScrollView>
+        ) : (
+          <PostsGrid
+            posts={myPosts}
+            isLoading={postsLoading}
+            isFetchingNextPage={postsLoadingMore}
+            hasMore={postsHasMore}
+            onFetchNextPage={fetchMorePosts}
+            emptyColors={{ icon: a.surfaceTextMuted, title: a.surfaceText, text: a.surfaceTextMuted }}
+            onSelectPost={(post) => {
+              setSelectedPost(post);
+              setPostDetailVisible(true);
+            }}
+          />
+        )}
+      </ScreenFrame>
 
       <CancelConfirmModal
         visible={!!cancelSession}
@@ -381,13 +311,8 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
 
-  // Profile top — fixed, outside scroll containers
-  profileTopSection: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 0,
-  },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
+  // Parte de arriba: fija, fuera de los contenedores con scroll
+  profileTopSection: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12, gap: 16 },
   avatarUploadingOverlay: {
     position: 'absolute',
     top: 0,
@@ -399,49 +324,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  profileInfo: { flex: 1, gap: 6 },
-  name: { fontSize: 19, fontFamily: 'Inter_700Bold' },
-  phraseRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  phrase: { fontSize: 14, fontFamily: 'Inter_400Regular', fontStyle: 'italic' },
-  phrasePlaceholder: { opacity: 0.7 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 999,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-  },
-  statusDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: '#FFFFFF' },
-  statusText: { color: '#FFFFFF', fontSize: 12, fontFamily: 'Inter_600SemiBold' },
-  rankBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 999,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-  },
-  rankText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
-  scheduleButton: { marginTop: 24, marginBottom: 6 },
 
-  // Tabs
-  tabBar: {
-    flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    marginTop: 4,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 13,
-    alignItems: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabText: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
-
-  // Agendado tab
+  // Pestaña Agendado
   agendadoContent: { paddingHorizontal: 20, paddingBottom: 110, paddingTop: 8 },
   list: { gap: 12 },
   cancelledSection: { marginTop: 24, gap: 12 },

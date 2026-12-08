@@ -96,11 +96,11 @@ export function ClassCard({
           ]}
         >
           <Text style={[styles.footerText, { color: secondary }]}>
-            Quedan{' '}
+            {session.remaining === 1 ? 'Queda' : 'Quedan'}{' '}
             <Text style={{ color: accent, fontFamily: 'Inter_700Bold' }}>
               {session.remaining}
             </Text>{' '}
-            cupos
+            {session.remaining === 1 ? 'cupo' : 'cupos'}
           </Text>
           <Feather name="users" size={13} color={accent} />
         </Pressable>

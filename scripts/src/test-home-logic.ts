@@ -3558,3 +3558,72 @@ describe('useMyPlans: misma consulta que Inicio', () => {
     assert.ok(readFileSync(new URL('../../artifacts/wodplace/app/calendar.tsx', import.meta.url), 'utf8').includes('useMyPlans(user?.id)'));
   });
 });
+
+// ── Perfil v1: parte de arriba (tarjeta de grafito, opción B elegida) ──
+import { accountStatusLabel, profileTopPalette } from '../../artifacts/wodplace/components/profile/profileColors';
+import { levelStreakColors } from '../../artifacts/wodplace/components/home/levelStreakColors';
+
+describe('Perfil v1: colores, contraste y estructura de la parte de arriba', () => {
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const TEXT = 4.5;
+  const NONTEXT = 3;
+  const medidas: string[] = [];
+  const check = (name: string, fg: string, bg: string, min: number) => {
+    const r = contrastRatio(fg, bg);
+    medidas.push(`${r.toFixed(2).padStart(6)}:1  (mín ${min})  ${name}`);
+    assert.ok(r >= min, `${name}: ${r.toFixed(2)}:1 < ${min}:1`);
+  };
+
+  it('tarjeta de grafito: texto ≥ 4,5:1 y puntos, cámara y etiqueta ≥ 3:1', () => {
+    const p = profileTopPalette(light);
+    check('nombre', p.text, p.surface, TEXT);
+    check('frase y su lápiz (también "Inserte texto")', p.textMuted, p.surface, TEXT);
+    check('"Cuenta Activa" / "Cuenta no activa" (texto)', p.text, p.surface, TEXT);
+    check('punto de cuenta activa', p.dotActive, p.surface, NONTEXT);
+    check('punto de cuenta no activa', p.dotInactive, p.surface, NONTEXT);
+    check('ícono de la cámara sobre el cobre', p.cameraIcon, p.cameraBg, NONTEXT);
+    check('círculo de cobre de la cámara contra su borde', p.cameraBg, p.cameraBorder, NONTEXT);
+    const c = levelStreakColors(light);
+    check('rango (crema) sobre la etiqueta', c.primary, p.tagBackground, TEXT);
+    check('"Tu nivel" (gris cálido) sobre la etiqueta', c.secondary, p.tagBackground, TEXT);
+    check('escudo de cobre sobre la etiqueta', c.icon, c.badgeFill, NONTEXT);
+    check('borde de la etiqueta (cobre oscuro) contra el fondo de la etiqueta', c.detail, p.tagBackground, NONTEXT);
+    assert.ok(!/rgba|opacity/.test(JSON.stringify(p)));
+  });
+
+  it('estado de la cuenta: sin verde, con texto propio', () => {
+    assert.deepEqual(accountStatusLabel('active'), { active: true, label: 'Cuenta Activa' });
+    assert.deepEqual(accountStatusLabel('pending'), { active: false, label: 'Cuenta no activa' });
+    assert.deepEqual(accountStatusLabel(undefined), { active: false, label: 'Cuenta no activa' });
+    const top = src('components/profile/ProfileTop.tsx');
+    assert.ok(!/success|#[0-9A-Fa-f]{3,8}\b/.test(top), 'sin verde ni hex a mano');
+  });
+
+  it('estructura: UN solo diseño (sin variantes ni interruptores), sin "Agenda Ahora"; no cambia foto, frase, reservas ni publicaciones', () => {
+    assert.ok(!existsSync(new URL('../../artifacts/wodplace/components/profile/profileVariant.ts', import.meta.url)), 'sin interruptor de variante');
+    const profile = src('app/profile.tsx');
+    const top = src('components/profile/ProfileTop.tsx');
+    for (const t of [profile, top, src('components/profile/profileColors.ts')]) {
+      assert.ok(!/Agenda Ahora|PROFILE_TOP_VARIANT|PROFILE_SHOW_SCHEDULE_BUTTON|showScheduleButton|onSchedule|variant=/.test(t), 'sin restos de la opción A ni del botón');
+    }
+    for (const s of ['uploadAvatarImage(user.id, localUri, mime, nativeUploader)', 'updateProfile({ avatarUri: remoteUrl })', 'onSave={(value) => updateProfile({ phrase: value })}', 'getUpcomingBooked(10)', 'selectCancelledClasses(bookingsQuery.data', 'useMyPosts(user?.id', '<CancelledClassCard key={item.key} item={item} />', "'Agendado'", "'Mis publicaciones'", '<SegmentedControl', '{ThemeSwitch ? <ThemeSwitch /> : null}']) {
+      assert.ok(profile.includes(s), `falta: ${s}`);
+    }
+    assert.ok(!profile.includes('AppHeader') && !/colors\.(primary|secondary|secondaryForeground|primaryForeground|success)\b/.test(profile), 'sin violeta ni verde');
+    for (const f of ['app/profile.tsx', 'components/profile/ProfileTop.tsx', 'components/profile/LevelTag.tsx']) assert.ok(!/\bopacity\s*:/.test(src(f)), `${f}: sin opacity`);
+    assert.ok(src('components/profile/LevelTag.tsx').includes('pointerEvents="none"'), 'el escudo es decorativo');
+    assert.ok(src('components/Avatar.tsx').includes('cameraColors?.background ?? colors.primary'), 'sin cameraColors la cámara se ve como siempre (otras pantallas)');
+  });
+
+  it('cupos en singular: "Queda 1 cupo" y "Quedan N cupos" (Perfil y Agenda usan la misma tarjeta)', () => {
+    const card = src('components/ClassCard.tsx');
+    assert.ok(card.includes("{session.remaining === 1 ? 'Queda' : 'Quedan'}"), 'verbo en singular con 1');
+    assert.ok(card.includes("{session.remaining === 1 ? 'cupo' : 'cupos'}"), 'sustantivo en singular con 1');
+    assert.ok(src('app/profile.tsx').includes('<ClassCard') && src('app/calendar.tsx').includes('<ClassCard'), 'las dos pantallas usan ClassCard');
+  });
+
+  it('medidas (se imprimen para el informe)', () => {
+    console.log('\nPerfil — contrastes medidos:\n' + medidas.join('\n'));
+    assert.ok(medidas.length >= 11);
+  });
+});

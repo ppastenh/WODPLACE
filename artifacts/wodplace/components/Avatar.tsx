@@ -11,9 +11,11 @@ interface AvatarProps {
   uri: string | null;
   size?: number;
   onChange: (uri: string) => void;
+  /** Colores de la cámara (círculo, ícono y borde). Sin esto se ve como siempre; Perfil los pasa en cobre. */
+  cameraColors?: { background: string; icon: string; border: string };
 }
 
-export function Avatar({ uri, size = 88, onChange }: AvatarProps) {
+export function Avatar({ uri, size = 88, onChange, cameraColors }: AvatarProps) {
   const colors = useColors();
 
   const pickImage = async () => {
@@ -63,8 +65,11 @@ export function Avatar({ uri, size = 88, onChange }: AvatarProps) {
           <Text style={[styles.placeholder, { color: colors.mutedForeground }]}>Foto</Text>
         )}
       </View>
-      <View style={[styles.badge, { backgroundColor: colors.primary, borderColor: colors.background }]}>
-        <Feather name="camera" size={13} color={colors.primaryForeground} />
+      <View
+        pointerEvents="none"
+        style={[styles.badge, { backgroundColor: cameraColors?.background ?? colors.primary, borderColor: cameraColors?.border ?? colors.background }]}
+      >
+        <Feather name="camera" size={13} color={cameraColors?.icon ?? colors.primaryForeground} />
       </View>
     </Pressable>
   );
