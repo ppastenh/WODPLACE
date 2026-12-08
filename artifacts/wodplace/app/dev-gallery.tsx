@@ -200,11 +200,12 @@ function MisPublicacionesDev() {
           />
         </View>
       ))}
-      <Text style={[styles.sectionTitle, styles.postsDevLabel, { color: colors.creamMuted }]}>acciones de la tarjeta de texto (4 variantes; los toques son simulados, la burbuja funciona)</Text>
+      <Text style={[styles.sectionTitle, styles.postsDevLabel, { color: colors.creamMuted }]}>acciones de la tarjeta de texto (5 variantes; los toques son simulados, la burbuja funciona)</Text>
       <ActionsVariant title="mi perfil" isOwnProfile initial={null} onLog={setLast} />
       <ActionsVariant title="otra persona, sin reaccionar" initial={null} onLog={setLast} />
-      <ActionsVariant title="otra persona, con 💪" initial="💪" onLog={setLast} />
+      <ActionsVariant title="otra persona, con ❤️" initial="❤️" onLog={setLast} />
       <ActionsVariant title="otra persona, con 🔥" initial="🔥" onLog={setLast} />
+      <ActionsVariant title="otra persona, con 🏆" initial="🏆" onLog={setLast} />
     </View>
   );
 }

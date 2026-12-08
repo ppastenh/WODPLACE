@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { BUBBLE_EMOJI_AREA, BUBBLE_HEIGHT, BUBBLE_WIDTH, POST_REACTIONS, bubblePosition, emojiToSendOnPick, emojiToSendOnTap, reactionName } from '@/components/profile/postReactions';
+import { BUBBLE_EMOJI_AREA, BUBBLE_HEIGHT, BUBBLE_ITEM_WIDTH, BUBBLE_WIDTH, DEFAULT_REACTION, POST_REACTIONS, bubblePosition, emojiToSendOnPick, emojiToSendOnTap, reactionName } from '@/components/profile/postReactions';
 import type { ProfilePostsColors } from '@/components/profile/profilePostsColors';
 
 const MAX_FONT = 1.3;
@@ -46,7 +46,7 @@ export function PostActions({
         <Pressable
           ref={anchorRef}
           accessibilityRole="button"
-          accessibilityLabel={myReaction ? 'Quitar reacción' : 'Apoyar publicación'}
+          accessibilityLabel={myReaction ? `Quitar reacción ${reactionName(myReaction)}` : 'Apoyar publicación'}
           accessibilityHint="Mantén presionado para elegir otra reacción"
           accessibilityActions={[{ name: 'chooseReaction', label: 'Elegir reacción' }]}
           onAccessibilityAction={(e) => e.nativeEvent.actionName === 'chooseReaction' && openBubble()}
@@ -58,8 +58,8 @@ export function PostActions({
             { backgroundColor: myReaction ? (pressed ? c.reactedCapsulePressed : c.reactedCapsule) : pressed ? c.actionPressed : 'transparent' },
           ]}
         >
-          <Text maxFontSizeMultiplier={MAX_FONT} style={styles.emoji}>{myReaction ?? '💪'}</Text>
-          <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.label, { color: c.action }]}>{myReaction ? 'Apoyado' : 'Apoyar'}</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT} style={styles.emoji}>{myReaction ?? DEFAULT_REACTION}</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.label, { color: c.action }]}>{reactionName(myReaction ?? DEFAULT_REACTION)}</Text>
         </Pressable>
       ) : null}
       <Pressable
@@ -77,7 +77,7 @@ export function PostActions({
           {bubbleAt ? (
             <View style={[styles.bubble, { left: bubbleAt.left, top: bubbleAt.top, backgroundColor: colors.bubble.background }]}>
               {POST_REACTIONS.map((r) => (
-                <BubbleEmoji key={r.emoji} emoji={r.emoji} selected={myReaction === r.emoji} highlight={colors.bubble.highlight} onPick={pick} />
+                <BubbleEmoji key={r.emoji} emoji={r.emoji} name={r.name} description={r.description} labelColor={colors.bubble.label} selected={myReaction === r.emoji} highlight={colors.bubble.highlight} onPick={pick} />
               ))}
             </View>
           ) : null}
@@ -87,17 +87,23 @@ export function PostActions({
   );
 }
 
-function BubbleEmoji({ emoji, selected, highlight, onPick }: { emoji: string; selected: boolean; highlight: string; onPick: (e: string) => void }) {
+function BubbleEmoji({ emoji, name, description, labelColor, selected, highlight, onPick }: { emoji: string; name: string; description: string; labelColor: string; selected: boolean; highlight: string; onPick: (e: string) => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={reactionName(emoji)}
+      accessibilityLabel={name}
+      accessibilityHint={description}
       accessibilityState={{ selected }}
       onPress={() => onPick(emoji)}
-      style={({ pressed }) => [styles.bubbleEmojiBox, { backgroundColor: pressed || selected ? highlight : 'transparent' }]}
+      style={styles.bubbleItem}
     >
       {({ pressed }) => (
-        <Text style={[styles.bubbleEmoji, { transform: [{ scale: pressed ? 1.2 : 1 }] }]}>{emoji}</Text>
+        <>
+          <View style={[styles.bubbleEmojiBox, { backgroundColor: pressed || selected ? highlight : 'transparent' }]}>
+            <Text style={[styles.bubbleEmoji, { transform: [{ scale: pressed ? 1.2 : 1 }] }]}>{emoji}</Text>
+          </View>
+          <Text maxFontSizeMultiplier={MAX_FONT} numberOfLines={1} style={[styles.bubbleName, { color: labelColor }]}>{name}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -109,6 +115,8 @@ const styles = StyleSheet.create({
   emoji: { fontSize: 15, lineHeight: 20 },
   label: { fontSize: 13, lineHeight: 18, fontFamily: 'Inter_600SemiBold' },
   bubble: { position: 'absolute', width: BUBBLE_WIDTH, height: BUBBLE_HEIGHT, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  bubbleItem: { width: BUBBLE_ITEM_WIDTH, alignItems: 'center' },
+  bubbleName: { marginTop: 2, fontSize: 11, lineHeight: 14, fontFamily: 'Inter_500Medium' },
   bubbleEmojiBox: { width: BUBBLE_EMOJI_AREA, height: BUBBLE_EMOJI_AREA, borderRadius: BUBBLE_EMOJI_AREA / 2, alignItems: 'center', justifyContent: 'center' },
   bubbleEmoji: { fontSize: 26, lineHeight: 32 },
 });

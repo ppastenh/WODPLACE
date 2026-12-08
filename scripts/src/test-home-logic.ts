@@ -3809,28 +3809,36 @@ describe('Mis publicaciones v2: colores (solo tokens), contraste y estructura', 
 });
 
 // ── Mis publicaciones v2: acciones de la tarjeta de texto (Apoyar / Comentar, burbuja de reacciones) ──
-import { BUBBLE_HEIGHT, BUBBLE_WIDTH, DEFAULT_REACTION, POST_REACTIONS, bubblePosition, emojiToSendOnPick, emojiToSendOnTap, reactionName } from '../../artifacts/wodplace/components/profile/postReactions';
+import { BUBBLE_HEIGHT, BUBBLE_WIDTH, DEFAULT_REACTION, POST_REACTIONS, bubblePosition, emojiToSendOnPick, emojiToSendOnTap, reactionDescription, reactionName } from '../../artifacts/wodplace/components/profile/postReactions';
 
 describe('Mis publicaciones v2: acciones (lógica pura)', () => {
-  it('las 5 reacciones de Comunidad, en orden, con su nombre', () => {
-    assert.deepEqual(POST_REACTIONS.map((r) => r.emoji), ['💪', '🔥', '👏', '❤️', '🎉']);
-    assert.deepEqual(POST_REACTIONS.map((r) => r.name), ['Fuerza', 'Fuego', 'Aplausos', 'Corazón', 'Celebración']);
-    assert.equal(reactionName('🔥'), 'Fuego');
+  it('las 4 reacciones, en orden, con nombre y descripción', () => {
+    assert.deepEqual(POST_REACTIONS.map((r) => r.emoji), ['❤️', '🔥', '🤘', '🏆']);
+    assert.deepEqual(POST_REACTIONS.map((r) => r.name), ['Apoyar', '¡Vamos!', 'Grande', 'Celebrar']);
+    assert.deepEqual(POST_REACTIONS.map((r) => r.description), ['Reconocer, acompañar y demostrar apoyo.', 'Motivar, transmitir energía y alentar.', 'Reconocer el esfuerzo, progreso o logro.', 'Celebrar resultados, hitos y momentos especiales.']);
+    assert.equal(reactionName('🔥'), '¡Vamos!');
+    assert.equal(reactionDescription('🏆'), 'Celebrar resultados, hitos y momentos especiales.');
   });
-  it('las 5 son las que acepta el servidor (ALLOWED_EMOJIS)', () => {
+  it('el set vive en UN solo archivo (postReactions.ts): ni las tarjetas ni las acciones repiten emojis', () => {
+    const rd = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8');
+    for (const p of ['components/profile/PostActions.tsx', 'components/profile/ProfilePostCards.tsx']) assert.ok(!/🔥|🤘|🏆|❤️/.test(rd(p)), p);
+  });
+  it('INFORMATIVO: el servidor hoy solo acepta ❤️ y 🔥 de este set (🤘 y 🏆 no): conectarlo pide cambio de servidor', () => {
     const server = readFileRaw(new URL('../../artifacts/api-server/src/routes/social.ts', import.meta.url), 'utf8');
     const m = server.match(/const ALLOWED_EMOJIS = \[(.*?)\]/);
     assert.ok(m);
-    for (const r of POST_REACTIONS) assert.ok(m![1].includes(r.emoji), r.emoji);
+    const aceptadas = POST_REACTIONS.filter((r) => m![1].includes(r.emoji)).map((r) => r.emoji);
+    console.log('\nReacciones del set que el servidor acepta hoy: ' + aceptadas.join(' ') + ' (faltan: ' + POST_REACTIONS.filter((r) => !aceptadas.includes(r.emoji)).map((r) => r.emoji).join(' ') + ')');
+    assert.deepEqual(aceptadas, ['❤️', '🔥']);
   });
-  it('un toque: sin reacción manda 💪; con reacción manda la misma (el servidor la quita)', () => {
+  it('un toque: sin reacción manda ❤️; con reacción manda la misma (el servidor la quita)', () => {
     assert.equal(emojiToSendOnTap(null), DEFAULT_REACTION);
-    assert.equal(DEFAULT_REACTION, '💪');
+    assert.equal(DEFAULT_REACTION, '❤️');
     assert.equal(emojiToSendOnTap('🔥'), '🔥');
   });
   it('elegir en la burbuja: otra reacción se manda; la que ya tienes no manda nada', () => {
-    assert.equal(emojiToSendOnPick(null, '🎉'), '🎉');
-    assert.equal(emojiToSendOnPick('💪', '🔥'), '🔥');
+    assert.equal(emojiToSendOnPick(null, '🏆'), '🏆');
+    assert.equal(emojiToSendOnPick('❤️', '🔥'), '🔥');
     assert.equal(emojiToSendOnPick('🔥', '🔥'), null);
   });
   it('la burbuja se posiciona sobre el botón, sin salirse de la pantalla; si no cabe arriba, va debajo', () => {
@@ -3841,6 +3849,7 @@ describe('Mis publicaciones v2: acciones (lógica pura)', () => {
     assert.equal(bubblePosition({ x: 30, y: 20, height: 44 }, 360).top, 20 + 44 + 8);
   });
   it('cabe en 320 dp', () => assert.ok(BUBBLE_WIDTH + 24 <= 320, String(BUBBLE_WIDTH)));
+  it('altura: emoji de 44 + nombre de 14 + holgura', () => assert.ok(BUBBLE_HEIGHT >= 44 + 14 + 2 + 8));
 });
 
 describe('Mis publicaciones v2: acciones (colores, contraste y estructura)', () => {
@@ -3859,6 +3868,7 @@ describe('Mis publicaciones v2: acciones (colores, contraste y estructura)', () 
     assert.equal(c.text.reactedCapsulePressed, light.cream);
     assert.equal(c.bubble.background, '#18191A');
     assert.equal(c.bubble.highlight, '#2E2F35');
+    assert.equal(c.bubble.label, '#F6F1E8');
   });
   it('contraste del texto de las acciones: reposo, cápsula y presionados (sólidos)', () => {
     check('acción (#8B5E34) sobre blanco', c.text.action, c.text.background, 4.5);
@@ -3866,11 +3876,13 @@ describe('Mis publicaciones v2: acciones (colores, contraste y estructura)', () 
     check('acción sobre la crema (cápsula presionada)', c.text.action, c.text.reactedCapsulePressed, 4.5);
     check('acción sobre #F6F1E8 con la tarjeta presionada (fondo #F6F1E8)', c.text.action, c.text.pressed, 4.5);
     check('ícono de comentar (#8B5E34) sobre blanco', c.text.action, c.text.background, 3);
+    check('burbuja: nombre bajo el emoji (#F6F1E8) sobre grafito (#18191A)', c.bubble.label, c.bubble.background, 4.5);
+    check('burbuja: nombre sobre el círculo del emoji elegido (#2E2F35)', c.bubble.label, c.bubble.highlight, 4.5);
     check('burbuja: emoji presionado, fondo #2E2F35 vs burbuja #18191A (decorativo, informativo ≥ 1,2)', c.bubble.highlight, c.bubble.background, 1.2);
   });
   it('estructura: 44 dp, 18 de separación, burbuja 22/26/44, accesibilidad, sin opacidad, sin red', () => {
     const a = src('components/profile/PostActions.tsx');
-    for (const s of ['minHeight: 44, minWidth: 44', 'gap: 18', 'borderRadius: 22', 'fontSize: 26', 'BUBBLE_EMOJI_AREA', 'name="message-circle" size={15}', 'Inter_600SemiBold', "'Quitar reacción' : 'Apoyar publicación'", 'Comentar publicación', 'Elegir reacción', 'onLongPress={openBubble}', 'scale: pressed ? 1.2 : 1', 'accessibilityLabel={reactionName(emoji)}']) {
+    for (const s of ['minHeight: 44, minWidth: 44', 'gap: 18', 'borderRadius: 22', 'fontSize: 26', 'BUBBLE_EMOJI_AREA', 'name="message-circle" size={15}', 'Inter_600SemiBold', "`Quitar reacción ${reactionName(myReaction)}` : 'Apoyar publicación'", 'Comentar publicación', 'Elegir reacción', 'onLongPress={openBubble}', 'scale: pressed ? 1.2 : 1', 'accessibilityLabel={name}', 'accessibilityHint={description}', "fontFamily: 'Inter_500Medium'", 'fontSize: 11']) {
       assert.ok(a.includes(s), `falta: ${s}`);
     }
     assert.ok(!/\bopacity\s*:/.test(a), 'sin opacity');
@@ -3881,11 +3893,11 @@ describe('Mis publicaciones v2: acciones (colores, contraste y estructura)', () 
     assert.ok(cards.includes('<PostActions') && cards.includes('isOwnProfile'), 'la tarjeta de texto usa las acciones');
     assert.ok(!/<PostActions[\s\S]{0,40}media/.test(cards), 'solo las tarjetas de texto');
     const gallery = src('app/dev-gallery.tsx');
-    for (const t of ['mi perfil', 'otra persona, sin reaccionar', 'otra persona, con 💪', 'otra persona, con 🔥']) assert.ok(gallery.includes(t), t);
+    for (const t of ['mi perfil', 'otra persona, sin reaccionar', 'otra persona, con ❤️', 'otra persona, con 🔥', 'otra persona, con 🏆']) assert.ok(gallery.includes(t), t);
     assert.ok(!src('app/profile.tsx').includes('PostActions') && !src('app/member/[id].tsx').includes('PostActions'), 'el perfil real todavía no las usa');
   });
   it('medidas (se imprimen para el informe)', () => {
     console.log('\nMis publicaciones v2 — acciones, contrastes medidos:\n' + medidas.join('\n'));
-    assert.ok(medidas.length >= 6);
+    assert.ok(medidas.length >= 8);
   });
 });

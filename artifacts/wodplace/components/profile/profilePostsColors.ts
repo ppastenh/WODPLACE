@@ -55,6 +55,8 @@ export function profilePostsColors(p: ProfilePostsPalette) {
       background: p.nextClassCard,
       /** Emoji presionado o elegido: círculo sólido (el emoji además crece, sin opacidad). */
       highlight: p.nextClassCardPressed,
+      /** Nombre bajo cada emoji (#F6F1E8 sobre el grafito). */
+      label: p.nextClassCardForeground,
     },
     media: {
       background: p.nextClassCard,
