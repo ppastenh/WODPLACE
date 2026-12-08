@@ -1,0 +1,251 @@
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import Svg, { Path } from 'react-native-svg';
+import { EDITORIAL_FONT } from '@/components/home/DailyQuoteCard';
+import { groupProfilePosts, type ProfilePostItem, type ProfilePostRow } from '@/components/profile/groupProfilePosts';
+import { firstPostLabel, formatPostDate, monthLabel, postA11yLabel, postsCountLabel } from '@/components/profile/profilePostFormat';
+import { PostActions } from '@/components/profile/PostActions';
+import { profilePostsColors, type ProfilePostsColors } from '@/components/profile/profilePostsColors';
+import { useColors } from '@/hooks/useColors';
+
+/**
+ * "Mis publicaciones" del perfil, estilo DIARIO (rediseño, pedido 1 v2): separadores de mes, tarjetas de texto (blancas) y de foto
+ * (grafito), y un cierre "Aquí comienza mi historia…" cuando ya no hay más. Sin contadores, sin menú, sin estado vacío/carga/error y sin
+ * navegación (pedidos 2 a 4): al tocar una tarjeta solo se avisa con `onPressPost`. Hoy solo se ve en la Galería (dev).
+ * Medidas: margen horizontal 20, 10 entre tarjetas, radio 16.
+ */
+export const PROFILE_POSTS_SIDE_MARGIN = 20;
+const GAP = 10;
+const RADIUS = 16;
+const MAX_FONT = 1.3;
+const BODY_LINES = 4;
+
+type OnPressPost = (post: ProfilePostItem) => void;
+
+/** Props de las acciones de las tarjetas de texto (sin contadores). La galería las simula; la API real se conecta en el pedido 5. */
+export type TextCardActions = {
+  isOwnProfile: boolean;
+  /** Emoji con el que YO reaccioné a cada publicación (por id); sin entrada = sin reacción. */
+  myReactions?: Readonly<Record<string, string | null>>;
+  onReact?: (post: ProfilePostItem, emoji: string) => void;
+  onComment?: (post: ProfilePostItem) => void;
+};
+
+/**
+ * Tarjeta de solo texto, a lo ancho. "Leer más" aparece SOLO si el texto pasa de 4 líneas (alto recortado vs. copia invisible sin límite).
+ * El contenido (fecha + texto) es un botón; las acciones van FUERA de él para que cada una sea un botón propio (lector de pantalla).
+ */
+export function TextPostCard({ post, colors, onPress, actions }: { post: ProfilePostItem; colors: ProfilePostsColors; onPress?: OnPressPost; actions: TextCardActions }) {
+  const c = colors.text;
+  const [clampedH, setClampedH] = useState(0);
+  const [fullH, setFullH] = useState(0);
+  const [pressed, setPressed] = useState(false);
+  const truncated = fullH > clampedH + 1;
+  return (
+    <View style={[styles.textCard, { backgroundColor: pressed ? c.pressed : c.background, borderColor: c.border }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={postA11yLabel(post)}
+        onPress={() => onPress?.(post)}
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
+        style={styles.textContent}
+      >
+        <View style={styles.dateRow} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <Feather name="align-left" size={14} color={pressed ? c.iconPressed : c.icon} />
+          <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.date, { color: c.date }]}>{formatPostDate(post.createdAt)}</Text>
+        </View>
+        <View style={styles.bodyBox} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <Text
+            maxFontSizeMultiplier={MAX_FONT}
+            numberOfLines={BODY_LINES}
+            onLayout={(e) => setClampedH(e.nativeEvent.layout.height)}
+            style={[styles.body, { color: c.body }]}
+          >
+            {post.body}
+          </Text>
+          {/* Copia invisible sin límite de líneas, solo para medir; el recuadro la recorta y no tapa toques. */}
+          <Text
+            pointerEvents="none"
+            maxFontSizeMultiplier={MAX_FONT}
+            onLayout={(e) => setFullH(e.nativeEvent.layout.height)}
+            style={[styles.body, styles.measure]}
+          >
+            {post.body}
+          </Text>
+        </View>
+        {truncated ? (
+          <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.readMore, { color: c.readMore }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            Leer más
+          </Text>
+        ) : null}
+      </Pressable>
+      <View style={styles.textFooter}>
+        <PostActions
+          colors={colors}
+          isOwnProfile={actions.isOwnProfile}
+          myReaction={actions.myReactions?.[post.id] ?? null}
+          onReact={(emoji) => actions.onReact?.(post, emoji)}
+          onComment={() => actions.onComment?.(post)}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** Tarjeta con foto: "pair" cuadrada (1:1; si la vecina no tiene texto, su imagen crece hasta igualar el alto) o "full" 16:9 con alto máximo de 220. */
+export function MediaPostCard({ post, variant, colors, onPress }: { post: ProfilePostItem; variant: 'pair' | 'full'; colors: ProfilePostsColors; onPress?: OnPressPost }) {
+  const c = colors.media;
+  const [failed, setFailed] = useState(false);
+  const pair = variant === 'pair';
+  const hasText = post.body.trim().length > 0;
+  return (
+    <Pressable
+      testID={pair ? 'profile-post-pair-card' : 'profile-post-full-card'}
+      accessibilityRole="button"
+      accessibilityLabel={postA11yLabel(post)}
+      onPress={() => onPress?.(post)}
+      style={({ pressed }) => [styles.mediaCard, pair ? styles.mediaPair : null, { backgroundColor: pressed && !hasText ? c.pressed : c.background }]}
+    >
+      {({ pressed }) => (
+        <>
+          <View style={[styles.imageBox, pair ? styles.imageSquare : styles.imageWide]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            {failed || !post.imageUri ? (
+              <View style={[StyleSheet.absoluteFill, styles.fallback, { backgroundColor: c.fallbackBackground }]}>
+                <Feather name="image" size={24} color={c.fallbackIcon} />
+              </View>
+            ) : (
+              <Image source={typeof post.imageUri === 'string' ? { uri: post.imageUri } : post.imageUri} style={StyleSheet.absoluteFill} contentFit="cover" onError={() => setFailed(true)} />
+            )}
+          </View>
+          {hasText ? (
+            <View style={[styles.strip, { backgroundColor: pressed ? c.pressed : c.background }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              <Text
+                maxFontSizeMultiplier={MAX_FONT}
+                numberOfLines={pair ? 1 : 2}
+                style={[styles.preview, { color: c.preview, fontSize: pair ? 13 : 14, lineHeight: pair ? 18 : 20 }]}
+              >
+                {post.body}
+              </Text>
+            </View>
+          ) : null}
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+/** Separador de mes: "DICIEMBRE 2026" + línea fina que llena el resto. Decorativo. */
+function MonthHeader({ year, month, colors }: { year: number; month: number; colors: ProfilePostsColors }) {
+  return (
+    <View style={styles.monthRow} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.monthText, { color: colors.journalText }]}>{monthLabel(year, month)}</Text>
+      <View style={[styles.monthLine, { backgroundColor: colors.monthLine }]} />
+    </View>
+  );
+}
+
+/** Cierre del diario: adorno (línea + brote + línea), frase en serif cursiva y fecha de la primera publicación. */
+function JournalEnd({ oldestCreatedAt, colors }: { oldestCreatedAt: string; colors: ProfilePostsColors }) {
+  return (
+    <View style={styles.end} importantForAccessibility="no-hide-descendants">
+      <View style={styles.ornament} pointerEvents="none" accessible={false}>
+        <View style={[styles.ornamentLine, { backgroundColor: colors.ornament }]} />
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.ornament} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M12 21v-9" />
+          <Path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5z" />
+        </Svg>
+        <View style={[styles.ornamentLine, { backgroundColor: colors.ornament }]} />
+      </View>
+      <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.story, { color: colors.journalText }]}>Aquí comienza mi historia…</Text>
+      <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.firstPost, { color: colors.journalText }]}>{firstPostLabel(oldestCreatedAt)}</Text>
+    </View>
+  );
+}
+
+function Row({ row, colors, onPress, actions }: { row: ProfilePostRow; colors: ProfilePostsColors; onPress?: OnPressPost; actions: TextCardActions }) {
+  switch (row.kind) {
+    case 'month-header':
+      return <MonthHeader year={row.year} month={row.month} colors={colors} />;
+    case 'text-full':
+      return <TextPostCard post={row.post} colors={colors} onPress={onPress} actions={actions} />;
+    case 'media-full':
+      return <MediaPostCard post={row.post} variant="full" colors={colors} onPress={onPress} />;
+    case 'media-pair':
+      return (
+        <View style={styles.pairRow}>
+          <MediaPostCard post={row.posts[0]} variant="pair" colors={colors} onPress={onPress} />
+          <MediaPostCard post={row.posts[1]} variant="pair" colors={colors} onPress={onPress} />
+        </View>
+      );
+    case 'journal-end':
+      return <JournalEnd oldestCreatedAt={row.oldestCreatedAt} colors={colors} />;
+  }
+}
+
+/** Margen superior de cada fila: 0 la primera, 18 antes de un mes (salvo el primero), 10 tras el encabezado y entre tarjetas. */
+function rowMarginTop(rows: readonly ProfilePostRow[], i: number): number {
+  if (i === 0) return 0;
+  const kind = rows[i].kind;
+  if (kind === 'month-header') return 18;
+  if (kind === 'journal-end') return 0;
+  return GAP;
+}
+
+/** Lista agrupada. `total` es el total REAL (el encabezado solo se dibuja si se conoce; en la Galería es la cantidad de ejemplos). `reachedEnd` = ya no hay más páginas. */
+export function ProfilePostRows({ posts, reachedEnd, total, onPressPost, isOwnProfile, myReactions, onReact, onComment }: { posts: readonly ProfilePostItem[]; reachedEnd: boolean; total?: number; onPressPost?: OnPressPost } & TextCardActions) {
+  const palette = useColors();
+  const colors = profilePostsColors(palette);
+  const rows = groupProfilePosts(posts, reachedEnd);
+  const actions: TextCardActions = { isOwnProfile, myReactions, onReact, onComment };
+  return (
+    <View style={styles.list}>
+      {typeof total === 'number' ? (
+        <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.count, { color: colors.journalText }]}>{postsCountLabel(total)}</Text>
+      ) : null}
+      {rows.map((row, i) => (
+        <View key={row.key} style={{ marginTop: rowMarginTop(rows, i) }}>
+          <Row row={row} colors={colors} onPress={onPressPost} actions={actions} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { paddingHorizontal: PROFILE_POSTS_SIDE_MARGIN },
+  count: { fontSize: 12, lineHeight: 16, fontFamily: 'Inter_500Medium', marginBottom: 12 },
+  pairRow: { flexDirection: 'row', gap: GAP, alignItems: 'stretch' },
+
+  monthRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 0 },
+  monthText: { fontSize: 11, lineHeight: 14, fontFamily: 'Inter_600SemiBold', letterSpacing: 1.5 },
+  monthLine: { flex: 1, height: 1 },
+
+  textCard: { borderRadius: RADIUS, borderWidth: 1 },
+  textContent: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 12 },
+  // Las acciones tienen 10 de relleno interno: con 6 aquí su texto queda alineado a los 16 del contenido.
+  textFooter: { paddingHorizontal: 6, paddingBottom: 6 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  date: { fontSize: 12, lineHeight: 16, fontFamily: 'Inter_400Regular' },
+  bodyBox: { marginTop: 10, overflow: 'hidden' },
+  body: { fontSize: 15, lineHeight: 22, fontFamily: 'Inter_400Regular', flexShrink: 1 },
+  measure: { position: 'absolute', top: 0, left: 0, right: 0, color: 'transparent' },
+  readMore: { marginTop: 4, fontSize: 13, lineHeight: 18, fontFamily: 'Inter_600SemiBold' },
+
+  mediaCard: { borderRadius: RADIUS, overflow: 'hidden' },
+  mediaPair: { flex: 1 },
+  imageBox: { width: '100%' },
+  imageSquare: { aspectRatio: 1, flexGrow: 1 },
+  imageWide: { aspectRatio: 16 / 9, maxHeight: 220 },
+  fallback: { alignItems: 'center', justifyContent: 'center' },
+  strip: { paddingVertical: 10, paddingHorizontal: 12 },
+  preview: { fontFamily: 'Inter_600SemiBold' },
+
+  end: { alignItems: 'center', paddingTop: 26, paddingBottom: 34 },
+  ornament: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ornamentLine: { width: 46, height: 1 },
+  story: { marginTop: 12, fontFamily: EDITORIAL_FONT, fontStyle: 'italic', fontSize: 22, lineHeight: 28, textAlign: 'center' },
+  firstPost: { marginTop: 8, fontSize: 11, lineHeight: 14, fontFamily: 'Inter_600SemiBold', letterSpacing: 1.5, textAlign: 'center' },
+});

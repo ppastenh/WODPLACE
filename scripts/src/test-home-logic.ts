@@ -3627,3 +3627,265 @@ describe('Perfil v1: colores, contraste y estructura de la parte de arriba', () 
     assert.ok(medidas.length >= 11);
   });
 });
+
+// ── Perfil: "Mis publicaciones" estilo diario (pedido 1 v2): agrupación, textos y colores ──
+import { groupProfilePosts, type ProfilePostItem } from '../../artifacts/wodplace/components/profile/groupProfilePosts';
+import { toProfilePostItem } from '../../artifacts/wodplace/components/profile/profilePostItem';
+import { firstPostLabel, firstWords, formatPostDate, monthLabel, postA11yLabel, postsCountLabel } from '../../artifacts/wodplace/components/profile/profilePostFormat';
+import { profilePostsColors } from '../../artifacts/wodplace/components/profile/profilePostsColors';
+
+describe('Mis publicaciones v2: groupProfilePosts', () => {
+  const mk = (id: string, photo: boolean, body = '', createdAt = '2026-12-07T15:00:00.000Z'): ProfilePostItem => ({ id, createdAt, body, imageUri: photo ? `file://${id}.jpg` : null });
+  const shape = (posts: ProfilePostItem[], end = true) => groupProfilePosts(posts, end).map((r) => r.kind + (r.kind === 'month-header' || r.kind === 'journal-end' ? '' : ':' + r.key));
+  const ids = (posts: ProfilePostItem[], end = true) =>
+    groupProfilePosts(posts, end).flatMap((r) => (r.kind === 'media-pair' ? r.posts.map((p) => p.id) : r.kind === 'text-full' || r.kind === 'media-full' ? [r.post.id] : []));
+
+  it('0 publicaciones: sin filas (ni cierre)', () => assert.deepEqual(groupProfilePosts([], true), []));
+  it('1 texto', () => assert.deepEqual(shape([mk('t1', false, 'hola')]), ['month-header', 'text-full:t1', 'journal-end']));
+  it('1 foto', () => assert.deepEqual(shape([mk('f1', true)]), ['month-header', 'media-full:f1', 'journal-end']));
+  it('2 fotos: par', () => assert.deepEqual(shape([mk('f1', true), mk('f2', true)]), ['month-header', 'media-pair:f1+f2', 'journal-end']));
+  it('3 fotos: par + completa', () => assert.deepEqual(shape([mk('f1', true), mk('f2', true), mk('f3', true)]), ['month-header', 'media-pair:f1+f2', 'media-full:f3', 'journal-end']));
+  it('5 fotos: par + par + completa', () =>
+    assert.deepEqual(shape([mk('f1', true), mk('f2', true), mk('f3', true), mk('f4', true), mk('f5', true)]), ['month-header', 'media-pair:f1+f2', 'media-pair:f3+f4', 'media-full:f5', 'journal-end']));
+  it('texto, foto, texto: la foto queda completa', () => assert.deepEqual(shape([mk('t1', false, 'a'), mk('f1', true), mk('t2', false, 'b')]), ['month-header', 'text-full:t1', 'media-full:f1', 'text-full:t2', 'journal-end']));
+  it('varios textos seguidos', () => assert.deepEqual(shape([mk('t1', false, 'a'), mk('t2', false, 'b'), mk('t3', false, 'c')]), ['month-header', 'text-full:t1', 'text-full:t2', 'text-full:t3', 'journal-end']));
+  it('foto con texto + foto sin texto: par', () => assert.deepEqual(shape([mk('f1', true, 'con texto'), mk('f2', true)]), ['month-header', 'media-pair:f1+f2', 'journal-end']));
+  it('2 fotos de meses distintos: NO se emparejan', () =>
+    assert.deepEqual(shape([mk('f1', true, '', '2026-12-02T15:00:00.000Z'), mk('f2', true, '', '2026-11-28T15:00:00.000Z')]), ['month-header', 'media-full:f1', 'month-header', 'media-full:f2', 'journal-end']));
+  it('30 de noviembre 22:00 (Chile) cae en NOVIEMBRE aunque en UTC ya sea 1 de diciembre', () => {
+    const rows = groupProfilePosts([mk('a', false, 'x', '2026-12-01T01:00:00.000Z')], true);
+    const h = rows[0];
+    assert.ok(h.kind === 'month-header' && h.year === 2026 && h.month === 11, JSON.stringify(h));
+  });
+  it('1 de diciembre 00:30 (Chile) ya es DICIEMBRE', () => {
+    const h = groupProfilePosts([mk('a', false, 'x', '2026-12-01T03:30:00.000Z')], true)[0];
+    assert.ok(h.kind === 'month-header' && h.month === 12);
+  });
+  it('una fila nunca mezcla meses y cada mes abre con su encabezado', () => {
+    const posts = [mk('a', true, '', '2026-12-02T15:00:00.000Z'), mk('b', true, '', '2026-12-01T15:00:00.000Z'), mk('c', false, 'x', '2026-11-20T15:00:00.000Z'), mk('d', true, '', '2025-12-20T15:00:00.000Z')];
+    assert.deepEqual(shape(posts), ['month-header', 'media-pair:a+b', 'month-header', 'text-full:c', 'month-header', 'media-full:d', 'journal-end']);
+  });
+  it('mismo mes de otro año: encabezado distinto', () => {
+    const rows = groupProfilePosts([mk('a', false, 'x', '2026-12-02T15:00:00.000Z'), mk('b', false, 'y', '2025-12-02T15:00:00.000Z')], true);
+    assert.equal(rows.filter((r) => r.kind === 'month-header').length, 2);
+  });
+  it('lista sin terminar: la última foto que quedaría sola se retiene; con reachedEnd se muestra', () => {
+    const posts = [mk('t1', false, 'a'), mk('f1', true)];
+    assert.deepEqual(shape(posts, false), ['month-header', 'text-full:t1']);
+    assert.deepEqual(shape(posts, true), ['month-header', 'text-full:t1', 'media-full:f1', 'journal-end']);
+  });
+  it('lista sin terminar: la foto retenida que abría un mes no dibuja su encabezado', () => {
+    const rows = shape([mk('t1', false, 'a', '2026-12-02T15:00:00.000Z'), mk('f1', true, '', '2026-11-30T15:00:00.000Z')], false);
+    assert.deepEqual(rows, ['month-header', 'text-full:t1']);
+  });
+  it('lista sin terminar: un par al final sí se muestra', () => assert.deepEqual(shape([mk('f1', true), mk('f2', true)], false), ['month-header', 'media-pair:f1+f2']));
+  it('lista sin terminar: un texto al final sí se muestra, sin cierre', () => assert.deepEqual(shape([mk('t1', false, 'a')], false), ['month-header', 'text-full:t1']));
+  it('journal-end solo con reachedEnd y con la fecha de la publicación más antigua', () => {
+    const posts = [mk('a', false, 'x', '2026-12-02T15:00:00.000Z'), mk('b', false, 'y', '2026-03-14T15:00:00.000Z')];
+    assert.ok(!groupProfilePosts(posts, false).some((r) => r.kind === 'journal-end'));
+    const end = groupProfilePosts(posts, true).at(-1);
+    assert.ok(end?.kind === 'journal-end' && end.oldestCreatedAt === '2026-03-14T15:00:00.000Z');
+  });
+  it('no reordena, no repite y no pierde publicaciones; no muta la entrada', () => {
+    const posts = [mk('a', false, 'x'), mk('b', true), mk('c', true), mk('d', true), mk('e', false, 'y')];
+    const copia = JSON.stringify(posts);
+    assert.deepEqual(ids(posts), ['a', 'b', 'c', 'd', 'e']);
+    assert.equal(JSON.stringify(posts), copia);
+  });
+  it('las keys salen de ids y son únicas', () => {
+    const rows = groupProfilePosts([mk('a', true), mk('b', true), mk('c', false, 'x', '2026-11-01T15:00:00.000Z')], true);
+    const keys = rows.map((r) => r.key);
+    assert.equal(new Set(keys).size, keys.length);
+    assert.ok(keys.includes('a+b') && keys.includes('c') && keys.includes('month-2026-12') && keys.includes('month-2026-11'));
+  });
+});
+
+describe('Mis publicaciones v2: textos y conversión', () => {
+  const AHORA = new Date('2026-12-08T15:00:00.000Z'); // 12:00 en Chile (verano, UTC-3)
+  it('fecha de hoy: "Hoy, HH:MM" en 24 h y hora de Chile', () => {
+    assert.equal(formatPostDate('2026-12-08T00:30:00.000Z', new Date('2026-12-08T02:00:00.000Z')), 'Hoy, 21:30'); // 23:00 del 7 en Chile
+    assert.equal(formatPostDate('2026-12-08T13:05:00.000Z', AHORA), 'Hoy, 10:05');
+    assert.equal(formatPostDate('2026-12-08T22:30:00.000Z', AHORA), 'Hoy, 19:30');
+  });
+  it('un post de las 00:30 UTC es del día anterior en Chile', () => assert.equal(formatPostDate('2026-12-08T00:30:00.000Z', AHORA), '7 de diciembre'));
+  it('otra fecha: "28 de noviembre"; de otro año lleva el año', () => {
+    assert.equal(formatPostDate('2026-11-28T15:00:00.000Z', AHORA), '28 de noviembre');
+    assert.equal(formatPostDate('2025-11-28T15:00:00.000Z', AHORA), '28 de noviembre de 2025');
+  });
+  it('encabezado de mes en mayúsculas y en español', () => {
+    assert.equal(monthLabel(2026, 12), 'DICIEMBRE 2026');
+    assert.equal(monthLabel(2026, 3), 'MARZO 2026');
+  });
+  it('cierre: "PRIMERA PUBLICACIÓN · 14 DE MARZO DE 2026" (hora de Chile)', () => {
+    assert.equal(firstPostLabel('2026-03-14T15:00:00.000Z').replace(/ /g, ' '), 'PRIMERA PUBLICACIÓN · 14 DE MARZO DE 2026');
+    assert.ok(firstPostLabel('2026-03-14T15:00:00.000Z').endsWith('14 DE MARZO DE 2026'), 'la fecha no se parte');
+    assert.equal(firstPostLabel('2026-04-01T02:00:00.000Z').replace(/ /g, ' '), 'PRIMERA PUBLICACIÓN · 31 DE MARZO DE 2026');
+  });
+  it('primeras palabras y etiqueta de accesibilidad', () => {
+    assert.equal(firstWords('   '), 'Foto');
+    assert.equal(firstWords('uno dos tres cuatro cinco seis siete'), 'uno dos tres cuatro cinco seis…');
+    assert.equal(postA11yLabel({ id: 'a', createdAt: '2026-11-28T15:00:00.000Z', body: 'Qué buena clase', imageUri: null }, AHORA), 'Publicación del 28 de noviembre. Qué buena clase.');
+    assert.equal(postA11yLabel({ id: 'a', createdAt: '2026-12-08T13:00:00.000Z', body: '', imageUri: 'x' }, AHORA), 'Publicación de hoy. Foto.');
+  });
+  it('encabezado "N publicaciones"', () => {
+    assert.equal(postsCountLabel(1), '1 publicación');
+    assert.equal(postsCountLabel(12), '12 publicaciones');
+  });
+  it('conversión: primera foto, sin contadores', () => {
+    const base = { id: 'p1', createdAt: '2026-12-07T15:00:00.000Z', body: 'hola' };
+    assert.deepEqual(toProfilePostItem({ ...base, imageUris: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'] }), { ...base, imageUri: 'a.jpg' });
+    assert.equal(toProfilePostItem({ ...base, imageUris: [] }).imageUri, null);
+    assert.ok(!('reactionCount' in toProfilePostItem({ ...base, imageUris: [] })));
+  });
+});
+
+describe('Mis publicaciones v2: colores (solo tokens), contraste y estructura', () => {
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const c = profilePostsColors(light);
+  const medidas: string[] = [];
+  const check = (name: string, fg: string, bg: string, min: number) => {
+    const r = contrastRatio(fg, bg);
+    medidas.push(`${r.toFixed(2).padStart(6)}:1  (mín ${min})  ${name}`);
+    assert.ok(r >= min, `${name}: ${r.toFixed(2)}:1 < ${min}:1`);
+  };
+  it('valores de referencia = tokens existentes (y el único nuevo)', () => {
+    assert.equal(c.journalText, '#4C3D33');
+    assert.equal(c.monthLine, '#DAC5B3');
+    assert.equal(c.ornament, '#C79A6B');
+    assert.equal(c.text.background, '#FFFFFF');
+    assert.equal(c.text.border, '#E3D9C2');
+    assert.equal(c.text.pressed, '#F6F1E8');
+    assert.equal(c.text.icon, '#B98250');
+    assert.equal(c.text.date, '#706B63');
+    assert.equal(c.text.body, '#18191A');
+    assert.equal(c.text.readMore, '#8B5E34');
+    assert.equal(c.media.background, '#18191A');
+    assert.equal(c.media.pressed, '#2E2F35');
+    assert.equal(c.media.preview, '#F6F1E8');
+    assert.equal(c.media.fallbackBackground, '#232428');
+    assert.equal(c.media.fallbackIcon, '#BDB6A8');
+    assert.equal(light.postMediaFallback, darkColors.postMediaFallback, 'el token nuevo vale lo mismo en las dos paletas');
+  });
+  it('contraste: texto ≥ 4,5:1 e íconos ≥ 3:1, en reposo y presionado', () => {
+    check('tarjeta de texto: cuerpo (#18191A) sobre blanco', c.text.body, c.text.background, 4.5);
+    check('tarjeta de texto: fecha (#706B63) sobre blanco', c.text.date, c.text.background, 4.5);
+    check('tarjeta de texto: "Leer más" (#8B5E34) sobre blanco', c.text.readMore, c.text.background, 4.5);
+    check('tarjeta de texto: ícono (#B98250) sobre blanco', c.text.icon, c.text.background, 3);
+    check('tarjeta de texto presionada: cuerpo sobre #F6F1E8', c.text.body, c.text.pressed, 4.5);
+    check('tarjeta de texto presionada: fecha sobre #F6F1E8', c.text.date, c.text.pressed, 4.5);
+    check('tarjeta de texto presionada: "Leer más" sobre #F6F1E8', c.text.readMore, c.text.pressed, 4.5);
+    check('tarjeta de texto presionada: ícono (cobre oscuro #8B5E34) sobre #F6F1E8', c.text.iconPressed, c.text.pressed, 3);
+    assert.ok(contrastRatio(c.text.icon, c.text.pressed) < 3, 'con #B98250 el ícono presionado NO llegaría a 3:1 (por eso pasa a cobre oscuro)');
+    check('encabezado, meses y cierre (#4C3D33) sobre la crema de Perfil', c.journalText, light.cream, 4.5);
+    check('tarjeta con foto: texto (#F6F1E8) sobre grafito', c.media.preview, c.media.background, 4.5);
+    check('tarjeta con foto presionada: texto sobre #2E2F35', c.media.preview, c.media.pressed, 4.5);
+    check('imagen que no carga: ícono (#BDB6A8) sobre #232428', c.media.fallbackIcon, c.media.fallbackBackground, 3);
+    check('adorno del cierre (#C79A6B) sobre la crema de Perfil (decorativo, informativo ≥ 1,5)', c.ornament, light.cream, 1.5);
+  });
+  it('informativo: línea del mes y bordes contra la crema', () => {
+    medidas.push(`${contrastRatio(c.monthLine, light.cream).toFixed(2).padStart(6)}:1  (informativo)  línea del mes #DAC5B3 contra la crema`);
+    medidas.push(`${contrastRatio(c.text.border, light.cream).toFixed(2).padStart(6)}:1  (informativo)  borde de la tarjeta de texto contra la crema`);
+    medidas.push(`${contrastRatio(c.text.pressed, light.cream).toFixed(2).padStart(6)}:1  (informativo)  presionado #F6F1E8 contra la crema`);
+    assert.ok(true);
+  });
+  it('estructura: medidas, sin contadores, sin opacidad, sin navegación ni red', () => {
+    const cards = src('components/profile/ProfilePostCards.tsx');
+    for (const s of ['const GAP = 10;', 'const RADIUS = 16;', 'PROFILE_POSTS_SIDE_MARGIN = 20', 'aspectRatio: 16 / 9, maxHeight: 220', 'aspectRatio: 1, flexGrow: 1', "alignItems: 'stretch'", 'name="align-left"', 'name="image"', 'contentFit="cover"', 'letterSpacing: 1.5', 'EDITORIAL_FONT', 'viewBox="0 0 24 24"', 'M12 21v-9', 'M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5z', 'strokeWidth={1.6}', 'paddingTop: 26, paddingBottom: 34', 'width: 46, height: 1', 'Aquí comienza mi historia…']) {
+      assert.ok(cards.includes(s), `falta: ${s}`);
+    }
+    assert.ok(!/\bopacity\s*:/.test(cards), 'sin opacity');
+    assert.ok(!/router|useRouter|navigate|fetch\(|useQuery/.test(cards), 'sin navegación ni red');
+    assert.ok(!/more-horizontal/.test(cards), 'el menú de tres puntos no se dibuja');
+    assert.ok(!/name="heart"|name="message-circle"|reactionCount|commentCount|me gusta/i.test(cards), 'sin contadores ni "me gusta"');
+    assert.ok(!/#[0-9A-Fa-f]{3,8}\b/.test(cards), 'sin hex a mano');
+    assert.ok(!src('app/profile.tsx').includes('ProfilePostRows') && !src('app/community.tsx').includes('ProfilePostRows'), 'el perfil real y Comunidad no usan las tarjetas todavía');
+    const gallery = src('app/dev-gallery.tsx');
+    assert.ok(gallery.includes('if (!__DEV__) return null;') && gallery.includes('<MisPublicacionesDev />'), 'solo en la Galería (dev)');
+  });
+  it('medidas (se imprimen para el informe)', () => {
+    console.log('\nMis publicaciones v2 — contrastes medidos:\n' + medidas.join('\n'));
+    assert.ok(medidas.length >= 14);
+  });
+});
+
+// ── Mis publicaciones v2: acciones de la tarjeta de texto (Apoyar / Comentar, burbuja de reacciones) ──
+import { BUBBLE_HEIGHT, BUBBLE_WIDTH, DEFAULT_REACTION, POST_REACTIONS, bubblePosition, emojiToSendOnPick, emojiToSendOnTap, reactionName } from '../../artifacts/wodplace/components/profile/postReactions';
+
+describe('Mis publicaciones v2: acciones (lógica pura)', () => {
+  it('las 5 reacciones de Comunidad, en orden, con su nombre', () => {
+    assert.deepEqual(POST_REACTIONS.map((r) => r.emoji), ['💪', '🔥', '👏', '❤️', '🎉']);
+    assert.deepEqual(POST_REACTIONS.map((r) => r.name), ['Fuerza', 'Fuego', 'Aplausos', 'Corazón', 'Celebración']);
+    assert.equal(reactionName('🔥'), 'Fuego');
+  });
+  it('las 5 son las que acepta el servidor (ALLOWED_EMOJIS)', () => {
+    const server = readFileRaw(new URL('../../artifacts/api-server/src/routes/social.ts', import.meta.url), 'utf8');
+    const m = server.match(/const ALLOWED_EMOJIS = \[(.*?)\]/);
+    assert.ok(m);
+    for (const r of POST_REACTIONS) assert.ok(m![1].includes(r.emoji), r.emoji);
+  });
+  it('un toque: sin reacción manda 💪; con reacción manda la misma (el servidor la quita)', () => {
+    assert.equal(emojiToSendOnTap(null), DEFAULT_REACTION);
+    assert.equal(DEFAULT_REACTION, '💪');
+    assert.equal(emojiToSendOnTap('🔥'), '🔥');
+  });
+  it('elegir en la burbuja: otra reacción se manda; la que ya tienes no manda nada', () => {
+    assert.equal(emojiToSendOnPick(null, '🎉'), '🎉');
+    assert.equal(emojiToSendOnPick('💪', '🔥'), '🔥');
+    assert.equal(emojiToSendOnPick('🔥', '🔥'), null);
+  });
+  it('la burbuja se posiciona sobre el botón, sin salirse de la pantalla; si no cabe arriba, va debajo', () => {
+    const arriba = bubblePosition({ x: 30, y: 400, height: 44 }, 360);
+    assert.deepEqual(arriba, { left: 30, top: 400 - BUBBLE_HEIGHT - 8 });
+    assert.equal(bubblePosition({ x: 300, y: 400, height: 44 }, 360).left, 360 - 12 - BUBBLE_WIDTH);
+    assert.equal(bubblePosition({ x: -5, y: 400, height: 44 }, 360).left, 12);
+    assert.equal(bubblePosition({ x: 30, y: 20, height: 44 }, 360).top, 20 + 44 + 8);
+  });
+  it('cabe en 320 dp', () => assert.ok(BUBBLE_WIDTH + 24 <= 320, String(BUBBLE_WIDTH)));
+});
+
+describe('Mis publicaciones v2: acciones (colores, contraste y estructura)', () => {
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const c = profilePostsColors(light);
+  const medidas: string[] = [];
+  const check = (name: string, fg: string, bg: string, min: number) => {
+    const r = contrastRatio(fg, bg);
+    medidas.push(`${r.toFixed(2).padStart(6)}:1  (mín ${min})  ${name}`);
+    assert.ok(r >= min, `${name}: ${r.toFixed(2)}:1 < ${min}:1`);
+  };
+  it('valores = tokens existentes', () => {
+    assert.equal(c.text.action, '#8B5E34');
+    assert.equal(c.text.actionPressed, '#F6F1E8');
+    assert.equal(c.text.reactedCapsule, '#F6F1E8');
+    assert.equal(c.text.reactedCapsulePressed, light.cream);
+    assert.equal(c.bubble.background, '#18191A');
+    assert.equal(c.bubble.highlight, '#2E2F35');
+  });
+  it('contraste del texto de las acciones: reposo, cápsula y presionados (sólidos)', () => {
+    check('acción (#8B5E34) sobre blanco', c.text.action, c.text.background, 4.5);
+    check('acción sobre #F6F1E8 (cápsula "Apoyado" y presionado)', c.text.action, c.text.actionPressed, 4.5);
+    check('acción sobre la crema (cápsula presionada)', c.text.action, c.text.reactedCapsulePressed, 4.5);
+    check('acción sobre #F6F1E8 con la tarjeta presionada (fondo #F6F1E8)', c.text.action, c.text.pressed, 4.5);
+    check('ícono de comentar (#8B5E34) sobre blanco', c.text.action, c.text.background, 3);
+    check('burbuja: emoji presionado, fondo #2E2F35 vs burbuja #18191A (decorativo, informativo ≥ 1,2)', c.bubble.highlight, c.bubble.background, 1.2);
+  });
+  it('estructura: 44 dp, 18 de separación, burbuja 22/26/44, accesibilidad, sin opacidad, sin red', () => {
+    const a = src('components/profile/PostActions.tsx');
+    for (const s of ['minHeight: 44, minWidth: 44', 'gap: 18', 'borderRadius: 22', 'fontSize: 26', 'BUBBLE_EMOJI_AREA', 'name="message-circle" size={15}', 'Inter_600SemiBold', "'Quitar reacción' : 'Apoyar publicación'", 'Comentar publicación', 'Elegir reacción', 'onLongPress={openBubble}', 'scale: pressed ? 1.2 : 1', 'accessibilityLabel={reactionName(emoji)}']) {
+      assert.ok(a.includes(s), `falta: ${s}`);
+    }
+    assert.ok(!/\bopacity\s*:/.test(a), 'sin opacity');
+    assert.ok(!/router|useRouter|navigate|fetch\(|useQuery|api-client/.test(a), 'sin red, cliente de la API ni navegación');
+    assert.ok(!/#[0-9A-Fa-f]{3,8}\b/.test(a), 'sin hex a mano');
+    assert.ok(!/<Text[^>]*pointerEvents/.test(a), 'ningún <Text> usa pointerEvents');
+    const cards = src('components/profile/ProfilePostCards.tsx');
+    assert.ok(cards.includes('<PostActions') && cards.includes('isOwnProfile'), 'la tarjeta de texto usa las acciones');
+    assert.ok(!/<PostActions[\s\S]{0,40}media/.test(cards), 'solo las tarjetas de texto');
+    const gallery = src('app/dev-gallery.tsx');
+    for (const t of ['mi perfil', 'otra persona, sin reaccionar', 'otra persona, con 💪', 'otra persona, con 🔥']) assert.ok(gallery.includes(t), t);
+    assert.ok(!src('app/profile.tsx').includes('PostActions') && !src('app/member/[id].tsx').includes('PostActions'), 'el perfil real todavía no las usa');
+  });
+  it('medidas (se imprimen para el informe)', () => {
+    console.log('\nMis publicaciones v2 — acciones, contrastes medidos:\n' + medidas.join('\n'));
+    assert.ok(medidas.length >= 6);
+  });
+});

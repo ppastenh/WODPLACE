@@ -162,6 +162,8 @@ const darkColors = {
   quoteCopperText: "#8B5E34",
   // Gris cálido del texto secundario sobre grafito (token de Inicio): vale LO MISMO en las dos paletas.
   noticeBodyGray: "#BDB6A8",
+  // Fondo de la foto que no carga en "Mis publicaciones" (token nuevo aprobado por Pía el 2026-12-08, igual en las dos paletas).
+  postMediaFallback: "#232428",
 };
 
 export default darkColors;

@@ -186,6 +186,8 @@ const LIGHT_AGREGADOS_VALOR: Record<string, string> = {
   birthdayListBorder: '#DAC5B3',
   birthdayListMuted: '#4C3D33',
   noticeBodyGray: '#BDB6A8',
+  // Fondo de la foto que no carga en "Mis publicaciones" (Perfil, pedido 1; aprobado por Pía el 2026-12-08). Igual en las dos paletas.
+  postMediaFallback: '#232428',
 };
 
 describe('tema: el claro NO cambió (valores de antes del modo oscuro)', () => {

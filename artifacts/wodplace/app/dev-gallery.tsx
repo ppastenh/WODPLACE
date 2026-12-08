@@ -1,5 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ProfilePostRows } from '@/components/profile/ProfilePostCards';
+import { PROFILE_ACTIONS_POSTS, PROFILE_POSTS_SCENARIOS } from '@/components/profile/profilePostsExamples';
 import { router } from 'expo-router';
 import { AppButton, type AppButtonVariant } from '@/components/AppButton';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
@@ -169,7 +171,64 @@ export default function DevGalleryScreen() {
             <BottomNavBar />
           </View>
         </Section>
+        <MisPublicacionesDev />
       </ScrollView>
+    </View>
+  );
+}
+
+/**
+ * "Mis publicaciones (dev)": tarjetas del rediseño del perfil (pedido 1 de 4) con datos de ejemplo. Solo __DEV__. Va sobre la superficie crema de Perfil
+ * (#F2E9DB), no sobre el fondo de la galería. Estilo diario (v2). Al tocar una tarjeta solo se anota un "toque simulado": no navega ni abre nada.
+ */
+function MisPublicacionesDev() {
+  const colors = useColors();
+  const [last, setLast] = React.useState('(ninguno todavía)');
+  return (
+    <View style={[styles.postsDev, { backgroundColor: colors.cream }]}>
+      <Text style={[styles.screenTitle, styles.postsDevTitle, { color: colors.foreground }]}>Mis publicaciones (dev)</Text>
+      <Text style={[styles.postsDevNote, { color: colors.creamMuted }]}>Toque simulado: {last}</Text>
+      {PROFILE_POSTS_SCENARIOS.map((scenario) => (
+        <View key={scenario.title} style={styles.postsDevScenario}>
+          <Text style={[styles.sectionTitle, styles.postsDevLabel, { color: colors.creamMuted }]}>{scenario.title}</Text>
+          <ProfilePostRows
+            posts={scenario.posts}
+            reachedEnd={scenario.reachedEnd}
+            isOwnProfile
+            total={scenario.posts.length}
+            onPressPost={(p) => setLast(`${p.id} (${p.imageUri !== null ? 'con foto' : 'solo texto'})`)}
+          />
+        </View>
+      ))}
+      <Text style={[styles.sectionTitle, styles.postsDevLabel, { color: colors.creamMuted }]}>acciones de la tarjeta de texto (4 variantes; los toques son simulados, la burbuja funciona)</Text>
+      <ActionsVariant title="mi perfil" isOwnProfile initial={null} onLog={setLast} />
+      <ActionsVariant title="otra persona, sin reaccionar" initial={null} onLog={setLast} />
+      <ActionsVariant title="otra persona, con 💪" initial="💪" onLog={setLast} />
+      <ActionsVariant title="otra persona, con 🔥" initial="🔥" onLog={setLast} />
+    </View>
+  );
+}
+
+/** Una variante de las acciones: guarda la reacción en memoria (sin API) para que "Apoyar" y la burbuja se puedan probar de verdad. */
+function ActionsVariant({ title, isOwnProfile = false, initial, onLog }: { title: string; isOwnProfile?: boolean; initial: string | null; onLog: (t: string) => void }) {
+  const colors = useColors();
+  const [mine, setMine] = React.useState<Record<string, string | null>>(() => ({ [PROFILE_ACTIONS_POSTS[0].id]: initial }));
+  return (
+    <View style={styles.postsDevScenario}>
+      <Text style={[styles.sectionTitle, styles.postsDevLabel, { color: colors.creamMuted }]}>{title}</Text>
+      <ProfilePostRows
+        posts={PROFILE_ACTIONS_POSTS}
+        reachedEnd={false}
+        isOwnProfile={isOwnProfile}
+        myReactions={mine}
+        onReact={(p, emoji) => {
+          // Igual que el servidor: el mismo emoji quita la reacción; otro la cambia.
+          setMine((m) => ({ ...m, [p.id]: m[p.id] === emoji ? null : emoji }));
+          onLog(`${p.id}: reacción ${emoji}`);
+        }}
+        onComment={(p) => onLog(`${p.id}: comentar`)}
+        onPressPost={(p) => onLog(`${p.id}: abrir`)}
+      />
     </View>
   );
 }
@@ -192,4 +251,10 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 12, fontFamily: 'Inter_700Bold', textTransform: 'uppercase' },
   sectionBody: { gap: SPACING.sm },
   row: { flexDirection: 'row', gap: SPACING.sm, flexWrap: 'wrap' },
+  // Cancela el relleno de la galería (SPACING.xxl) para que la crema llegue a los bordes, como la superficie de Perfil.
+  postsDev: { marginHorizontal: -SPACING.xxl, marginBottom: -SPACING.xxl, paddingVertical: SPACING.xxl, gap: 28 },
+  postsDevTitle: { paddingHorizontal: SPACING.xxl },
+  postsDevNote: { paddingHorizontal: SPACING.xxl, fontSize: 12, fontFamily: 'Inter_500Medium', marginTop: -20 },
+  postsDevScenario: { gap: 10 },
+  postsDevLabel: { paddingHorizontal: SPACING.xxl },
 });

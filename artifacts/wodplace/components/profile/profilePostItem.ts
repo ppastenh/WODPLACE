@@ -1,0 +1,15 @@
+import type { SocialPost } from '@workspace/api-client-react';
+import type { ProfilePostItem } from '@/components/profile/groupProfilePosts';
+
+/**
+ * Convierte una publicación de la API en lo que dibujan las tarjetas de Perfil. Solo da forma (sin pedir nada). Con varias fotos (hasta 4)
+ * se usa la primera. Las tarjetas del diario no muestran reacciones ni comentarios.
+ */
+export function toProfilePostItem(post: Pick<SocialPost, 'id' | 'createdAt' | 'body' | 'imageUris'>): ProfilePostItem {
+  return {
+    id: post.id,
+    createdAt: post.createdAt,
+    body: post.body,
+    imageUri: post.imageUris.length > 0 ? post.imageUris[0] : null,
+  };
+}
