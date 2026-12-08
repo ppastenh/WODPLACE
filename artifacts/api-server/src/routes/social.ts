@@ -28,6 +28,7 @@ import { validateSocialImageUris } from "../lib/socialImageValidation";
 import { canModerateBox, resolveSessionCaller } from "../lib/panelAccess";
 import { resolveBoxIdForAthlete } from "../lib/boxContext";
 import { assertOwnsAccount } from "../lib/supabaseAuth";
+import { REACTION_EMOJIS } from "../lib/reactionSet";
 
 const router: IRouter = Router();
 
@@ -45,7 +46,6 @@ function paramString(value: string | string[] | undefined): string {
 }
 
 const EDIT_WINDOW_MS = 15 * 60 * 1000;
-const ALLOWED_EMOJIS = ["💪", "🔥", "👏", "❤️", "🎉"] as const;
 const REPORT_REASONS = ["spam", "inappropriate", "other"] as const;
 const FEED_DAYS = 60;
 const PAGE = 15;
@@ -100,7 +100,7 @@ async function enrichPosts(rows: PostRow[], viewerUserId?: string): Promise<Enri
       emojiCounts.set(r.emoji, (emojiCounts.get(r.emoji) ?? 0) + 1);
       if (r.userId === viewerUserId) myReaction = r.emoji;
     }
-    const reactionsList = ALLOWED_EMOJIS.filter((e) => emojiCounts.has(e)).map((e) => ({
+    const reactionsList = REACTION_EMOJIS.filter((e) => emojiCounts.has(e)).map((e) => ({
       emoji: e, count: emojiCounts.get(e)!,
     }));
     const ageMs = now - new Date(row.createdAt).getTime();
@@ -383,7 +383,7 @@ router.delete("/social/posts/:id/comments/:commentId", async (req: Request, res:
 // ─── Reactions ────────────────────────────────────────────────────────────────
 
 router.post("/social/posts/:id/reactions", async (req: Request, res: Response) => {
-  const parsed = z.object({ userId: z.string(), emoji: z.enum(ALLOWED_EMOJIS) }).safeParse(req.body);
+  const parsed = z.object({ userId: z.string(), emoji: z.enum(REACTION_EMOJIS) }).safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "emoji inválido" }); return; }
   const { userId, emoji } = parsed.data;
   if (!(await assertOwnsAccount(req, res, userId))) return;
@@ -407,9 +407,13 @@ router.post("/social/posts/:id/reactions", async (req: Request, res: Response) =
         res.status(403).json({ error: "Necesitas pertenecer a un box para reaccionar." });
         return;
       }
-      await db.insert(socialReactionsTable).values({ id: makeId("reaction"), postId: paramString(req.params.id), userId, emoji, boxId });
-      isNew = true;
-      if (post.userId && post.userId !== userId) {
+      // Dos toques simultáneos: el índice único (post, persona) deja pasar solo uno; el otro NO es un error, solo no crea nada.
+      const inserted = await db.insert(socialReactionsTable)
+        .values({ id: makeId("reaction"), postId: paramString(req.params.id), userId, emoji, boxId })
+        .onConflictDoNothing()
+        .returning({ id: socialReactionsTable.id });
+      isNew = inserted.length > 0;
+      if (isNew && post.userId && post.userId !== userId) {
         db.insert(wodplaceNotificationsTable).values({
           id: makeId("notif"), userId: post.userId, boxId: post.boxId,
           title: "Nueva reacción", body: `Alguien reaccionó a tu publicación con ${emoji}.`,
@@ -424,7 +428,7 @@ router.post("/social/posts/:id/reactions", async (req: Request, res: Response) =
       emojiCounts[r.emoji] = (emojiCounts[r.emoji] ?? 0) + 1;
       if (r.userId === userId) myReaction = r.emoji;
     }
-    const reactionsList = ALLOWED_EMOJIS.filter((e) => emojiCounts[e]).map((e) => ({ emoji: e, count: emojiCounts[e] }));
+    const reactionsList = REACTION_EMOJIS.filter((e) => emojiCounts[e]).map((e) => ({ emoji: e, count: emojiCounts[e] }));
     res.json({ added: isNew, myReaction, reactions: reactionsList });
   } catch (error) {
     req.log.error({ err: error }, "Error toggling reaction");

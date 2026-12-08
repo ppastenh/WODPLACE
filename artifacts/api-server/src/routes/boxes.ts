@@ -11,6 +11,7 @@ import { classesRemainingInPeriod, periodWindow, summarizePeriodClasses } from "
 import { countRecentAttempts, getRealClientIp, MAX_ATTEMPTS, recordFailedAttempt } from "../lib/inviteRateLimit";
 import { getSupabaseAdmin } from "../lib/supabaseAdmin";
 import { assertOwnsAccount, resolveSupabaseUser } from "../lib/supabaseAuth";
+import { REACTION_EMOJIS } from "../lib/reactionSet";
 
 const router: IRouter = Router();
 
@@ -18,7 +19,6 @@ const router: IRouter = Router();
 // constant, same as that file's own local `makeId` — this route file
 // intentionally doesn't import from social.ts to keep the two systems
 // decoupled).
-const ANNOUNCEMENT_REACTION_EMOJIS = ["💪", "🔥", "👏", "❤️", "🎉"] as const;
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -863,7 +863,7 @@ router.delete(
 router.post("/box-memberships/announcements/:id/reactions", async (req: Request, res: Response) => {
   const id = typeof req.params.id === "string" ? req.params.id : undefined;
   const parsed = z
-    .object({ userId: z.string(), emoji: z.enum(ANNOUNCEMENT_REACTION_EMOJIS) })
+    .object({ userId: z.string(), emoji: z.enum(REACTION_EMOJIS) })
     .safeParse(req.body);
   if (!id || !parsed.success) {
     res.status(400).json({ error: "emoji inválido" });
@@ -902,11 +902,14 @@ router.post("/box-memberships/announcements/:id/reactions", async (req: Request,
         res.status(403).json({ error: "Necesitas pertenecer a este box para reaccionar." });
         return;
       }
-      await db.execute(sql`
+      // Dos toques simultáneos: el índice único (aviso, persona) deja pasar solo uno; el otro NO es un error, solo no crea nada.
+      const inserted = await db.execute<{ id: string }>(sql`
         INSERT INTO announcement_reactions (id, announcement_id, user_id, emoji, box_id)
         VALUES (${makeId("areaction")}, ${id}, ${userId}, ${emoji}, ${boxId})
+        ON CONFLICT (announcement_id, user_id) DO NOTHING
+        RETURNING id
       `);
-      added = true;
+      added = inserted.rows.length > 0;
     }
 
     const allReactions = await db.execute<{ emoji: string; count: number }>(sql`
