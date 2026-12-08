@@ -3542,3 +3542,17 @@ describe('Agenda v2: qué dice la tarjeta de una clase fuera de la ventana o des
     assert.equal(isExpiryDay(d('2026-12-10'), null), false);
   });
 });
+
+describe('useMyPlans: misma consulta que Inicio', () => {
+  const hook = readFileSync(new URL('../../artifacts/wodplace/lib/useMyPlans.ts', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8');
+  it('usa la clave ["my-plans", userId] y la función getMyPlans, y se apaga sin usuario', () => {
+    assert.ok(hook.includes("['my-plans', userId]"), 'clave de consulta');
+    assert.ok(hook.includes('queryFn: () => getMyPlans(userId!)'), 'misma función que Inicio');
+    assert.ok(hook.includes('enabled: !!userId && enabled'), 'apagado sin usuario o si la pantalla lo apaga');
+  });
+  it('la clave y la función coinciden con la consulta actual de Inicio', () => {
+    assert.ok(home.includes("queryKey: ['my-plans', user?.id]"));
+    assert.ok(home.includes('queryFn: () => getMyPlans(user!.id)'));
+  });
+});
