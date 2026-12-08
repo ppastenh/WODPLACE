@@ -94,3 +94,17 @@ export const PROFILE_ACTIONS_POSTS: ProfilePostItem[] = [
   post('2026-12-05T15:00:00.000Z', 'Descanso activo hoy: caminata larga y mucha agua.', null),
   post('2026-12-02T15:00:00.000Z', LARGO, null),
 ];
+
+/** Grilla corta para los escenarios de carga y de error de la Galería (pedido 3). */
+export const STATE_POSTS_SHORT: ProfilePostItem[] = [
+  post('2026-12-07T15:00:00.000Z', 'Lunes de fuerza, a darle.', null),
+  post('2026-12-06T15:00:00.000Z', 'Pizarra del día', PIZARRA),
+  post('2026-12-05T15:00:00.000Z', '', ANILLO),
+  post('2026-12-02T15:00:00.000Z', 'Descanso activo hoy: caminata larga y mucha agua.', null),
+];
+
+/** Termina en una foto que quedaría sola: con hasMore se retiene; si la página siguiente falla, SE MUESTRA. */
+export const STATE_POSTS_HELD: ProfilePostItem[] = [
+  post('2026-12-07T15:00:00.000Z', 'Nuevo PR en peso muerto.', null),
+  post('2026-12-06T15:00:00.000Z', 'Foto que antes quedaba escondida', PAISAJE),
+];

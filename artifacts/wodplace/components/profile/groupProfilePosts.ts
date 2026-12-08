@@ -11,6 +11,8 @@
  *     página siguiente podría emparejarse y la tarjeta saltaría de completa a par. Si esa foto abría un mes, tampoco se dibuja su encabezado.
  *  4. Al final, SOLO con `reachedEnd`: fila "journal-end" con la fecha de la publicación más antigua.
  * Las keys salen del id de la publicación (o del mes), nunca del índice.
+ * `options.holdLonePhoto` (por defecto `!reachedEnd`) permite desactivar la retención del punto 3: si la página siguiente FALLA, la foto final
+ * debe mostrarse aunque `reachedEnd` sea falso (la decide `getPostsViewState`).
  */
 export type ProfilePostItem = {
   id: string;
@@ -47,7 +49,8 @@ const monthKey = (iso: string): string => {
   return ym ? `${ym.year}-${String(ym.month).padStart(2, '0')}` : 'sin-fecha';
 };
 
-export function groupProfilePosts(posts: readonly ProfilePostItem[], reachedEnd: boolean): ProfilePostRow[] {
+export function groupProfilePosts(posts: readonly ProfilePostItem[], reachedEnd: boolean, options: { holdLonePhoto?: boolean } = {}): ProfilePostRow[] {
+  const holdLonePhoto = options.holdLonePhoto ?? !reachedEnd;
   const rows: ProfilePostRow[] = [];
   let currentMonth: string | null = null;
   const openMonth = (post: ProfilePostItem) => {
@@ -74,7 +77,7 @@ export function groupProfilePosts(posts: readonly ProfilePostItem[], reachedEnd:
       i += 2;
       continue;
     }
-    if (!next && !reachedEnd) break; // foto final que quedaría sola: se espera a la página siguiente
+    if (!next && holdLonePhoto) break; // foto final que quedaría sola: se espera a la página siguiente
     openMonth(post);
     rows.push({ kind: 'media-full', key: post.id, post });
     i += 1;

@@ -3901,3 +3901,236 @@ describe('Mis publicaciones v2: acciones (colores, contraste y estructura)', () 
     assert.ok(medidas.length >= 8);
   });
 });
+
+// ── Mis publicaciones: estado vacío (pedido 2) ──
+import { EMPTY_BUTTON, EMPTY_DESCRIPTION, EMPTY_OTHER_PERSON, EMPTY_QUOTE, EMPTY_TITLE } from '../../artifacts/wodplace/components/profile/profileEmptyState';
+import { EMPTY_ILLUSTRATION, EMPTY_ILLUSTRATION_HEIGHT, EMPTY_ILLUSTRATION_WIDTH, type IllustrationShape } from '../../artifacts/wodplace/components/profile/emptyIllustrationData';
+
+describe('Mis publicaciones: estado vacío (regla, textos, ilustración, colores y estructura)', () => {
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const e = profilePostsColors(light).empty;
+  const medidas: string[] = [];
+  const check = (name: string, fg: string, bg: string, min: number) => {
+    const r = contrastRatio(fg, bg);
+    medidas.push(`${r.toFixed(2).padStart(6)}:1  (mín ${min})  ${name}`);
+    assert.ok(r >= min, `${name}: ${r.toFixed(2)}:1 < ${min}:1`);
+  };
+  // La regla de CUÁNDO se muestra el vacío vive en getPostsViewState (pedido 3) y se prueba en su propio bloque.
+  it('textos aprobados, exactos', () => {
+    assert.equal(EMPTY_TITLE, 'Cada historia comienza aquí.');
+    assert.equal(EMPTY_DESCRIPTION, 'Comparte tus entrenamientos, logros y momentos con tu comunidad. Este será tu espacio para recordarlos.');
+    assert.equal(EMPTY_BUTTON, 'Crear mi primera publicación');
+    assert.equal(EMPTY_QUOTE, 'Tu historia dentro del box, en un solo lugar.');
+    assert.equal(EMPTY_OTHER_PERSON, 'Aún no hay publicaciones.');
+  });
+  it('colores = tokens', () => {
+    assert.equal(e.title, '#18191A');
+    assert.equal(e.body, '#4C3D33');
+    assert.equal(e.quote, '#4C3D33');
+    assert.equal(e.buttonBackground, '#18191A');
+    assert.equal(e.buttonPressed, '#2E2F35');
+    assert.equal(e.buttonIcon, '#C79A6B');
+    assert.equal(e.buttonText, '#F6F1E8');
+  });
+  it('contraste (sobre la crema de Perfil #F2E9DB y en el botón)', () => {
+    check('título (#18191A) sobre la crema', e.title, light.cream, 4.5);
+    check('descripción, frase y "Aún no hay publicaciones." (#4C3D33) sobre la crema', e.body, light.cream, 4.5);
+    check('botón: texto (#F6F1E8) sobre #18191A', e.buttonText, e.buttonBackground, 4.5);
+    check('botón: ícono plus (#C79A6B) sobre #18191A', e.buttonIcon, e.buttonBackground, 3);
+    check('botón presionado: texto (#F6F1E8) sobre #2E2F35', e.buttonText, e.buttonPressed, 4.5);
+    check('botón presionado: ícono (#C79A6B) sobre #2E2F35', e.buttonIcon, e.buttonPressed, 3);
+  });
+  it('la ilustración es una copia fiel del SVG de origen (si el archivo está en este equipo)', () => {
+    assert.equal(EMPTY_ILLUSTRATION_WIDTH, 160);
+    assert.equal(EMPTY_ILLUSTRATION_HEIGHT, 120);
+    const url = new URL('../../artifacts/wodplace/assets/images/home/referencias-diseno/ilustracion-vacio.svg', import.meta.url);
+    if (!existsSync(url)) return; // la carpeta de referencias no se versiona
+    const svg = readFileRaw(url, 'utf8');
+    const vistos: string[] = [];
+    const recorre = (xs: IllustrationShape[]) => {
+      for (const s of xs) {
+        if (s.k === 'path') vistos.push(`d="${s.d}"`);
+        if (s.k === 'g') {
+          if (s.transform) vistos.push(`transform="${s.transform}"`);
+          recorre(s.children);
+        }
+        for (const c of [('fill' in s ? s.fill : undefined), ('stroke' in s ? s.stroke : undefined)]) if (c && c !== 'none') vistos.push(c);
+        if (s.k === 'circle') vistos.push(`cx="${s.cx}" cy="${s.cy}" r="${s.r}"`);
+        if (s.k === 'rect') vistos.push(`x="${s.x}" y="${s.y}" width="${s.width}" height="${s.height}" rx="${s.rx}"`);
+        if ('strokeWidth' in s && s.strokeWidth !== undefined) vistos.push(`stroke-width="${s.strokeWidth}"`);
+      }
+    };
+    recorre(EMPTY_ILLUSTRATION);
+    for (const v of vistos) assert.ok(svg.includes(v), `no está en el SVG: ${v}`);
+    assert.ok(vistos.length > 40, String(vistos.length));
+    const caminos = (svg.match(/ d="/g) ?? []).length;
+    let propios = 0;
+    const cuenta = (xs: IllustrationShape[]) => xs.forEach((s) => { if (s.k === 'path') propios++; if (s.k === 'g') cuenta(s.children); });
+    cuenta(EMPTY_ILLUSTRATION);
+    assert.equal(propios, caminos, 'mismos caminos que el SVG');
+  });
+  it('estructura: medidas, sin opacidad, decorativa, sin red ni navegación', () => {
+    const c = src('components/profile/ProfilePostsEmpty.tsx');
+    for (const s of ['paddingTop: 24, paddingBottom: 32', 'marginTop: 16, fontSize: 20, lineHeight: 26', "'Inter_700Bold'", 'marginTop: 8, fontSize: 14, lineHeight: 21', 'marginTop: 20', "alignSelf: 'stretch', minHeight: 48, borderRadius: 12", 'name="plus" size={18}', 'gap: 8', "'Inter_600SemiBold'", 'fontSize: 15', 'EDITORIAL_FONT', 'marginTop: 16', 'accessibilityRole="button"', 'pointerEvents="none" accessible={false}', 'PROFILE_POSTS_SIDE_MARGIN', 'isOwnProfile ? (']) {
+      assert.ok(c.includes(s), `falta: ${s}`);
+    }
+    assert.ok(!/\bopacity\s*:|shadow|elevation/.test(c), 'sin opacidad ni sombras');
+    assert.ok(!/router|useRouter|navigate|fetch\(|useQuery|api-client/.test(c), 'sin red ni navegación');
+    assert.ok(!/#[0-9A-Fa-f]{3,8}\b/.test(c), 'sin hex a mano');
+    assert.ok(!src('app/profile.tsx').includes('ProfilePostsEmpty') && !src('app/community.tsx').includes('ProfilePostsEmpty') && !src('app/member/[id].tsx').includes('ProfilePostsEmpty'), 'el perfil real y Comunidad no lo usan todavía');
+    const g = src('app/dev-gallery.tsx');
+    assert.ok(g.includes('>Sin publicaciones<') && g.includes('Sin publicaciones (perfil de otra persona)') && g.includes('toque simulado'), 'escenarios en la galería');
+  });
+  it('medidas (se imprimen para el informe)', () => {
+    console.log('\nEstado vacío — contrastes medidos:\n' + medidas.join('\n'));
+    assert.ok(medidas.length >= 6);
+  });
+});
+
+// ── Mis publicaciones: estados de carga y de error (pedido 3) ──
+import { getPostsViewState, type PostsViewInput } from '../../artifacts/wodplace/components/profile/postsViewState';
+import { ERROR_BODY, ERROR_MORE, ERROR_RETRY, ERROR_TITLE, LOADING_LABEL, LOADING_MORE_LABEL } from '../../artifacts/wodplace/components/profile/profileEmptyState';
+
+describe('Mis publicaciones: regla de estados (getPostsViewState) y foto retenida', () => {
+  const base: PostsViewInput = { count: 0, hasMore: false, isLoading: false, isLoadingMore: false, hasError: false };
+  const v = (o: Partial<PostsViewInput>) => getPostsViewState({ ...base, ...o });
+  it('primera carga sin datos: esqueletos', () => assert.deepEqual(v({ isLoading: true, hasMore: true }), { screen: 'loading', footer: 'none', holdLonePhoto: false }));
+  it('error sin datos: pantalla de error, NUNCA el vacío', () => {
+    assert.equal(v({ hasError: true }).screen, 'error');
+    assert.notEqual(v({ hasError: true }).screen, 'empty');
+  });
+  it('reintentar sin datos: vuelven los esqueletos (cargando manda sobre el error)', () => assert.equal(v({ hasError: true, isLoading: true }).screen, 'loading'));
+  it('carga terminada, sin error y 0 publicaciones: vacío (pedido 2)', () => assert.equal(v({}).screen, 'empty'));
+  it('el vacío nunca aparece mientras carga ni con error (todas las combinaciones con 0 publicaciones)', () => {
+    for (const isLoading of [false, true]) for (const hasError of [false, true]) for (const isLoadingMore of [false, true]) for (const hasMore of [false, true]) {
+      const s = v({ isLoading, hasError, isLoadingMore, hasMore });
+      assert.equal(s.screen === 'empty', !isLoading && !hasError, JSON.stringify({ isLoading, hasError, isLoadingMore, hasMore }));
+    }
+  });
+  it('con publicaciones: la grilla (list), en TODAS las combinaciones; nunca la pantalla de error ni el vacío', () => {
+    for (const isLoading of [false, true]) for (const hasError of [false, true]) for (const isLoadingMore of [false, true]) for (const hasMore of [false, true]) {
+      assert.equal(v({ count: 3, isLoading, hasError, isLoadingMore, hasMore }).screen, 'list');
+    }
+  });
+  it('cargando la página siguiente: grilla + indicador al final, foto retenida', () => assert.deepEqual(v({ count: 3, hasMore: true, isLoadingMore: true }), { screen: 'list', footer: 'loading-more', holdLonePhoto: true }));
+  it('error al cargar la página siguiente: grilla intacta + aviso, y la foto retenida SE MUESTRA', () => assert.deepEqual(v({ count: 3, hasMore: true, hasError: true }), { screen: 'list', footer: 'error', holdLonePhoto: false }));
+  it('error al recargar con publicaciones visibles: grilla intacta + el mismo aviso (nunca pantalla de error)', () => {
+    assert.deepEqual(v({ count: 3, hasMore: false, hasError: true }), { screen: 'list', footer: 'error', holdLonePhoto: false });
+    assert.deepEqual(v({ count: 3, hasMore: true, hasError: true, isLoading: false }).footer, 'error');
+  });
+  it('el cierre "Aquí comienza mi historia…" SOLO con hasMore falso, sin error y sin carga pendiente', () => {
+    assert.equal(v({ count: 3, hasMore: false }).footer, 'end');
+    assert.notEqual(v({ count: 3, hasMore: true }).footer, 'end');
+    assert.notEqual(v({ count: 3, hasMore: false, hasError: true }).footer, 'end');
+    assert.notEqual(v({ count: 3, hasMore: false, isLoadingMore: true }).footer, 'end');
+    assert.notEqual(v({ count: 3, hasMore: false, isLoading: true }).footer, 'end');
+    for (const isLoading of [false, true]) for (const hasError of [false, true]) for (const isLoadingMore of [false, true]) for (const hasMore of [false, true]) {
+      const s = v({ count: 2, isLoading, hasError, isLoadingMore, hasMore });
+      assert.equal(s.footer === 'end', !hasMore && !hasError && !isLoadingMore && !isLoading, JSON.stringify({ isLoading, hasError, isLoadingMore, hasMore }));
+    }
+  });
+  it('lista normal con más páginas por pedir: sin pie y foto retenida', () => assert.deepEqual(v({ count: 3, hasMore: true }), { screen: 'list', footer: 'none', holdLonePhoto: true }));
+  it('la foto retenida: con carga pendiente sigue escondida; con error se muestra; sin cierre', () => {
+    const mk = (id: string, photo: boolean, body = ''): ProfilePostItem => ({ id, createdAt: '2026-12-07T15:00:00.000Z', body, imageUri: photo ? `file://${id}.jpg` : null });
+    const posts = [mk('t1', false, 'a'), mk('f1', true)];
+    const filas = (o: Partial<PostsViewInput>) => {
+      const s = getPostsViewState({ ...base, count: posts.length, ...o });
+      return groupProfilePosts(posts, s.footer === 'end', { holdLonePhoto: s.holdLonePhoto }).map((r) => r.kind);
+    };
+    assert.deepEqual(filas({ hasMore: true, isLoadingMore: true }), ['month-header', 'text-full'], 'cargando más: la foto sigue retenida');
+    assert.deepEqual(filas({ hasMore: true }), ['month-header', 'text-full'], 'en reposo con más páginas: retenida');
+    assert.deepEqual(filas({ hasMore: true, hasError: true }), ['month-header', 'text-full', 'media-full'], 'error al cargar más: la foto SE MUESTRA y no hay cierre');
+    assert.deepEqual(filas({ hasMore: false, hasError: true }), ['month-header', 'text-full', 'media-full'], 'error al recargar: se muestra y sin cierre');
+    assert.deepEqual(filas({ hasMore: false }), ['month-header', 'text-full', 'media-full', 'journal-end'], 'fin real: foto + cierre');
+  });
+  it('groupProfilePosts: sin opciones se comporta como antes (retiene si no se llegó al final)', () => {
+    const p: ProfilePostItem[] = [{ id: 'f1', createdAt: '2026-12-07T15:00:00.000Z', body: '', imageUri: 'x' }];
+    assert.equal(groupProfilePosts(p, false).length, 0);
+    assert.equal(groupProfilePosts(p, false, { holdLonePhoto: false }).length, 2);
+    assert.equal(groupProfilePosts(p, true).at(-1)?.kind, 'journal-end');
+  });
+  it('una sola regla: shouldShowEmptyState ya no existe', () => {
+    const rd = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8');
+    assert.ok(!rd('components/profile/profileEmptyState.ts').includes('shouldShowEmptyState'));
+  });
+});
+
+describe('Mis publicaciones: esqueletos, error y pie (colores, contraste, textos y estructura)', () => {
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const pal = profilePostsColors(light);
+  const s = pal.status;
+  const sk = pal.skeleton;
+  const medidas: string[] = [];
+  const check = (name: string, fg: string, bg: string, min: number) => {
+    const r = contrastRatio(fg, bg);
+    medidas.push(`${r.toFixed(2).padStart(6)}:1  (mín ${min})  ${name}`);
+    assert.ok(r >= min, `${name}: ${r.toFixed(2)}:1 < ${min}:1`);
+  };
+  it('textos aprobados, exactos', () => {
+    assert.equal(ERROR_TITLE, 'No pudimos cargar tus publicaciones.');
+    assert.equal(ERROR_BODY, 'Revisa tu conexión e inténtalo de nuevo.');
+    assert.equal(ERROR_RETRY, 'Reintentar');
+    assert.equal(ERROR_MORE, 'No pudimos cargar más publicaciones.');
+    assert.equal(LOADING_LABEL, 'Cargando tus publicaciones');
+    assert.equal(LOADING_MORE_LABEL, 'Cargando más publicaciones');
+  });
+  it('colores = tokens existentes (ninguno nuevo)', () => {
+    assert.equal(sk.bar, '#E3D9C2');
+    assert.equal(sk.line, '#EFE8D8');
+    assert.equal(sk.cardBackground, '#FFFFFF');
+    assert.equal(sk.cardBorder, '#E3D9C2');
+    assert.equal(s.icon, '#8B5E34');
+    assert.equal(s.title, '#18191A');
+    assert.equal(s.body, '#4C3D33');
+    assert.equal(s.buttonBorder, '#18191A');
+    assert.equal(s.buttonPressed, '#E3D9C2');
+    assert.equal(s.spinner, '#8B5E34');
+    assert.equal(s.link, '#8B5E34');
+    assert.equal(s.linkPressed, '#E3D9C2');
+  });
+  it('contraste: pantalla de error, botón y aviso (reposo y presionado, todo sólido)', () => {
+    check('título (#18191A) sobre la crema', s.title, light.cream, 4.5);
+    check('texto (#4C3D33) sobre la crema', s.body, light.cream, 4.5);
+    check('ícono wifi-off y contorno (#8B5E34) sobre la crema', s.icon, light.cream, 3);
+    check('botón Reintentar: texto e ícono (#18191A) sobre la crema', s.buttonText, light.cream, 4.5);
+    check('botón Reintentar presionado: texto e ícono (#18191A) sobre #E3D9C2', s.buttonText, s.buttonPressed, 4.5);
+    check('aviso al final: texto (#4C3D33) sobre la crema', s.body, light.cream, 4.5);
+    check('enlace Reintentar (#8B5E34) sobre la crema', s.link, light.cream, 4.5);
+    check('indicador de carga (#8B5E34) sobre la crema', s.spinner, light.cream, 3);
+    check('enlace presionado: el texto pasa a #18191A sobre #E3D9C2', s.linkPressedText, s.linkPressed, 4.5);
+    const directo = contrastRatio('#8B5E34', '#E3D9C2');
+    medidas.push(`${directo.toFixed(2).padStart(6)}:1  (informativo)  #8B5E34 sobre #E3D9C2 directo: NO llega a 4,5, por eso el texto presionado pasa a #18191A`);
+    assert.ok(directo < 4.5 && directo > 3.9);
+  });
+  it('los esqueletos son decorativos (no se miden contra el texto): barras y líneas sobre su fondo', () => {
+    medidas.push(`${contrastRatio(sk.bar, light.cream).toFixed(2).padStart(6)}:1  (informativo)  barra #E3D9C2 sobre la crema`);
+    medidas.push(`${contrastRatio(sk.line, sk.cardBackground).toFixed(2).padStart(6)}:1  (informativo)  línea #EFE8D8 sobre la tarjeta blanca`);
+    assert.ok(true);
+  });
+  it('estructura: medidas del esqueleto, del error y del pie', () => {
+    const c = src('components/profile/ProfilePostsStates.tsx');
+    for (const t of ['width={90} height={10} radius={5}', 'marginBottom: 18', 'width={80} height={10} radius={5}', 'height={12} radius={6}', "['100%', '92%', '60%']", "['100%', '70%']", 'marginTop: 14, gap: 8', 'borderRadius: RADIUS, borderWidth: 1, padding: 16', 'aspectRatio: 1', 'const GAP = 10;', 'const RADIUS = 16;', 'PROFILE_POSTS_SIDE_MARGIN', 'const CYCLE_MS = 1200', 'respectReducedMotion', 'accessibilityLabel={LOADING_LABEL}', 'no-hide-descendants', 'paddingTop: 32', 'width: 56, height: 56, borderRadius: 28, borderWidth: 1.5', 'name="wifi-off" size={28}', 'marginTop: 14, fontSize: 16, lineHeight: 22', "'Inter_600SemiBold'", 'marginTop: 6, fontSize: 14, lineHeight: 20', 'marginTop: 18, minHeight: 44, paddingHorizontal: 20, borderRadius: 12, borderWidth: 1.5', 'name="refresh-cw" size={16}', 'gap: 8', 'fontSize: 15', 'size="small"', 'paddingVertical: 20', 'fontSize: 13', 'minHeight: 44, minWidth: 44, paddingHorizontal: 12, borderRadius: 8', 'accessibilityRole="button"']) {
+      assert.ok(c.includes(t), `falta: ${t}`);
+    }
+    assert.ok(!/\bopacity\s*:/.test(c) && !/shadow|elevation/.test(c), 'sin opacidad ni sombras en el estado presionado');
+    assert.ok(!/router|useRouter|navigate|fetch\(|useQuery|api-client/.test(c), 'sin red ni navegación');
+    assert.ok(!/#[0-9A-Fa-f]{3,8}\b/.test(c), 'sin hex a mano');
+  });
+  it('Skeleton ampliado SIN cambiar Inicio: sin las props nuevas se comporta igual (1400 ms, sin reducir movimiento, color de siempre)', () => {
+    const sk2 = src('components/ui/Skeleton.tsx');
+    for (const t of ['cycleMs = 1400', 'respectReducedMotion = false', 'const half = cycleMs / 2', 'color ?? (palette', 'isReduceMotionEnabled']) assert.ok(sk2.includes(t), t);
+    const home = src('components/home/NextClassCard.tsx');
+    assert.ok(home.includes('<Skeleton width={CIRCLE} height={CIRCLE} borderRadius={CIRCLE / 2} />'), 'Inicio lo usa sin props nuevas');
+  });
+  it('solo en la Galería (dev): el perfil real y Comunidad no los usan', () => {
+    for (const f of ['app/profile.tsx', 'app/community.tsx', 'app/member/[id].tsx']) {
+      assert.ok(!/ProfilePostsView|ProfilePostsStates|PostsLoadingSkeleton/.test(src(f)), f);
+    }
+    const g = src('app/dev-gallery.tsx');
+    for (const t of ['title="Cargando"', 'title="Error"', 'title="Cargando más"', 'title="Error al cargar más', 'title="Error al recargar con datos"', 'setTimeout(() => setRetrying(false), 1500)']) assert.ok(g.includes(t), t);
+  });
+  it('medidas (se imprimen para el informe)', () => {
+    console.log('\nEstados de carga y error — contrastes medidos:\n' + medidas.join('\n'));
+    assert.ok(medidas.length >= 11);
+  });
+});

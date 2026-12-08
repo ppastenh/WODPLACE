@@ -19,6 +19,7 @@ export type ProfilePostsPalette = {
   nextClassCardPressed: string;
   nextClassCardForeground: string;
   cream: string;
+  input: string;
   charcoalAccentLight: string;
   noticeBodyGray: string;
   postMediaFallback: string;
@@ -50,6 +51,39 @@ export function profilePostsColors(p: ProfilePostsPalette) {
       /** Cápsula de "Apoyado" (sólida) y su presionado sólido. */
       reactedCapsule: p.background,
       reactedCapsulePressed: p.cream,
+    },
+    /** Estado vacío: título #18191A, textos #4C3D33, botón grafito con ícono #C79A6B y texto #F6F1E8 (presionado #2E2F35, sólido). */
+    empty: {
+      title: p.foreground,
+      body: p.birthdayListMuted,
+      quote: p.birthdayListMuted,
+      buttonBackground: p.nextClassCard,
+      buttonPressed: p.nextClassCardPressed,
+      buttonIcon: p.charcoalAccentLight,
+      buttonText: p.nextClassCardForeground,
+    },
+    /** Esqueletos (decorativos): barras #E3D9C2 (token border), líneas #EFE8D8 (token input), tarjeta blanca con borde #E3D9C2. */
+    skeleton: {
+      bar: p.border,
+      line: p.input,
+      cardBackground: p.card,
+      cardBorder: p.border,
+    },
+    /**
+     * Pantalla de error y avisos al final de la lista. El presionado es el sólido #E3D9C2 (token border); como #8B5E34 sobre #E3D9C2 da
+     * solo 3,99:1, el texto del enlace pasa a #18191A al presionar (12,55:1).
+     */
+    status: {
+      icon: p.navActiveTextSmall,
+      title: p.foreground,
+      body: p.birthdayListMuted,
+      buttonBorder: p.foreground,
+      buttonText: p.foreground,
+      buttonPressed: p.border,
+      spinner: p.navActiveTextSmall,
+      link: p.navActiveTextSmall,
+      linkPressedText: p.foreground,
+      linkPressed: p.border,
     },
     bubble: {
       background: p.nextClassCard,

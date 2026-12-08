@@ -195,10 +195,10 @@ function rowMarginTop(rows: readonly ProfilePostRow[], i: number): number {
 }
 
 /** Lista agrupada. `total` es el total REAL (el encabezado solo se dibuja si se conoce; en la Galería es la cantidad de ejemplos). `reachedEnd` = ya no hay más páginas. */
-export function ProfilePostRows({ posts, reachedEnd, total, onPressPost, isOwnProfile, myReactions, onReact, onComment }: { posts: readonly ProfilePostItem[]; reachedEnd: boolean; total?: number; onPressPost?: OnPressPost } & TextCardActions) {
+export function ProfilePostRows({ posts, reachedEnd, holdLonePhoto, footer, total, onPressPost, isOwnProfile, myReactions, onReact, onComment }: { posts: readonly ProfilePostItem[]; reachedEnd: boolean; /** Ver `groupProfilePosts`: por defecto se retiene la última foto sola si no se llegó al final. */ holdLonePhoto?: boolean; /** Lo que va al final de la lista (indicador o aviso de error). */ footer?: React.ReactNode; total?: number; onPressPost?: OnPressPost } & TextCardActions) {
   const palette = useColors();
   const colors = profilePostsColors(palette);
-  const rows = groupProfilePosts(posts, reachedEnd);
+  const rows = groupProfilePosts(posts, reachedEnd, { holdLonePhoto });
   const actions: TextCardActions = { isOwnProfile, myReactions, onReact, onComment };
   return (
     <View style={styles.list}>
@@ -210,6 +210,7 @@ export function ProfilePostRows({ posts, reachedEnd, total, onPressPost, isOwnPr
           <Row row={row} colors={colors} onPress={onPressPost} actions={actions} />
         </View>
       ))}
+      {footer}
     </View>
   );
 }

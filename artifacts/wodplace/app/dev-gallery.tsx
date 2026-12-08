@@ -1,7 +1,9 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ProfilePostRows } from '@/components/profile/ProfilePostCards';
-import { PROFILE_ACTIONS_POSTS, PROFILE_POSTS_SCENARIOS } from '@/components/profile/profilePostsExamples';
+import { ProfilePostsEmpty } from '@/components/profile/ProfilePostsEmpty';
+import { ProfilePostsView } from '@/components/profile/ProfilePostsView';
+import { PROFILE_ACTIONS_POSTS, PROFILE_POSTS_SCENARIOS, STATE_POSTS_HELD, STATE_POSTS_SHORT } from '@/components/profile/profilePostsExamples';
 import { router } from 'expo-router';
 import { AppButton, type AppButtonVariant } from '@/components/AppButton';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
@@ -200,12 +202,50 @@ function MisPublicacionesDev() {
           />
         </View>
       ))}
+      <View style={styles.postsDevScenario}>
+        <Text style={[styles.sectionTitle, styles.postsDevLabel, { color: colors.creamMuted }]}>Sin publicaciones</Text>
+        <ProfilePostsEmpty isOwnProfile onCreate={() => setLast('crear mi primera publicación (toque simulado)')} />
+      </View>
+      <View style={styles.postsDevScenario}>
+        <Text style={[styles.sectionTitle, styles.postsDevLabel, { color: colors.creamMuted }]}>Sin publicaciones (perfil de otra persona)</Text>
+        <ProfilePostsEmpty isOwnProfile={false} />
+      </View>
+      <StateScenario title="Cargando" posts={[]} hasMore isLoading isLoadingMore={false} hasError={false} />
+      <StateScenario title="Error" posts={[]} hasMore={false} isLoading={false} isLoadingMore={false} hasError />
+      <StateScenario title="Cargando más" posts={STATE_POSTS_SHORT} hasMore isLoading={false} isLoadingMore hasError={false} />
+      <StateScenario title="Error al cargar más (la foto retenida ahora se muestra)" posts={STATE_POSTS_HELD} hasMore isLoading={false} isLoadingMore={false} hasError />
+      <StateScenario title="Error al recargar con datos" posts={STATE_POSTS_SHORT} hasMore={false} isLoading={false} isLoadingMore={false} hasError />
       <Text style={[styles.sectionTitle, styles.postsDevLabel, { color: colors.creamMuted }]}>acciones de la tarjeta de texto (5 variantes; los toques son simulados, la burbuja funciona)</Text>
       <ActionsVariant title="mi perfil" isOwnProfile initial={null} onLog={setLast} />
       <ActionsVariant title="otra persona, sin reaccionar" initial={null} onLog={setLast} />
       <ActionsVariant title="otra persona, con ❤️" initial="❤️" onLog={setLast} />
       <ActionsVariant title="otra persona, con 🔥" initial="🔥" onLog={setLast} />
       <ActionsVariant title="otra persona, con 🏆" initial="🏆" onLog={setLast} />
+    </View>
+  );
+}
+
+/** Un escenario de carga/error del pedido 3. "Reintentar" es un toque simulado: muestra los esqueletos 1,5 s y vuelve al mismo escenario. */
+function StateScenario({ title, posts, hasMore, isLoading, isLoadingMore, hasError }: { title: string; posts: typeof STATE_POSTS_SHORT; hasMore: boolean; isLoading: boolean; isLoadingMore: boolean; hasError: boolean }) {
+  const colors = useColors();
+  const [retrying, setRetrying] = React.useState(false);
+  React.useEffect(() => {
+    if (!retrying) return;
+    const t = setTimeout(() => setRetrying(false), 1500);
+    return () => clearTimeout(t);
+  }, [retrying]);
+  return (
+    <View style={styles.postsDevScenario}>
+      <Text style={[styles.sectionTitle, styles.postsDevLabel, { color: colors.creamMuted }]}>{title}</Text>
+      <ProfilePostsView
+        posts={retrying ? [] : posts}
+        hasMore={hasMore}
+        isLoading={isLoading || retrying}
+        isLoadingMore={retrying ? false : isLoadingMore}
+        hasError={retrying ? false : hasError}
+        isOwnProfile
+        onRetry={() => setRetrying(true)}
+      />
     </View>
   );
 }

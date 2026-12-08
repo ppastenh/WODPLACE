@@ -115,3 +115,11 @@ El laurel de la tarjeta "Medallas" de Inicio (variante "relieve": dos ramas sim�
 - **Edición:** recorte de ancho completo con la proporción de la tarjeta a su tamaño máximo (2432 × 1301 px, desde y = 650, es decir del 20 % al 60 % de la altura) y reducción a 1116 × 597 px (372 × 199 dp a 3x); luego rampa GRAFITO: luminancia Y = 0,299 R + 0,587 G + 0,114 B estirada entre los percentiles 2 y 98, t = recorte(0,65 + 0,7 × (Ls − 0,5), 0, techo) y color = #0D0F10 + t × (#353535 − #0D0F10), con el techo bajado a 0,76 hasta que ningún píxel del JPEG ya codificado supere la luminancia de #353535 (peor punto real #333536); JPEG calidad 85, sin metadatos (98.890 bytes), SHA-256 `75f5ffeceb01d931ae28f155c9f54eb12ab64d4dd0f898989681ca4254c3c882`. Con ese tope el gris cálido #A29E94 del subtítulo llega a 4,6:1 en el peor punto. El script de generación NO se versiona (respaldo fuera del repositorio).
 - **Archivo:** `home-fondo-sin-box.jpg`.
 - La foto no lleva logos, texto, marcas ni personas (revisada a ojo en el recorte final).
+
+## Ilustración del estado vacío de "Mis publicaciones" (diseño propio)
+
+- **Uso:** estado vacío de "Mis publicaciones" de Perfil (decisión (ao) de `DECISIONES-DISENO.md`); hoy solo en la Galería (dev).
+- **Origen:** diseño propio para WODPLACE, dibujado en el chat de diseño con asistencia de Claude (Anthropic); no es de terceros ni usa bancos de imágenes, fuentes ni íconos externos. No requiere licencia.
+- **Cómo se usa:** vectorizada a datos para react-native-svg en `artifacts/wodplace/components/profile/emptyIllustrationData.ts` (coordenadas, colores, grosores y rotaciones copiados tal cual; una prueba de `test:home-logic` lo compara con el SVG).
+- **Archivo de origen (NO se versiona):** `ilustracion-vacio.svg`, en `artifacts/wodplace/assets/images/home/referencias-diseno/` (carpeta que Git ignora). Incluye una marca de procedencia (C2PA) incrustada; el dibujo en la app no la usa.
+- Sin caras, texto ni marcas.
