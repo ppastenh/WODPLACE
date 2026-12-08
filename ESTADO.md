@@ -29,6 +29,8 @@ Antes de invitar al primer usuario real, en este orden:
 
 ## Hecho recientemente
 
+- **2026-12-08 — Mis publicaciones, pedidos 2 y 3 (estado vacío; carga y error) APROBADOS y commiteados (rama `rediseno`, SIN empujar).** Estado vacío con ilustración propia (`emptyIllustrationData.ts`, créditos en CREDITOS-IMAGENES.md); regla única `getPostsViewState` (esqueletos, error, vacío, grilla con pie: cargando más / error / cierre; la foto retenida se muestra si falla la página siguiente); esqueletos, pantalla de error y pie; `Skeleton` ampliado con props opcionales (`color`, `cycleMs`, `respectReducedMotion`) sin cambiar Inicio. Solo en la Galería (dev); el pedido 4 lo conecta al perfil real. `test:home-logic` 447, tema 32, contraste oscuro 310, frontera, pressed-opacity, tsc y expo export OK. Medido a 320/360/412 dp × letra 1,0/1,1/1,3. #8B5E34 sobre #E3D9C2 da 3,99:1: el enlace presionado pasa a #18191A.
+
 - **2026-12-08 · Mis publicaciones v2 (estilo diario), APROBADA por Pía y commiteada (rama `rediseno`, SIN empujar):** `groupProfilePosts(posts, reachedEnd)` (meses en hora de Chile, pares, foto final retenida, cierre), tarjetas, formatos y colores en `components/profile/`, ejemplos en Galería (dev). Sin contadores. Pruebas: test:home-logic 407, test:theme 32, test:dark-contrast 310, frontera, pressed-opacity, tsc y expo export OK. Medido en navegador a 320/360/412 dp × letra 1,0/1,1/1,3: sin scroll horizontal, pares del mismo alto. Incluye las acciones "Apoyar"/"Comentar" con burbuja de 5 reacciones (solo galería, sin API). Probado en navegador: toque, pulsación larga, elegir y cerrar.
 
 - **2026-12-08 — Perfil v1 CERRADO (rama `rediseno`, commit local, SIN empujar).** Elegida la opción B (tarjeta de grafito): borradas la opción A, `profileVariant.ts` y el botón "Agenda Ahora" (eliminado del todo). Solo presentación, con tu DESIGN_SENSITIVE_OK de `profile.tsx`. Etiqueta de nivel con el estilo de "Tu nivel" (`LevelTag`; usa `levelStreakModel`/`levelStreakColors` de Inicio, el escudo se redibuja porque el de Inicio no se exporta). "Cuenta Activa" sin verde (punto de cobre claro; rojo si no está activa). Cámara de la foto en cobre (`Avatar` recibe `cameraColors`). Pestañas con `SegmentedControl`. `PostsGrid` recibe `emptyColors` opcional. "Queda 1 cupo" / "Quedan N cupos" en `ClassCard` (Perfil y Agenda). No cambian: subida de la foto, frase, reservas, publicaciones, tarjeta de clase cancelada ni "Apariencia (dev)". Grilla antigua de `PostsGrid` sin arreglar a propósito (la reemplaza "Mis publicaciones"). Decisión (ak) en `DECISIONES-DISENO.md`. `test:home-logic` 373/373.
@@ -403,6 +405,8 @@ Antes de invitar al primer usuario real, en este orden:
 Nada pendiente de esta tanda — ver "Invitación de staff (Fase B1)" en Hecho recientemente, y Fase B2-B6 / Fase C más abajo en Pendientes.
 
 ## Pendientes
+
+- **Pendiente de diseño — Inicio (`NextClassCard`) no respeta "reducir movimiento" en su Skeleton:** activarlo en un pedido aparte (basta pasar `respectReducedMotion` al `Skeleton`; hoy solo lo usan los esqueletos de Mis publicaciones).
 
 - **Comunidad solo tiene ❤️:** llevar la burbuja de 4 reacciones (❤️🔥🤘🏆) cuando se rediseñe Comunidad.
 - **Comentar desde el perfil:** `PostDetailModal` no muestra comentarios; decidir en el chat de coordinación cómo reutilizar los comentarios de Comunidad (pedidos 4 y 5).
