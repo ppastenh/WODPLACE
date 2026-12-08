@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
-import { skipToken, useQuery } from '@tanstack/react-query';
-import type { MyPlan } from '@workspace/api-client-react';
 import * as Haptics from 'expo-haptics';
 import { ScreenFrame } from '@/components/ScreenFrame';
 import { useAgendaColors } from '@/components/agenda/useAgendaColors';
@@ -19,6 +17,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useBooking, ClassSession } from '@/context/BookingContext';
 import { useNotifications } from '@/context/NotificationsContext';
 import { getAdminNavItem, shouldShowContracts } from '@/lib/navigation';
+import { useMyPlans } from '@/lib/useMyPlans';
 import { useRefetchOnFocusIfStale } from '@/lib/useRefetchOnFocusIfStale';
 import {
   addDays,
@@ -73,11 +72,10 @@ export default function CalendarScreen() {
 
   const sessions = getSessionsForDate(selectedDate);
 
-  // Vencimiento del plan, para marcarlo en el calendario y avisar en las clases posteriores. Solo LEE lo que Inicio ya pidió al servidor
-  // (misma clave que GET /box-memberships/my-plans; con skipToken esta pantalla no hace ninguna consulta propia). Si Inicio aún no la
-  // cargó no hay dato: no se marca nada y el servidor sigue rechazando con PLAN_EXPIRED, que se explica en un aviso.
-  const myPlansCache = useQuery<{ plans: MyPlan[] }>({ queryKey: ['my-plans', user?.id], queryFn: skipToken });
-  const planExpiresOn = parseDateKey(myPlansCache.data?.plans.find((p) => p.isSubscribed)?.nextPaymentAt);
+  // Vencimiento del plan, para marcarlo en el calendario y bloquear los días posteriores. Mismo hook que Inicio (misma consulta y misma clave
+  // de caché): si Inicio no la cargó, Agenda la pide, así que la marca aparece aunque se abra Agenda directo.
+  const myPlansQuery = useMyPlans(user?.id);
+  const planExpiresOn = parseDateKey(myPlansQuery.data?.plans.find((p) => p.isSubscribed)?.nextPaymentAt);
   const expiryNotice = planExpiryNotice(today, planExpiresOn);
 
   const goToToday = () => {

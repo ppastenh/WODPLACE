@@ -3462,8 +3462,10 @@ describe('Agenda: colores, 24 horas y presionado sólido', () => {
     const calendar = src('app/calendar.tsx');
     assert.ok(calendar.includes("useState<ViewMode>('week')"));
     assert.ok(calendar.indexOf("key: 'week', label: 'Semana'") < calendar.indexOf("key: 'month', label: 'Mes'"));
-    assert.ok(calendar.includes('queryFn: skipToken'), 'el vencimiento se LEE del caché de Inicio, sin consulta propia');
-    assert.ok(!calendar.includes('queryFn: () =>'), 'calendar.tsx no define consultas propias (solo lee el caché)');
+    assert.ok(calendar.includes('useMyPlans(user?.id)') && !calendar.includes('skipToken'), 'el vencimiento se pide con el MISMO hook que Inicio (se carga aunque no se pase por Inicio)');
+    assert.ok(!calendar.includes('queryFn: () =>') && !calendar.includes('getMyPlans'), 'calendar.tsx no define consultas propias');
+    const homeSrc = src('app/home.tsx');
+    assert.ok(homeSrc.includes('useMyPlans(user?.id, !!hasActivePlan)') && !homeSrc.includes('getMyPlans'), 'Inicio usa el mismo hook, solo con plan activo');
     const month = src('components/MonthCalendar.tsx');
     assert.ok(month.includes('width: 32') && month.includes('fontSize: 13'), 'círculo de 32 y número de 13');
     assert.ok(month.includes('disabled={isPast || isAfterPlan}') && !month.includes('isTooFar}'), 'solo pasados y posteriores al vencimiento se desactivan; la ventana de 7 días no');
@@ -3551,8 +3553,8 @@ describe('useMyPlans: misma consulta que Inicio', () => {
     assert.ok(hook.includes('queryFn: () => getMyPlans(userId!)'), 'misma función que Inicio');
     assert.ok(hook.includes('enabled: !!userId && enabled'), 'apagado sin usuario o si la pantalla lo apaga');
   });
-  it('la clave y la función coinciden con la consulta actual de Inicio', () => {
-    assert.ok(home.includes("queryKey: ['my-plans', user?.id]"));
-    assert.ok(home.includes('queryFn: () => getMyPlans(user!.id)'));
+  it('Inicio y Agenda usan este mismo hook (una sola consulta compartida)', () => {
+    assert.ok(home.includes('useMyPlans(user?.id, !!hasActivePlan)'));
+    assert.ok(readFileSync(new URL('../../artifacts/wodplace/app/calendar.tsx', import.meta.url), 'utf8').includes('useMyPlans(user?.id)'));
   });
 });

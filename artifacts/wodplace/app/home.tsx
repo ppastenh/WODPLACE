@@ -6,7 +6,6 @@ import {
   getAchievements,
   getBoxAnnouncements,
   getContractAcceptance,
-  getMyPlans,
   getTodayWod,
   getUpcomingBirthdays,
   listPrs,
@@ -34,6 +33,7 @@ import { nextClassCardState } from '@/lib/nextClassCard';
 import { planProgressView } from '@/lib/planProgress';
 import { useCancellationNotices } from '@/lib/useCancellationNotices';
 import { useWaitlistNotices } from '@/lib/useWaitlistNotices';
+import { useMyPlans } from '@/lib/useMyPlans';
 import { useRefetchOnFocusIfStale } from '@/lib/useRefetchOnFocusIfStale';
 import { isBirthdayToday, toDateKey, todayInChile } from '@/lib/dateUtils';
 import { hashString } from '@/constants/classSchedule';
@@ -123,11 +123,7 @@ export default function HomeScreen() {
   const birthdays = (hasBoxMembership && birthdaysQuery.data?.birthdays) || [];
 
   // Subscribed plan + real period stats (see GET /box-memberships/my-plans).
-  const myPlanQuery = useQuery({
-    queryKey: ['my-plans', user?.id],
-    queryFn: () => getMyPlans(user!.id),
-    enabled: !!user?.id && !!hasActivePlan,
-  });
+  const myPlanQuery = useMyPlans(user?.id, !!hasActivePlan);
   useRefetchOnFocusIfStale(myPlanQuery);
   const myPlan = hasActivePlan
     ? (myPlanQuery.data?.plans.find((p) => p.isSubscribed) ?? null)
