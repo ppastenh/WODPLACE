@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { readFileSync } from 'node:fs';
 
 import colorsModule from '../../artifacts/wodplace/constants/colors';
 import { NO_COACH_LABEL, coachLine, nextClassCardState } from '../../artifacts/wodplace/lib/nextClassCard';
@@ -293,5 +294,19 @@ describe('Tarjeta ancha "Progreso mensual": número, barra y "reservadas" por ti
   it('sin plan y cargando: no hay tarjeta ancha (compacta o esqueleto)', () => {
     assert.equal(monthlyCardParts({ kind: 'none' }), null);
     assert.equal(monthlyCardParts({ kind: 'loading' }), null);
+  });
+});
+
+describe('useMyPlans: misma consulta que Inicio', () => {
+  const hook = readFileSync(new URL('../../artifacts/wodplace/lib/useMyPlans.ts', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../../artifacts/wodplace/app/home.tsx', import.meta.url), 'utf8');
+  it('usa la clave ["my-plans", userId] y la función getMyPlans, y se apaga sin usuario', () => {
+    assert.ok(hook.includes("['my-plans', userId]"), 'clave de consulta');
+    assert.ok(hook.includes('queryFn: () => getMyPlans(userId!)'), 'misma función que Inicio');
+    assert.ok(hook.includes('enabled: !!userId && enabled'), 'apagado sin usuario o si la pantalla lo apaga');
+  });
+  it('la clave y la función coinciden con la consulta actual de Inicio', () => {
+    assert.ok(home.includes("queryKey: ['my-plans', user?.id]"));
+    assert.ok(home.includes('queryFn: () => getMyPlans(user!.id)'));
   });
 });
