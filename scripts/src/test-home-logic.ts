@@ -3349,3 +3349,196 @@ describe('Ventana "Te inscribimos en una clase" (WaitlistNoticeModal.tsx y waitl
     assert.equal(shouldShowWaitlistNotice(1, 0, free), true);
   });
 });
+
+// ── Agenda (rediseño 2026-12): contraste medido, 24 h, presionado sólido y límites de lo que se tocó ──
+import { agendaColors } from '../../artifacts/wodplace/components/agenda/agendaColors';
+import { formatHM } from '../../artifacts/wodplace/lib/dateUtils';
+
+describe('Agenda: colores, 24 horas y presionado sólido', () => {
+  const a = agendaColors(light);
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const TEXT = 4.5;
+  const NONTEXT = 3;
+  const medidas: string[] = [];
+  const check = (name: string, fg: string, bg: string, min: number) => {
+    const r = contrastRatio(fg, bg);
+    medidas.push(`${r.toFixed(2).padStart(6)}:1  (mín ${min})  ${name}`);
+    assert.ok(r >= min, `${name}: ${r.toFixed(2)}:1 < ${min}:1`);
+  };
+
+  it('texto ≥ 4,5:1 en reposo y presionado (tarjeta, calendario, botones, etiquetas, ventanas, cabecera)', () => {
+    check('nombre y texto de la tarjeta (crema) sobre grafito', a.cardText, a.card, TEXT);
+    check('texto gris cálido (coach, duración, cupos) sobre grafito', a.cardTextMuted, a.card, TEXT);
+    check('hora y "Quedan N" (cobre claro) sobre grafito', a.accent, a.card, TEXT);
+    check('días del calendario (crema) sobre grafito presionado', a.cardText, a.cardPressed, TEXT);
+    check('gris cálido sobre grafito presionado (opción de Mes/Semana)', a.cardTextMuted, a.cardPressed, TEXT);
+    check('etiqueta Agendado / En espera (cobre claro) presionada', a.accent, a.cardPressed, TEXT);
+    check('"Agendar": texto carbón sobre cobre', a.buttonText, a.button, TEXT);
+    check('"Agendar" presionado: carbón sobre cobre claro', a.buttonText, a.buttonPressed, TEXT);
+    check('día elegido: carbón sobre cobre', a.daySelectedText, a.daySelected, TEXT);
+    check('día elegido presionado: carbón sobre cobre claro', a.daySelectedText, a.daySelectedPressed, TEXT);
+    check('opción elegida de Mes/Semana: carbón sobre cobre', a.buttonText, a.button, TEXT);
+    check('"Cancelando…": carbón sobre rojo', a.buttonText, a.danger, TEXT);
+    check('"Sí, cancelar" (rojo) sobre grafito', a.danger, a.card, TEXT);
+    check('"Sí, cancelar" presionado (rojo sobre carbón)', a.danger, a.dangerPressedBg, TEXT);
+    check('clase terminada: texto apagado sobre grafito', a.endedText, a.card, TEXT);
+    check('título y fecha de la pantalla sobre la crema', a.surfaceText, a.surface, TEXT);
+    check('texto secundario y ícono vacío sobre la crema', a.surfaceTextMuted, a.surface, TEXT);
+    check('flechas del mes sobre la crema presionada', a.surfaceText, a.surfaceButtonPressed, TEXT);
+    check('logo y menú (crema) sobre la barra de carbón', light.cream, light.charcoal, TEXT);
+    check('logo y menú (crema) sobre la barra presionada', light.cream, light.charcoalPressed, TEXT);
+  });
+
+  it('íconos, bordes y puntos ≥ 3:1', () => {
+    check('borde de la etiqueta Agendado (cobre claro) sobre grafito', a.accent, a.card, NONTEXT);
+    check('borde de la tarjeta reservada (cobre) sobre grafito', a.cardBorderBooked, a.card, NONTEXT);
+    check('borde de "Cancelando…" y "Sí, cancelar" (rojo) sobre grafito', a.danger, a.card, NONTEXT);
+    check('borde de "No se puede cancelar" (gris cálido) sobre grafito', a.cardTextMuted, a.card, NONTEXT);
+    check('aro de hoy y punto de reserva (cobre claro) sobre grafito', a.accent, a.card, NONTEXT);
+    check('barrita de la hoja (gris cálido) sobre grafito', a.cardTextMuted, a.card, NONTEXT);
+    check('ícono de usuarios (cobre claro) sobre grafito', a.accent, a.card, NONTEXT);
+    check('punto de avisos de la campana (cobre claro) sobre carbón', light.charcoalAccentLight, light.charcoal, NONTEXT);
+    check('borde de la tarjeta grafito contra la crema (tarjeta se distingue)', a.card, a.surface, NONTEXT);
+    // v2: días tocables fuera de la ventana, candado de la tarjeta y marca del vencimiento
+    check('número de un día tocable fuera de la ventana (gris cálido) sobre grafito', a.cardTextMuted, a.card, TEXT);
+    check('ese mismo número con el círculo presionado (grafito presionado)', a.cardTextMuted, a.cardPressed, TEXT);
+    check('texto "Se abre el…" / "Tu plan vence el…" (gris cálido) sobre grafito', a.cardTextMuted, a.card, TEXT);
+    check('contorno e ícono del candado (gris cálido) sobre grafito', a.cardTextMuted, a.card, NONTEXT);
+    check('punto de reserva (cobre claro) sobre grafito', a.accent, a.card, NONTEXT);
+    // v3: vencimiento en rojo
+    check('número del día de vencimiento (rojo) sobre grafito, en reposo', a.danger, a.card, TEXT);
+    check('número del día de vencimiento presionado (crema) sobre grafito presionado', a.cardText, a.cardPressed, TEXT);
+    check('aro rojo del día de vencimiento sobre grafito', a.danger, a.card, NONTEXT);
+    check('aro rojo del día de vencimiento sobre grafito presionado', a.danger, a.cardPressed, NONTEXT);
+    check('punto rojo bajo el calendario sobre la crema', a.danger, a.surface, NONTEXT);
+    check('frase "Tu plan vence/venció el…" (texto de la pantalla) sobre la crema', a.surfaceText, a.surface, TEXT);
+    check('días posteriores al vencimiento (apagados) — informativo, mismo gris de los días pasados', a.dayDisabled, a.card, NONTEXT);
+  });
+
+  it('presionado SÓLIDO: ningún color de estado presionado lleva opacidad y los de Agenda son hex sólidos', () => {
+    for (const k of ['cardPressed', 'buttonPressed', 'daySelectedPressed', 'surfaceButtonPressed', 'dangerPressedBg'] as const) {
+      assert.match(a[k], /^#[0-9a-fA-F]{6}$/, k);
+    }
+    for (const f of ['components/ClassCard.tsx', 'components/MonthCalendar.tsx', 'components/WeekCalendar.tsx', 'components/SegmentedControl.tsx', 'components/CancelConfirmModal.tsx', 'components/AttendeesModal.tsx', 'components/BottomSheet.tsx', 'components/CharcoalHeader.tsx', 'components/ScreenFrame.tsx']) {
+      const t = src(f);
+      assert.ok(!/\bopacity\s*:/.test(t), `${f}: no debe usar opacity`);
+    }
+    const calendar = src('app/calendar.tsx');
+    assert.ok(!/\bopacity\s*:/.test(calendar));
+  });
+
+  it('formato de 24 horas: "07:00", "19:30", sin AM/PM', () => {
+    assert.equal(formatHM(0), '00:00');
+    assert.equal(formatHM(7 * 60), '07:00');
+    assert.equal(formatHM(12 * 60), '12:00');
+    assert.equal(formatHM(19 * 60 + 30), '19:30');
+    assert.equal(formatHM(23 * 60 + 59), '23:59');
+    assert.equal(formatHM(1440 + 5), '00:05');
+    assert.ok(!/AM|PM/.test(formatHM(13 * 60)));
+    const card = src('components/ClassCard.tsx');
+    assert.ok(card.includes('formatHM(session.startMinutes)') && !card.includes('formatHM24'));
+  });
+
+  it('Agenda NO cambia reservas: calendar.tsx conserva sus llamadas y reglas, y no queda violeta ni AppHeader', () => {
+    const calendar = src('app/calendar.tsx');
+    for (const s of ['await book(session)', 'await cancel(session)', "error.message === 'WAITLIST_FULL'", "error.message === 'DAILY_LIMIT_REACHED'", "error.message === 'PLAN_LIMIT_REACHED'", "error.message === 'CONTRACTS_PENDING'", "error.message === 'SESSION_ENDED'", "error.message === 'CANNOT_CANCEL_PAST_SESSION'", 'hasAnyBookingOnDate(session.date)', 'if (session.hasStarted)', "user?.status !== 'active'", 'getAttendeeNames(attendeesSession, user.name)']) {
+      assert.ok(calendar.includes(s), `falta: ${s}`);
+    }
+    assert.ok(!calendar.includes('AppHeader'));
+    for (const f of ['app/calendar.tsx', 'components/ClassCard.tsx', 'components/MonthCalendar.tsx', 'components/WeekCalendar.tsx', 'components/SegmentedControl.tsx', 'components/CancelConfirmModal.tsx', 'components/AttendeesModal.tsx', 'components/BottomSheet.tsx']) {
+      const t = src(f);
+      assert.ok(!/colors\.(primary|secondary|secondaryForeground|primaryForeground)\b/.test(t) && !t.includes('#4B3CF5'), `${f}: sin violeta`);
+    }
+    const modal = src('components/CancelConfirmModal.tsx');
+    assert.ok(modal.includes('onPress={onConfirm}') && modal.includes('onPress={onClose}'), 'confirmar y cerrar siguen conectados');
+  });
+
+  it('medidas (se imprimen para el informe)', () => {
+    console.log('\nAgenda — contrastes medidos:\n' + medidas.join('\n'));
+    assert.ok(medidas.length >= 36);
+  });
+
+  it('Agenda v2: Semana a la izquierda y activa al abrir; mes compacto; sin llamadas de red propias', () => {
+    const calendar = src('app/calendar.tsx');
+    assert.ok(calendar.includes("useState<ViewMode>('week')"));
+    assert.ok(calendar.indexOf("key: 'week', label: 'Semana'") < calendar.indexOf("key: 'month', label: 'Mes'"));
+    assert.ok(calendar.includes('queryFn: skipToken'), 'el vencimiento se LEE del caché de Inicio, sin consulta propia');
+    assert.ok(!calendar.includes('queryFn: () =>'), 'calendar.tsx no define consultas propias (solo lee el caché)');
+    const month = src('components/MonthCalendar.tsx');
+    assert.ok(month.includes('width: 32') && month.includes('fontSize: 13'), 'círculo de 32 y número de 13');
+    assert.ok(month.includes('disabled={isPast || isAfterPlan}') && !month.includes('isTooFar}'), 'solo pasados y posteriores al vencimiento se desactivan; la ventana de 7 días no');
+  });
+});
+
+// ── Agenda v2: candado de las clases (ventana de 7 días y vencimiento del plan) ──
+import { dayLock, lockLabel, parseDateKey, shortDayText, dateOnlyText, isExpiryDay, isAfterPlanExpiry, planExpiryNotice } from '../../artifacts/wodplace/components/agenda/bookingWindowView';
+
+describe('Agenda v2: qué dice la tarjeta de una clase fuera de la ventana o después del vencimiento', () => {
+  const src = (f: string) => readFileSync(new URL('../../artifacts/wodplace/' + f, import.meta.url), 'utf8');
+  const d = (key: string) => parseDateKey(key)!;
+  const max = d('2026-12-13'); // hoy (lunes 7 dic) + 6
+  it('parseDateKey: lee "YYYY-MM-DD" y rechaza lo mal formado', () => {
+    assert.equal(parseDateKey('2026-12-07')?.getDate(), 7);
+    assert.equal(parseDateKey('2026-12-07T00:00:00Z')?.getMonth(), 11);
+    assert.equal(parseDateKey(null), null);
+    assert.equal(parseDateKey(undefined), null);
+    assert.equal(parseDateKey(''), null);
+    assert.equal(parseDateKey('hoy'), null);
+  });
+  it('dentro de hoy..hoy+6 y sin vencimiento: sin candado (se puede agendar)', () => {
+    for (const k of ['2026-12-07', '2026-12-10', '2026-12-13']) assert.equal(dayLock(d(k), max, null), null);
+  });
+  it('hoy+7 en adelante: "Se abre el" 6 días antes de la clase', () => {
+    assert.equal(lockLabel(dayLock(d('2026-12-14'), max, null)!), 'Se abre el lun 8 dic'.replace('lun 8', 'mar 8'));
+    assert.equal(lockLabel(dayLock(d('2026-12-20'), max, null)!), 'Se abre el lun 14 dic');
+    assert.equal(dayLock(d('2026-12-20'), max, null)!.kind, 'opens');
+  });
+  it('coincide con la regla del servidor: la clase del día X se abre cuando hoy+6 ≥ X', () => {
+    const clase = d('2026-12-20');
+    assert.equal(dayLock(clase, d('2026-12-20'), null), null); // hoy = 14 dic → hoy+6 = 20 dic
+    assert.ok(dayLock(clase, d('2026-12-19'), null)); // hoy = 13 dic → todavía no
+  });
+  it('vencimiento del plan: el día mismo aún vale; el siguiente queda como plan vencido', () => {
+    const vence = d('2026-12-10');
+    assert.equal(dayLock(d('2026-12-10'), max, vence), null);
+    const l = dayLock(d('2026-12-11'), max, vence)!;
+    assert.equal(l.kind, 'expired');
+    assert.equal(lockLabel(l), 'Plan vencido');
+  });
+  it('si la clase es posterior al vencimiento Y está fuera de la ventana manda el vencimiento (esperar no lo arregla)', () => {
+    assert.equal(dayLock(d('2026-12-30'), max, d('2026-12-10'))!.kind, 'expired');
+  });
+  it('plan que vence más allá de la ventana: solo "Se abre"', () => {
+    assert.equal(dayLock(d('2026-12-18'), max, d('2027-01-15'))!.kind, 'opens');
+  });
+  it('Agenda v3: los días POSTERIORES al vencimiento no se pueden tocar; el del vencimiento sí', () => {
+    const vence = d('2026-12-10');
+    assert.equal(isAfterPlanExpiry(d('2026-12-10'), vence), false);
+    assert.equal(isAfterPlanExpiry(d('2026-12-11'), vence), true);
+    assert.equal(isAfterPlanExpiry(d('2027-02-01'), vence), true);
+    assert.equal(isAfterPlanExpiry(d('2026-12-11'), null), false, 'sin dato no se bloquea nada');
+    for (const f of ['components/MonthCalendar.tsx', 'components/WeekCalendar.tsx']) {
+      const t = src(f);
+      assert.ok(t.includes('disabled={isPast || isAfterPlan}'), f + ': pasados y posteriores al vencimiento no se tocan');
+      assert.ok(t.includes('borderColor: a.danger'), f + ': el día del vencimiento lleva aro rojo');
+      assert.ok(!t.includes('expiryMark'), f + ': ya no hay rayita');
+    }
+  });
+  it('Agenda v3: frase bajo el calendario (vigente y vencido)', () => {
+    assert.equal(planExpiryNotice(d('2026-12-07'), null), null);
+    assert.deepEqual(planExpiryNotice(d('2026-12-07'), d('2026-12-17')), { expired: false, text: 'Tu plan vence el 17 dic' });
+    assert.deepEqual(planExpiryNotice(d('2026-12-17'), d('2026-12-17')), { expired: false, text: 'Tu plan vence el 17 dic' });
+    assert.deepEqual(planExpiryNotice(d('2026-12-18'), d('2026-12-17')), { expired: true, text: 'Tu plan venció el 17 dic. Renuévalo con tu box para agendar.' });
+    const card = src('components/ClassCard.tsx');
+    const lock = card.slice(card.indexOf('function LockBadge'), card.indexOf('function EndedBadge'));
+    assert.ok(!lock.includes('styles.badge,') && !lock.includes('borderColor'), 'el aviso de la tarjeta no lleva borde ni forma de botón');
+  });
+  it('textos de fecha y marca del día de vencimiento', () => {
+    assert.equal(shortDayText(d('2026-12-14')), 'lun 14 dic');
+    assert.equal(shortDayText(d('2027-03-09')), 'mar 9 mar');
+    assert.equal(dateOnlyText(d('2026-11-26')), '26 nov');
+    assert.equal(isExpiryDay(d('2026-12-10'), d('2026-12-10')), true);
+    assert.equal(isExpiryDay(d('2026-12-09'), d('2026-12-10')), false);
+    assert.equal(isExpiryDay(d('2026-12-10'), null), false);
+  });
+});

@@ -1,10 +1,11 @@
 import React from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { useColors } from '@/hooks/useColors';
+import { useAgendaColors } from '@/components/agenda/useAgendaColors';
 import { ClassSession } from '@/context/BookingContext';
 import { formatClassDateShort, formatHM } from '@/lib/dateUtils';
 import { AppButton } from '@/components/AppButton';
+import { lockLabel, type DayLock } from '@/components/agenda/bookingWindowView';
 import { SPACING } from '@/constants/spacing';
 import { RADIUS } from '@/constants/radius';
 import { FONT_SIZE } from '@/constants/typography';
@@ -17,6 +18,13 @@ interface ClassCardProps {
   actionSlot: React.ReactNode;
 }
 
+/**
+ * TARJETA DE CLASE (Agenda y Perfil > Agendado), rediseño 2026-12: grafito como las tarjetas de Inicio, nombre en Anton crema, hora en
+ * 24 h ("07:00", "19:30") en cobre claro, textos secundarios en gris cálido, puntos y números de cobre claro. Con reserva o en lista de
+ * espera el borde es de cobre. Una clase terminada sin reserva se apaga con colores SÓLIDOS más apagados (no con opacidad). Los botones
+ * son de cobre con texto carbón y todos los presionados son sólidos. Solo cambia el dibujo: quién reserva, cancela o espera lo decide
+ * calendar.tsx / profile.tsx, no esta tarjeta.
+ */
 export function ClassCard({
   session,
   now,
@@ -24,52 +32,55 @@ export function ClassCard({
   onPressAttendees,
   actionSlot,
 }: ClassCardProps) {
-  const colors = useColors();
+  const a = useAgendaColors();
 
-  // Atenuada y sin botón de reservar si ya terminó (hora de fin, hora de
+  // Apagada y sin botón de reservar si ya terminó (hora de fin, hora de
   // Chile -- ver isSessionEndedInChile) y el alumno no tiene nada
   // reservado ahí; una reserva ya hecha sigue viéndose normal (el
   // historial, ver profile.tsx, la necesita visible igual que antes).
   const dimmed = session.hasEnded && !session.isBooked && !session.isWaitlisted;
+  const mine = session.isBooked || session.isWaitlisted;
+  const primary = dimmed ? a.endedText : a.cardText;
+  const secondary = a.cardTextMuted;
+  const accent = dimmed ? a.endedText : a.accent;
 
   return (
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.card, borderColor: colors.border },
-        dimmed && styles.cardEnded,
+        { backgroundColor: a.card, borderColor: mine ? a.cardBorderBooked : a.cardBorder },
       ]}
     >
       <View style={styles.headerRow}>
-        <Text style={[styles.type, { color: colors.foreground }]} numberOfLines={1}>
+        <Text style={[styles.type, { color: primary }]} numberOfLines={1}>
           {session.type}
         </Text>
-        <Text style={[styles.time, { color: colors.mutedForeground }]} numberOfLines={1}>
+        <Text style={[styles.time, { color: accent }]} numberOfLines={1}>
           {showDayLabel ? `${formatClassDateShort(session.date)} · ` : ''}
           {formatHM(session.startMinutes)}
         </Text>
       </View>
 
-      <Text style={[styles.coach, { color: colors.mutedForeground }]}>
+      <Text style={[styles.coach, { color: secondary }]}>
         Imparte: {session.coach}
       </Text>
 
       {session.notes ? (
-        <Text style={[styles.notes, { color: colors.foreground }]} numberOfLines={3}>
+        <Text style={[styles.notes, { color: primary }]} numberOfLines={3}>
           {session.notes}
         </Text>
       ) : null}
 
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
-          <View style={[styles.dot, { backgroundColor: colors.primary }]} />
-          <Text style={[styles.statText, { color: colors.mutedForeground }]}>
+          <View style={[styles.dot, { backgroundColor: accent }]} />
+          <Text style={[styles.statText, { color: secondary }]}>
             {session.durationLabel}
           </Text>
         </View>
         <View style={styles.statItem}>
-          <View style={[styles.dot, { backgroundColor: colors.primary }]} />
-          <Text style={[styles.statText, { color: colors.mutedForeground }]}>
+          <View style={[styles.dot, { backgroundColor: accent }]} />
+          <Text style={[styles.statText, { color: secondary }]}>
             {session.capacity} máx
           </Text>
         </View>
@@ -84,16 +95,16 @@ export function ClassCard({
             { transform: [{ scale: pressed ? 0.95 : 1 }] },
           ]}
         >
-          <Text style={[styles.footerText, { color: colors.mutedForeground }]}>
+          <Text style={[styles.footerText, { color: secondary }]}>
             Quedan{' '}
-            <Text style={{ color: colors.primary, fontFamily: 'Inter_700Bold' }}>
+            <Text style={{ color: accent, fontFamily: 'Inter_700Bold' }}>
               {session.remaining}
             </Text>{' '}
             cupos
           </Text>
-          <Feather name="users" size={13} color={colors.mutedForeground} />
+          <Feather name="users" size={13} color={accent} />
         </Pressable>
-        {actionSlot}
+        <View style={styles.actionSlot}>{actionSlot}</View>
       </View>
     </View>
   );
@@ -110,7 +121,7 @@ export function AgendadoBadge({
   onRequestCancel?: () => void;
   label?: string;
 }) {
-  const colors = useColors();
+  const a = useAgendaColors();
 
   const handlePress = () => {
     if (!onRequestCancel) return;
@@ -124,41 +135,43 @@ export function AgendadoBadge({
     onRequestCancel();
   };
 
+  // Etiqueta con contorno de cobre claro sobre el grafito (reservado) o rojo sólido con texto carbón ("Cancelando…"). Si ya no se puede
+  // cancelar (falta menos de 1 hora) el contorno y el texto pasan a gris cálido SÓLIDO, sin opacidad. Presionado: relleno sólido.
   function renderBadge(pressed: boolean) {
-    const bg = active
-      ? pressed
-        ? colors.destructivePressed
-        : colors.destructive
-      : pressed
-        ? colors.secondaryPressed
-        : colors.secondary;
+    const waiting = label.startsWith('En espera');
+    const fg = active ? a.buttonText : canCancel ? a.accent : a.cardTextMuted;
+    const border = active ? a.danger : canCancel ? a.accent : a.cardTextMuted;
+    const bg = active ? a.danger : pressed ? a.cardPressed : 'transparent';
     return (
-      <View style={[styles.badge, { backgroundColor: bg, opacity: canCancel ? 1 : 0.6 }]}>
-        <Feather
-          name={active ? 'x' : 'check'}
-          size={13}
-          color={active ? colors.destructiveForeground : colors.secondaryForeground}
-        />
-        <Text style={[styles.badgeText, { color: active ? colors.destructiveForeground : colors.secondaryForeground }]}>
-          {active ? 'Cancelando…' : label}
-        </Text>
+      <View style={[styles.badge, { backgroundColor: bg, borderColor: border }]}>
+        <Feather name={active ? 'x' : waiting ? 'clock' : 'check'} size={13} color={fg} />
+        <Text style={[styles.badgeText, { color: fg }]}>{active ? 'Cancelando…' : label}</Text>
       </View>
     );
   }
 
   if (!onRequestCancel) return renderBadge(false);
 
-  // Fondo SÓLIDO al presionar (destructivePressed/secondaryPressed), no
-  // opacidad -- ver AUDITORIA-VISUAL.md.
   return <Pressable onPress={handlePress} hitSlop={6}>{({ pressed }) => renderBadge(pressed)}</Pressable>;
 }
 
-function EndedBadge() {
-  const colors = useColors();
+/** Clase que todavía no se puede agendar ("Se abre el lun 14 dic") o de un plan vencido. Solo informa: ícono y texto en gris cálido sólido, SIN borde ni forma de botón. */
+function LockBadge({ lock }: { lock: NonNullable<DayLock> }) {
+  const a = useAgendaColors();
   return (
-    <View style={[styles.badge, { backgroundColor: colors.secondary, opacity: 0.6 }]}>
-      <Feather name="check-circle" size={13} color={colors.secondaryForeground} />
-      <Text style={[styles.badgeText, { color: colors.secondaryForeground }]}>Terminada</Text>
+    <View style={styles.lockInfo} accessibilityLabel={lockLabel(lock)}>
+      <Feather name={lock.kind === 'opens' ? 'clock' : 'alert-circle'} size={13} color={a.cardTextMuted} />
+      <Text style={[styles.badgeText, { color: a.cardTextMuted }]} numberOfLines={1}>{lockLabel(lock)}</Text>
+    </View>
+  );
+}
+
+function EndedBadge() {
+  const a = useAgendaColors();
+  return (
+    <View style={[styles.badge, { borderColor: a.endedText }]}>
+      <Feather name="check-circle" size={13} color={a.endedText} />
+      <Text style={[styles.badgeText, { color: a.endedText }]}>Terminada</Text>
     </View>
   );
 }
@@ -168,11 +181,14 @@ export function ClassActionButton({
   onBook,
   onRequestCancel,
   cancelPending = false,
+  lock = null,
 }: {
   session: ClassSession;
   onBook: () => void;
   onRequestCancel: () => void;
   cancelPending?: boolean;
+  /** Si la clase está fuera de la ventana de agendamiento o después del vencimiento del plan, en vez de "Agendar" se muestra por qué. */
+  lock?: DayLock;
 }) {
   if (session.isBooked) {
     return <AgendadoBadge canCancel={session.canCancel} active={cancelPending} onRequestCancel={onRequestCancel} />;
@@ -192,13 +208,17 @@ export function ClassActionButton({
   if (session.hasEnded) {
     return <EndedBadge />;
   }
+  // Fuera de la ventana de 7 días o después del vencimiento del plan: el servidor la rechazaría, así que no se ofrece "Agendar".
+  if (lock) {
+    return <LockBadge lock={lock} />;
+  }
   // A started-but-still-today class stays bookable — calendar.tsx's
   // handleBook() gates it behind a confirmation ("¿reservar igual?") instead
   // of blocking it outright here.
   if (session.remaining <= 0) {
-    return <AppButton label="Lista de espera" variant="waitlist" onPress={onBook} compact />;
+    return <AppButton label="Lista de espera" variant="copperOutline" onPress={onBook} compact />;
   }
-  return <AppButton label="Agendar" variant="primary" onPress={onBook} compact />;
+  return <AppButton label="Agendar" variant="copper" onPress={onBook} compact />;
 }
 
 // Fase 1 (tokens): solo valores que calzan EXACTO con SPACING/RADIUS/
@@ -207,14 +227,12 @@ export function ClassActionButton({
 // token y quedan sin tocar a propósito -- ver la propuesta de Fase 2
 // (alineación) antes de mover cualquiera de esos.
 const styles = StyleSheet.create({
+  lockInfo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   card: {
     borderRadius: RADIUS.xl,
     borderWidth: 1,
     padding: SPACING.xl,
     gap: SPACING.sm2,
-  },
-  cardEnded: {
-    opacity: 0.55,
   },
   headerRow: {
     flexDirection: 'row',
@@ -224,13 +242,13 @@ const styles = StyleSheet.create({
   },
   type: {
     flexShrink: 1,
-    fontSize: 17,
-    fontFamily: 'Inter_700Bold',
+    fontSize: 20,
+    fontFamily: 'Anton_400Regular',
   },
   time: {
     flexShrink: 0,
-    fontSize: FONT_SIZE.base,
-    fontFamily: 'Inter_500Medium',
+    fontSize: FONT_SIZE.lg,
+    fontFamily: 'Inter_700Bold',
   },
   coach: {
     fontSize: FONT_SIZE.base,
@@ -263,7 +281,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // Si el botón no cabe al lado de "Quedan N cupos" (p. ej. "Tu plan vence el 17 dic") baja a otra línea, alineado a la derecha.
+    flexWrap: 'wrap',
+    rowGap: SPACING.sm2,
     marginTop: SPACING.xs2,
+  },
+  actionSlot: {
+    marginLeft: 'auto',
   },
   attendeesLink: {
     flexDirection: 'row',
@@ -279,6 +303,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
     borderRadius: RADIUS.full,
+    borderWidth: 1.5,
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.xl,
   },

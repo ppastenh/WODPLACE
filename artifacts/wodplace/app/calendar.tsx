@@ -2,8 +2,12 @@ import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import type { MyPlan } from '@workspace/api-client-react';
 import * as Haptics from 'expo-haptics';
-import { AppHeader } from '@/components/AppHeader';
+import { ScreenFrame } from '@/components/ScreenFrame';
+import { useAgendaColors } from '@/components/agenda/useAgendaColors';
+import { dayLock, parseDateKey, planExpiryNotice } from '@/components/agenda/bookingWindowView';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { MonthCalendar } from '@/components/MonthCalendar';
 import { WeekCalendar } from '@/components/WeekCalendar';
@@ -14,13 +18,12 @@ import { CancelConfirmModal } from '@/components/CancelConfirmModal';
 import { useAuth } from '@/context/AuthContext';
 import { useBooking, ClassSession } from '@/context/BookingContext';
 import { useNotifications } from '@/context/NotificationsContext';
-import { useColors } from '@/hooks/useColors';
 import { getAdminNavItem, shouldShowContracts } from '@/lib/navigation';
 import { useRefetchOnFocusIfStale } from '@/lib/useRefetchOnFocusIfStale';
 import {
   addDays,
   addMonths,
-  formatWeekdayLong,
+  formatWeekdayLong,
   isSameDay,
   MONTH_NAMES,
   todayInChile,
@@ -38,7 +41,7 @@ const NAV_ITEMS: Omit<DrawerNavItem, 'badge'>[] = [
 ];
 
 export default function CalendarScreen() {
-  const colors = useColors();
+  const a = useAgendaColors();
   const { user, adminStatus, hasBoxMembership, logout } = useAuth();
   const { now, getSessionsForDate, bookedDateKeys, hasAnyBookingOnDate, book, cancel, getAttendeeNames, sessionsQuery } = useBooking();
   const { unreadCount } = useNotifications();
@@ -53,7 +56,8 @@ export default function CalendarScreen() {
   // the same way past days already are.
   const maxBookableDate = addDays(today, 6);
 
-  const [viewMode, setViewMode] = useState<ViewMode>('month');
+  // Parte en la semana (v2): es lo que más se mira, y el mes queda a un toque.
+  const [viewMode, setViewMode] = useState<ViewMode>('week');
   const [monthCursor, setMonthCursor] = useState(new Date(today));
   const [weekCursor, setWeekCursor] = useState(new Date(today));
   const [selectedDate, setSelectedDate] = useState(today);
@@ -68,6 +72,13 @@ export default function CalendarScreen() {
   useRefetchOnFocusIfStale(sessionsQuery);
 
   const sessions = getSessionsForDate(selectedDate);
+
+  // Vencimiento del plan, para marcarlo en el calendario y avisar en las clases posteriores. Solo LEE lo que Inicio ya pidió al servidor
+  // (misma clave que GET /box-memberships/my-plans; con skipToken esta pantalla no hace ninguna consulta propia). Si Inicio aún no la
+  // cargó no hay dato: no se marca nada y el servidor sigue rechazando con PLAN_EXPIRED, que se explica en un aviso.
+  const myPlansCache = useQuery<{ plans: MyPlan[] }>({ queryKey: ['my-plans', user?.id], queryFn: skipToken });
+  const planExpiresOn = parseDateKey(myPlansCache.data?.plans.find((p) => p.isSubscribed)?.nextPaymentAt);
+  const expiryNotice = planExpiryNotice(today, planExpiresOn);
 
   const goToToday = () => {
     setMonthCursor(new Date(today));
@@ -230,43 +241,55 @@ export default function CalendarScreen() {
   if (!user) return null;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <AppHeader showBell onMenu={() => setDrawerVisible(true)} menuOpen={drawerVisible} />
+    <>
+      <ScreenFrame showBell onMenu={() => setDrawerVisible(true)} menuOpen={drawerVisible}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <SegmentedControl
           value={viewMode}
           onChange={(key) => setViewMode(key as ViewMode)}
           options={[
-            { key: 'month', label: 'Mes' },
             { key: 'week', label: 'Semana' },
+            { key: 'month', label: 'Mes' },
           ]}
         />
 
         <View style={styles.monthHeader}>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={viewMode === 'month' ? 'Mes anterior' : 'Semana anterior'}
             onPress={() => (viewMode === 'month' ? shiftMonth(-1) : shiftWeek(-1))}
-            hitSlop={10}
+            hitSlop={6}
+            style={({ pressed }) => [styles.navButton, { backgroundColor: pressed ? a.surfaceButtonPressed : 'transparent' }]}
           >
-            <Feather name="chevron-left" size={22} color={colors.foreground} />
-          </Pressable>
-
-          <Pressable onPress={goToToday} style={styles.monthLabelRow} hitSlop={6}>
-            <Text style={[styles.monthLabel, { color: colors.foreground }]}>
-              {MONTH_NAMES[(viewMode === 'month' ? monthCursor : weekCursor).getMonth()]}{' '}
-              {(viewMode === 'month' ? monthCursor : weekCursor).getFullYear()}
-            </Text>
-            <Feather name="calendar" size={16} color={colors.mutedForeground} />
+            <Feather name="chevron-left" size={22} color={a.surfaceText} />
           </Pressable>
 
           <Pressable
-            onPress={() => (viewMode === 'month' ? shiftMonth(1) : shiftWeek(1))}
-            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Ir a hoy"
+            onPress={goToToday}
+            style={({ pressed }) => [styles.monthLabelRow, { backgroundColor: pressed ? a.surfaceButtonPressed : 'transparent' }]}
+            hitSlop={6}
           >
-            <Feather name="chevron-right" size={22} color={colors.foreground} />
+            <Text style={[styles.monthLabel, { color: a.surfaceText }]}>
+              {MONTH_NAMES[(viewMode === 'month' ? monthCursor : weekCursor).getMonth()]}{' '}
+              {(viewMode === 'month' ? monthCursor : weekCursor).getFullYear()}
+            </Text>
+            <Feather name="calendar" size={16} color={a.surfaceTextMuted} />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={viewMode === 'month' ? 'Mes siguiente' : 'Semana siguiente'}
+            onPress={() => (viewMode === 'month' ? shiftMonth(1) : shiftWeek(1))}
+            hitSlop={6}
+            style={({ pressed }) => [styles.navButton, { backgroundColor: pressed ? a.surfaceButtonPressed : 'transparent' }]}
+          >
+            <Feather name="chevron-right" size={22} color={a.surfaceText} />
           </Pressable>
         </View>
 
-        <View style={[styles.calendarCard, { backgroundColor: colors.card }]}>
+        <View style={[styles.calendarCard, { backgroundColor: a.card }]}>
           {viewMode === 'month' ? (
             <MonthCalendar
               monthDate={monthCursor}
@@ -274,6 +297,7 @@ export default function CalendarScreen() {
               today={today}
               maxDate={maxBookableDate}
               bookedDates={bookedDateKeys}
+              planExpiresOn={planExpiresOn}
               onSelect={handleSelectDate}
             />
           ) : (
@@ -283,12 +307,20 @@ export default function CalendarScreen() {
               today={today}
               maxDate={maxBookableDate}
               bookedDates={bookedDateKeys}
+              planExpiresOn={planExpiresOn}
               onSelect={handleSelectDate}
             />
           )}
         </View>
 
-        <Text style={[styles.selectedDateLabel, { color: colors.foreground }]}>
+        {expiryNotice ? (
+          <View style={styles.legendRow}>
+            <View style={[styles.legendDot, { backgroundColor: a.danger }]} />
+            <Text style={[styles.legendText, { color: a.surfaceText }]}>{expiryNotice.text}</Text>
+          </View>
+        ) : null}
+
+        <Text style={[styles.selectedDateLabel, { color: a.surfaceText }]} accessibilityRole="header">
           {isSameDay(selectedDate, today)
             ? 'Hoy'
             : `${formatWeekdayLong(selectedDate)} ${selectedDate.getDate()} de ${
@@ -298,15 +330,15 @@ export default function CalendarScreen() {
 
         {!hasBoxMembership ? (
           <View style={styles.emptyState}>
-            <Feather name="calendar" size={26} color={colors.mutedForeground} />
-            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+            <Feather name="calendar" size={26} color={a.surfaceTextMuted} />
+            <Text style={[styles.emptyText, { color: a.surfaceTextMuted }]}>
               Todavía no tienes un box. Únete desde Inicio para ver sus clases disponibles.
             </Text>
           </View>
         ) : sessions.length === 0 ? (
           <View style={styles.emptyState}>
-            <Feather name="calendar" size={26} color={colors.mutedForeground} />
-            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+            <Feather name="calendar" size={26} color={a.surfaceTextMuted} />
+            <Text style={[styles.emptyText, { color: a.surfaceTextMuted }]}>
               No hay clases programadas para este día.
             </Text>
           </View>
@@ -324,6 +356,7 @@ export default function CalendarScreen() {
                     onBook={() => handleBook(session)}
                     onRequestCancel={() => setCancelSession(session)}
                     cancelPending={cancelSession?.id === session.id}
+                    lock={dayLock(session.date, maxBookableDate, planExpiresOn)}
                   />
                 }
               />
@@ -331,6 +364,7 @@ export default function CalendarScreen() {
           </View>
         )}
       </ScrollView>
+      </ScreenFrame>
 
       <SideDrawer
         visible={drawerVisible}
@@ -363,8 +397,9 @@ export default function CalendarScreen() {
         subtitle="Puedes perderte parte de la clase si te sumas ahora. ¿Quieres reservar igual?"
         confirmLabel="Reservar igual"
         cancelLabel="Cancelar"
+        confirmTone="primary"
       />
-    </View>
+    </>
   );
 }
 
@@ -373,9 +408,6 @@ export default function CalendarScreen() {
 // quedan sin tocar a propósito -- ver la propuesta de Fase 2 (alineación)
 // en AUDITORIA-VISUAL.md antes de mover cualquiera de esos.
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
   scrollContent: {
     padding: SPACING.xxl,
     paddingBottom: 48,
@@ -386,10 +418,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm2,
+  },
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  legendText: {
+    fontSize: FONT_SIZE.sm,
+    fontFamily: 'Inter_500Medium',
+  },
+  navButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   monthLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm2,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: 999,
   },
   monthLabel: {
     fontSize: FONT_SIZE.xl,

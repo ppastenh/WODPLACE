@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { BottomSheet } from '@/components/BottomSheet';
-import { useColors } from '@/hooks/useColors';
+import { useAgendaColors } from '@/components/agenda/useAgendaColors';
 import { ClassSession } from '@/context/BookingContext';
 
 interface AttendeesModalProps {
@@ -13,7 +13,7 @@ interface AttendeesModalProps {
 }
 
 export function AttendeesModal({ visible, onClose, session, names }: AttendeesModalProps) {
-  const colors = useColors();
+  const a = useAgendaColors();
 
   return (
     <BottomSheet
@@ -24,8 +24,8 @@ export function AttendeesModal({ visible, onClose, session, names }: AttendeesMo
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
         {names.length === 0 ? (
           <View style={styles.empty}>
-            <Feather name="users" size={22} color={colors.mutedForeground} />
-            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+            <Feather name="users" size={22} color={a.cardTextMuted} />
+            <Text style={[styles.emptyText, { color: a.cardTextMuted }]}>
               Todavía nadie se ha agendado en esta clase.
             </Text>
           </View>
@@ -33,14 +33,14 @@ export function AttendeesModal({ visible, onClose, session, names }: AttendeesMo
           names.map((name, index) => (
             <View
               key={`${name}-${index}`}
-              style={[styles.row, { borderTopColor: colors.border }]}
+              style={[styles.row, { borderTopColor: a.cardPressed }]}
             >
-              <View style={[styles.avatar, { backgroundColor: colors.secondary }]}>
-                <Text style={[styles.initial, { color: colors.secondaryForeground }]}>
+              <View style={[styles.avatar, { backgroundColor: a.button }]}>
+                <Text style={[styles.initial, { color: a.buttonText }]}>
                   {name.charAt(0).toUpperCase()}
                 </Text>
               </View>
-              <Text style={[styles.name, { color: colors.foreground }]}>{name}</Text>
+              <Text style={[styles.name, { color: a.cardText }]}>{name}</Text>
             </View>
           ))
         )}

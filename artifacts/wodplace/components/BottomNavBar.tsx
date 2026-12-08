@@ -44,6 +44,8 @@ export function isBottomNavRoute(pathname: string): pathname is NavRoute {
 
 /** Cuánto sobresale el botón de Agenda por encima de la fila (franja reservada). */
 export const NAV_RAISE = 14;
+/** Rutas con la superficie crema del rediseño (Inicio y, a medida que se rediseñan, las demás pantallas). */
+const CREAM_SURFACE_ROUTES: readonly string[] = ['/home', '/calendar'];
 export const NAV_ROW = 64;
 const CIRCLE = 52;
 const ICON = 22;
@@ -233,8 +235,8 @@ export function BottomNavBar() {
   const bottomInset = Platform.OS === 'web' ? 34 : insets.bottom;
   const path = normalizePath(pathname);
   const selected = NAV_ITEMS.find((item) => item.route === path)?.key ?? null;
-  // La franja de 14 dp deja ver el fondo de la pantalla: Inicio es de crema fija; las demás siguen el tema.
-  const stripColor = path === '/home' ? colors.cream : colors.background;
+  // La franja de 14 dp deja ver el fondo de la pantalla: Inicio y las pantallas ya rediseñadas (superficie crema) usan crema fija; las demás siguen el tema.
+  const stripColor = CREAM_SURFACE_ROUTES.includes(path) ? colors.cream : colors.background;
 
   const handleSelect = (key: NavKey) => {
     const item = NAV_ITEMS.find((i) => i.key === key);

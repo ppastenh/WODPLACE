@@ -20,7 +20,12 @@ export type AppButtonVariant =
   | 'destructive'
   | 'mutedDisabled'
   | 'softBooked'
-  | 'waitlist';
+  | 'waitlist'
+  // Variantes del rediseño (2026-12): cobre de Inicio (texto carbón) y contornos para usar SOBRE grafito (tarjetas y ventanas).
+  | 'copper'
+  | 'copperOutline'
+  | 'creamOutline'
+  | 'dangerOutline';
 
 interface AppButtonProps {
   label: string;
@@ -83,6 +88,12 @@ export function AppButton({
     mutedDisabled: { bg: colors.muted, fg: colors.mutedForeground, bgPressed: colors.muted },
     softBooked: { bg: colors.secondary, fg: colors.secondaryForeground, bgPressed: colors.secondaryPressed },
     waitlist: { bg: colors.navActive, fg: colors.card, bgPressed: colors.navActivePressed },
+    // Botón de cobre de Inicio: texto carbón (5,83:1); presionado en cobre claro SÓLIDO (7,56:1), nunca opacidad.
+    copper: { bg: colors.charcoalAccent, fg: colors.charcoal, bgPressed: colors.charcoalAccentLight },
+    // Sobre grafito: contorno y texto en cobre claro; presionado en el grafito de tarjeta presionada (el rojo se presiona sobre carbón: sobre grafito presionado bajaría de 4,5:1).
+    copperOutline: { bg: 'transparent', fg: colors.charcoalAccentLight, border: colors.charcoalAccentLight, bgPressed: colors.nextClassCardPressed },
+    creamOutline: { bg: 'transparent', fg: colors.nextClassCardForeground, border: colors.charcoalMuted, bgPressed: colors.nextClassCardPressed },
+    dangerOutline: { bg: 'transparent', fg: colors.destructive, border: colors.destructive, bgPressed: colors.charcoal },
   };
 
   const active = scheme[variant];

@@ -1,7 +1,8 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useColors } from '@/hooks/useColors';
+import { useAgendaColors } from '@/components/agenda/useAgendaColors';
+import { RADIUS } from '@/constants/radius';
 
 interface BottomSheetProps {
   visible: boolean;
@@ -10,8 +11,12 @@ interface BottomSheetProps {
   children: React.ReactNode;
 }
 
+/**
+ * Hoja que sube desde abajo (rediseño 2026-12): grafito como las ventanas de Inicio, título en Anton crema y barrita en gris cálido. Hoy
+ * solo la usa AttendeesModal. Tocar el fondo la cierra, igual que antes.
+ */
 export function BottomSheet({ visible, onClose, title, children }: BottomSheetProps) {
-  const colors = useColors();
+  const a = useAgendaColors();
   const insets = useSafeAreaInsets();
 
   return (
@@ -21,14 +26,14 @@ export function BottomSheet({ visible, onClose, title, children }: BottomSheetPr
         style={[
           styles.sheet,
           {
-            backgroundColor: colors.card,
+            backgroundColor: a.card,
             paddingBottom: Math.max(insets.bottom, 20),
           },
         ]}
       >
-        <View style={[styles.handle, { backgroundColor: colors.border }]} />
+        <View style={[styles.handle, { backgroundColor: a.cardTextMuted }]} />
         {title ? (
-          <Text style={[styles.title, { color: colors.foreground }]}>{title}</Text>
+          <Text style={[styles.title, { color: a.cardText }]}>{title}</Text>
         ) : null}
         {children}
       </View>
@@ -46,8 +51,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: RADIUS.xxl,
+    borderTopRightRadius: RADIUS.xxl,
     paddingTop: 12,
     paddingHorizontal: 20,
   },
@@ -59,7 +64,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
-    fontSize: 18,
+    fontSize: 20,
     fontFamily: 'Anton_400Regular',
     letterSpacing: 0.3,
     marginBottom: 14,
