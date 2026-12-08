@@ -902,11 +902,14 @@ router.post("/box-memberships/announcements/:id/reactions", async (req: Request,
         res.status(403).json({ error: "Necesitas pertenecer a este box para reaccionar." });
         return;
       }
-      await db.execute(sql`
+      // Dos toques simultáneos: el índice único (aviso, persona) deja pasar solo uno; el otro NO es un error, solo no crea nada.
+      const inserted = await db.execute<{ id: string }>(sql`
         INSERT INTO announcement_reactions (id, announcement_id, user_id, emoji, box_id)
         VALUES (${makeId("areaction")}, ${id}, ${userId}, ${emoji}, ${boxId})
+        ON CONFLICT (announcement_id, user_id) DO NOTHING
+        RETURNING id
       `);
-      added = true;
+      added = inserted.rows.length > 0;
     }
 
     const allReactions = await db.execute<{ emoji: string; count: number }>(sql`

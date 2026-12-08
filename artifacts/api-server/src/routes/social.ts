@@ -407,9 +407,13 @@ router.post("/social/posts/:id/reactions", async (req: Request, res: Response) =
         res.status(403).json({ error: "Necesitas pertenecer a un box para reaccionar." });
         return;
       }
-      await db.insert(socialReactionsTable).values({ id: makeId("reaction"), postId: paramString(req.params.id), userId, emoji, boxId });
-      isNew = true;
-      if (post.userId && post.userId !== userId) {
+      // Dos toques simultáneos: el índice único (post, persona) deja pasar solo uno; el otro NO es un error, solo no crea nada.
+      const inserted = await db.insert(socialReactionsTable)
+        .values({ id: makeId("reaction"), postId: paramString(req.params.id), userId, emoji, boxId })
+        .onConflictDoNothing()
+        .returning({ id: socialReactionsTable.id });
+      isNew = inserted.length > 0;
+      if (isNew && post.userId && post.userId !== userId) {
         db.insert(wodplaceNotificationsTable).values({
           id: makeId("notif"), userId: post.userId, boxId: post.boxId,
           title: "Nueva reacción", body: `Alguien reaccionó a tu publicación con ${emoji}.`,

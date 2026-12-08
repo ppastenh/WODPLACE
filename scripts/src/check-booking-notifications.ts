@@ -231,6 +231,16 @@ async function main() {
     }
     for (const e of ["💪", "👏", "🎉"]) check(`G. aviso: ${e} se rechaza con 400`, [(await avisoR(e)).status, await avisoMias()], [400, ["🏆"]]);
     check("G. aviso: otro emoji cambia y el mismo quita", [(await avisoR("🔥")).status, await avisoMias(), (await avisoR("🔥")).status, await avisoMias()], [200, ["🔥"], 200, []]);
+
+    // ── H. dos toques simultáneos (la base tiene un índice único por persona y publicación/aviso): no duplican y ninguno da error
+    await sql("delete from social_reactions where post_id='cbn-post' and user_id=$1", [wid("a2")]);
+    const dobles = await Promise.all([reaccionar("❤️", "a2"), reaccionar("❤️", "a2")]);
+    const filas = (await sql("select count(*)::int n from social_reactions where post_id='cbn-post' and user_id=$1", [wid("a2")])).rows[0].n;
+    check("H. publicación: dos toques simultáneos dejan como máximo UNA fila y ninguno responde 500", [dobles.map((r) => r.status).every((x) => x === 200), filas <= 1], [true, true]);
+    await sql("delete from announcement_reactions where announcement_id='cbn-aviso' and user_id=$1", [wid("a2")]);
+    const avisoDobles = await Promise.all([avisoR("🏆", "a2"), avisoR("🏆", "a2")]);
+    const avisoFilas = (await sql("select count(*)::int n from announcement_reactions where announcement_id='cbn-aviso' and user_id=$1", [wid("a2")])).rows[0].n;
+    check("H. aviso: dos toques simultáneos dejan como máximo UNA fila y ninguno responde 500", [avisoDobles.map((r) => r.status).every((x) => x === 200), avisoFilas <= 1], [true, true]);
   } finally {
     const q = async (s: string, p: unknown[] = [BOX_A, BOX_B]) => {
       try {
