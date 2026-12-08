@@ -404,9 +404,7 @@ Nada pendiente de esta tanda — ver "Invitación de staff (Fase B1)" en Hecho r
 
 ## Pendientes
 
-- **Servidor no acepta 🤘 ni 🏆:** el set aprobado de 4 reacciones (❤️🔥🤘🏆, `components/profile/postReactions.ts`) solo funciona hoy con ❤️ y 🔥; `ALLOWED_EMOJIS` de `api-server/src/routes/social.ts` acepta 💪🔥👏❤️🎉. Cambiarlo va por el chat de coordinación en `chore/expo-sdk-57` (y decidir qué pasa con las reacciones 💪👏🎉 ya guardadas).
-
-- **Comunidad solo tiene ❤️:** llevar la burbuja de 5 reacciones cuando se rediseñe Comunidad.
+- **Comunidad solo tiene ❤️:** llevar la burbuja de 4 reacciones (❤️🔥🤘🏆) cuando se rediseñe Comunidad.
 - **Comentar desde el perfil:** `PostDetailModal` no muestra comentarios; decidir en el chat de coordinación cómo reutilizar los comentarios de Comunidad (pedidos 4 y 5).
 
 - **PENDIENTE para `chore/expo-sdk-57` (no es de diseño, anotado 2026-12-07): `/community` abierto directo se cae con un error de hooks** ("Rendered more hooks than during the previous render"; entrando desde el menú funciona). Revisar `community.tsx` antes de dividirlo.
