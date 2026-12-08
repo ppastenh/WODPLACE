@@ -3823,13 +3823,13 @@ describe('Mis publicaciones v2: acciones (lógica pura)', () => {
     const rd = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8');
     for (const p of ['components/profile/PostActions.tsx', 'components/profile/ProfilePostCards.tsx']) assert.ok(!/🔥|🤘|🏆|❤️/.test(rd(p)), p);
   });
-  it('INFORMATIVO: el servidor hoy solo acepta ❤️ y 🔥 de este set (🤘 y 🏆 no): conectarlo pide cambio de servidor', () => {
-    const server = readFileRaw(new URL('../../artifacts/api-server/src/routes/social.ts', import.meta.url), 'utf8');
-    const m = server.match(/const ALLOWED_EMOJIS = \[(.*?)\]/);
-    assert.ok(m);
-    const aceptadas = POST_REACTIONS.filter((r) => m![1].includes(r.emoji)).map((r) => r.emoji);
-    console.log('\nReacciones del set que el servidor acepta hoy: ' + aceptadas.join(' ') + ' (faltan: ' + POST_REACTIONS.filter((r) => !aceptadas.includes(r.emoji)).map((r) => r.emoji).join(' ') + ')');
-    assert.deepEqual(aceptadas, ['❤️', '🔥']);
+  it('el servidor (lib/reactionSet.ts) acepta EXACTAMENTE las 4 del set, en el mismo orden, y publicaciones y avisos usan esa lista', () => {
+    const rd = (p: string) => readFileRaw(new URL('../../artifacts/api-server/src/' + p, import.meta.url), 'utf8');
+    const m = rd('lib/reactionSet.ts').match(/REACTION_EMOJIS = \[(.*?)\]/);
+    assert.ok(m, 'no se encontró REACTION_EMOJIS');
+    const servidor = [...m![1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+    assert.deepEqual(servidor, POST_REACTIONS.map((r) => r.emoji));
+    for (const p of ['routes/social.ts', 'routes/boxes.ts']) assert.ok(rd(p).includes('from "../lib/reactionSet"'), p);
   });
   it('un toque: sin reacción manda ❤️; con reacción manda la misma (el servidor la quita)', () => {
     assert.equal(emojiToSendOnTap(null), DEFAULT_REACTION);
