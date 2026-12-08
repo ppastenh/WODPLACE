@@ -20,6 +20,7 @@
  * (por defecto https://api.wodplace.cl/api). Sale con código 1 si algo falla.
  */
 import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { Client } from "pg";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -198,6 +199,38 @@ async function main() {
     const jwtNuevo: string = ((await nuevaSesion.json()) as any).access_token;
     const recarga = await api("GET", `/notifications?userId=${wid("a4")}`, jwtNuevo);
     check("F. con una sesión nueva sigue leída (la guarda el servidor)", (recarga.json as any[]).map((x) => x.read), [true]);
+
+    // ── G. set de 4 reacciones (❤️🔥🤘🏆), igual en publicaciones y avisos; una sola lista en el servidor
+    const fuenteSocial = readFileSync(new URL("../../artifacts/api-server/src/routes/social.ts", import.meta.url), "utf8");
+    const fuenteBoxes = readFileSync(new URL("../../artifacts/api-server/src/routes/boxes.ts", import.meta.url), "utf8");
+    const fuenteSet = readFileSync(new URL("../../artifacts/api-server/src/lib/reactionSet.ts", import.meta.url), "utf8");
+    check("G. la lista vive en un solo archivo, con las 4 en orden", fuenteSet.includes('REACTION_EMOJIS = ["❤️", "🔥", "🤘", "🏆"] as const'), true);
+    check("G. publicaciones y avisos importan esa lista y no tienen una propia", [fuenteSocial, fuenteBoxes].map((t) => t.includes('from "../lib/reactionSet"') && !/ALLOWED_EMOJIS|ANNOUNCEMENT_REACTION_EMOJIS/.test(t)), [true, true]);
+    const reaccionar = (emoji: string, k: U = "a3") => api("POST", "/social/posts/cbn-post/reactions", jwt[k], { userId: wid(k), emoji });
+    const mias = async (k: U = "a3") => (await sql("select emoji from social_reactions where post_id='cbn-post' and user_id=$1", [wid(k)])).rows.map((x: any) => x.emoji);
+    await sql("delete from social_reactions where post_id='cbn-post'");
+    for (const e of ["❤️", "🔥", "🤘", "🏆"]) {
+      const r = await reaccionar(e);
+      check(`G. publicación: ${e} se acepta (200) y queda como mi reacción`, [r.status, (r.json as any).myReaction, await mias()], [200, e, [e]]);
+    }
+    for (const e of ["💪", "👏", "🎉"]) check(`G. publicación: ${e} (del set viejo) se rechaza con 400 y no cambia nada`, [(await reaccionar(e)).status, await mias()], [400, ["🏆"]]);
+    const cambia = await reaccionar("🤘");
+    check("G. publicación: otro emoji CAMBIA la reacción (sigue habiendo una sola)", [cambia.status, (cambia.json as any).added, await mias()], [200, true, ["🤘"]]);
+    const quita = await reaccionar("🤘");
+    check("G. publicación: el MISMO emoji la QUITA", [quita.status, (quita.json as any).myReaction, (quita.json as any).added, await mias()], [200, null, false, []]);
+    await reaccionar("❤️", "a4");
+    await reaccionar("🏆", "a3");
+    const lista = (await reaccionar("🏆", "a1")).json as any;
+    check("G. publicación: el conteo solo lista emojis del set nuevo, en su orden", lista.reactions, [{ emoji: "❤️", count: 1 }, { emoji: "🏆", count: 2 }]);
+    await sql("insert into announcements(id,box_id,title,body) values('cbn-aviso',$1,'Aviso de chequeo','texto')", [BOX_A]);
+    const avisoR = (e: string, k: U = "a3") => api("POST", "/box-memberships/announcements/cbn-aviso/reactions", jwt[k], { userId: wid(k), emoji: e });
+    const avisoMias = async () => (await sql("select emoji from announcement_reactions where announcement_id='cbn-aviso' and user_id=$1", [wid("a3")])).rows.map((x: any) => x.emoji);
+    for (const e of ["🤘", "🏆"]) {
+      const r = await avisoR(e);
+      check(`G. aviso: ${e} se acepta (200) y queda como mi reacción`, [r.status, (r.json as any).myReaction, await avisoMias()], [200, e, [e]]);
+    }
+    for (const e of ["💪", "👏", "🎉"]) check(`G. aviso: ${e} se rechaza con 400`, [(await avisoR(e)).status, await avisoMias()], [400, ["🏆"]]);
+    check("G. aviso: otro emoji cambia y el mismo quita", [(await avisoR("🔥")).status, await avisoMias(), (await avisoR("🔥")).status, await avisoMias()], [200, ["🔥"], 200, []]);
   } finally {
     const q = async (s: string, p: unknown[] = [BOX_A, BOX_B]) => {
       try {
@@ -208,6 +241,8 @@ async function main() {
     };
     await q("delete from wodplace_notifications where box_id = any($1)", [[BOX_A, BOX_B]]);
     await q("delete from social_reactions where box_id = any($1)", [[BOX_A, BOX_B]]);
+    await q("delete from announcement_reactions where box_id = any($1)", [[BOX_A, BOX_B]]);
+    await q("delete from announcements where box_id = any($1)", [[BOX_A, BOX_B]]);
     await q("delete from social_comments where box_id = any($1)", [[BOX_A, BOX_B]]);
     await q("delete from social_posts where box_id = any($1)", [[BOX_A, BOX_B]]);
     await q("delete from class_bookings where box_id = any($1)", [[BOX_A, BOX_B]]);
@@ -221,12 +256,12 @@ async function main() {
     }
     const restos = (
       await sql(
-        `select (select count(*) from boxes where id = any($1)) cajas, (select count(*) from wodplace_users where id like 'cbn-%') usuarios,
+        `select (select count(*) from announcements where box_id = any($1)) avisos, (select count(*) from boxes where id = any($1)) cajas, (select count(*) from wodplace_users where id like 'cbn-%') usuarios,
                 (select count(*) from class_sessions where box_id = any($1)) clases, (select count(*) from wodplace_notifications where box_id = any($1)) notificaciones`,
         [[BOX_A, BOX_B]],
       )
     ).rows[0];
-    check("limpieza: no quedó nada de lo creado", [restos.cajas, restos.usuarios, restos.clases, restos.notificaciones], ["0", "0", "0", "0"]);
+    check("limpieza: no quedó nada de lo creado", [restos.avisos, restos.cajas, restos.usuarios, restos.clases, restos.notificaciones], ["0", "0", "0", "0", "0"]);
     check("los datos reales (notificaciones, reservas, clases, planes, publicaciones) no cambiaron", await realCounts(), antes);
     await db.end();
   }
