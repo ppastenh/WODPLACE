@@ -138,7 +138,11 @@ Para cada pantalla, el método de Inicio: **un cambio a la vez, primero en una p
 - **(1) Acento:** el violeta `#4B3CF5` pasa a **cobre en todas las pantallas** (cambio explícito autorizado sobre la regla de "claro idéntico"; lo que congela `test:theme` se actualiza junto con ese cambio, a propósito).
 - **(2) Cabecera:** todas las pantallas internas llevan la **cabecera de carbón**, igual que Inicio.
 - **(3) Horas:** todas las horas se muestran en **formato 24 h** ("07:00", "19:30"), sin AM/PM, en toda la app. Es solo cómo se dibujan; "hoy" sigue en hora de Chile.
-- **Sin responder todavía:** preguntas 3 (Fondo), 4 (Progreso), 5 (Orden) y 6 (Aprobaciones sensibles) de la sección 9. No se empieza ninguna pantalla hasta que Pía lo indique.
+- **(4) Fondo:** superficie crema con esquinas superiores redondeadas sobre la cabecera de carbón, igual que Inicio.
+- **(5) Progreso:** se unifica `RmBottomNav` con el menú de la app: Barra, Historial y Ajustes pasan a ser **pestañas arriba dentro de Progreso**; la calculadora de barra sigue siendo la primera.
+- **(6) Orden:** confirmado (Agenda → Perfil → Comunidad → Plan/Medallas → Progreso → resto → Datos personales/Contratos).
+- **(7) Aprobaciones sensibles:** de a una, al empezar cada pantalla. Aprobado el 2026-12-07 para empezar Agenda: `artifacts/wodplace/app/calendar.tsx`, `components/CancelConfirmModal.tsx` y `components/AttendeesModal.tsx`, SOLO presentación (no cambia cómo se reserva, cancela ni entra a lista de espera).
+- **Nota sobre las horas en 24 h:** `formatHM` (con AM/PM) vive en `lib/dateUtils.ts`, que está FUERA del área de diseño. Agenda usa un formateador nuevo de solo presentación (`components/agenda/time24.ts`). Inicio (próxima clase) y Perfil siguen con AM/PM hasta que su pantalla se rediseñe o hasta que el chat de código cambie `formatHM` para toda la app.
 
 ## 10. Hallazgos que NO son de diseño (para el chat de seguridad/código)
 
