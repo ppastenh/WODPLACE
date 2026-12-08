@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { customFetch } from "./custom-fetch";
 import { putImageToPresignedUrl, type NativeUploader } from "./imageUpload";
+import { loadFeedPage, type FeedPage } from "./feedLoader";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -32,7 +33,6 @@ export type SocialComment = {
   createdAt: string;
 };
 
-type FeedPage = { posts: SocialPost[]; nextCursor: string | null; hasMore: boolean };
 
 // ─── Box name ─────────────────────────────────────────────────────────────────
 export function useBoxName() {
@@ -50,30 +50,31 @@ export function useBoxName() {
 function usePaginatedFeed(
   buildUrl: (cursor?: string) => string,
   trigger: unknown,
+  options: { keepPostsOnError?: boolean } = {},
 ) {
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isFetchingNextPage, setIsFetchingNextPage] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
+  // Avisos de error (ver feedLoader.ts): falló la carga inicial / falló la página siguiente.
+  const [isError, setIsError] = useState(false);
+  const [isNextPageError, setIsNextPageError] = useState(false);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
   const buildUrlRef = useRef(buildUrl);
   buildUrlRef.current = buildUrl;
 
-  const load = useCallback(async (cursor?: string) => {
-    if (cursor) setIsFetchingNextPage(true);
-    else setIsLoading(true);
-    try {
-      const data = await customFetch<FeedPage>(buildUrlRef.current(cursor));
-      setPosts((prev: SocialPost[]) => (cursor ? [...prev, ...data.posts] : data.posts));
-      setNextCursor(data.nextCursor);
-      setHasMore(data.hasMore);
-    } catch {
-      if (!cursor) setPosts([]);
-    } finally {
-      setIsLoading(false);
-      setIsFetchingNextPage(false);
-    }
-  }, []);
+  const load = useCallback(
+    (cursor?: string) =>
+      loadFeedPage(
+        (c) => customFetch<FeedPage<SocialPost>>(buildUrlRef.current(c)),
+        cursor,
+        { setPosts, setIsLoading, setIsFetchingNextPage, setNextCursor, setHasMore, setIsError, setIsNextPageError },
+        optionsRef.current,
+      ),
+    [],
+  );
 
   // Re-trigger initial load when `trigger` changes (e.g. userId).
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,6 +104,7 @@ function usePaginatedFeed(
 
   return {
     posts, isLoading, isFetchingNextPage, hasMore,
+    isError, isNextPageError,
     fetchNextPage, refresh, updatePost, removePost, prependPost,
   };
 }
@@ -125,7 +127,7 @@ export function useSocialFeed(userId?: string) {
  * canEdit/myReaction are computed for the real viewer, not the profile
  * owner.
  */
-export function useMyPosts(userId: string, viewerId?: string) {
+export function useMyPosts(userId: string, viewerId?: string, options?: { keepPostsOnError?: boolean }) {
   return usePaginatedFeed((cursor) => {
     const p = new URLSearchParams({
       userId,
@@ -134,7 +136,7 @@ export function useMyPosts(userId: string, viewerId?: string) {
       ...(cursor ? { cursor } : {}),
     });
     return `/api/social/posts/mine?${p}`;
-  }, `${userId}:${viewerId ?? userId}`);
+  }, `${userId}:${viewerId ?? userId}`, options);
 }
 
 // ─── Comments ─────────────────────────────────────────────────────────────────
