@@ -23,6 +23,7 @@
     "test:dark-contrast": "tsx --test ./src/test-dark-contrast.ts",
     "test:design-boundary": "tsx --test ./src/test-design-boundary.ts",
     "check:design-boundary": "tsx ./src/check-design-boundary.ts",
+    "test:feed-loader": "tsx --test ./src/test-feed-loader.ts",
     "check:booking-notifications": "tsx ./src/check-booking-notifications.ts",
     "check:class-cancellation": "tsx ./src/check-class-cancellation.ts",
     "check:booking-window": "tsx ./src/check-booking-window.ts",
