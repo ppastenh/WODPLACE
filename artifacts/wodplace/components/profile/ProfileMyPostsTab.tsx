@@ -1,0 +1,90 @@
+import React, { useCallback, useRef } from 'react';
+import { ScrollView, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import type { SocialPost } from '@workspace/api-client-react';
+import { toProfilePostItem } from '@/components/profile/profilePostItem';
+import { ProfilePostsView } from '@/components/profile/ProfilePostsView';
+import { isNearEnd, shouldFetchNextPage } from '@/components/profile/scrollNearEnd';
+
+/**
+ * Flags del perfil real (rediseño, pedido 4). Se encienden aquí cuando se coordine:
+ *  - SHOW_COMMENT_ACTION: "Comentar" en las tarjetas de texto (hoy PostDetailModal no muestra comentarios; ver PLAN-COMENTARIOS.md).
+ * "Crear mi primera publicación" NO tiene flag: el botón solo se dibuja si la pantalla pasa `onCreatePost` al componente (hoy no lo pasa).
+ */
+export const SHOW_COMMENT_ACTION = false;
+
+/**
+ * Pestaña "Mis publicaciones" del Perfil. No pide nada por su cuenta: recibe los datos y el estado de `useMyPosts` (la consulta de siempre)
+ * y dibuja `ProfilePostsView`. Pide la página siguiente al acercarse al final. Un toque en una tarjeta avisa con `onSelectPost` (la pantalla
+ * abre el `PostDetailModal` de siempre). La lista queda montada debajo del modal, así que al cerrarlo conserva la posición.
+ */
+export function ProfileMyPostsTab({
+  posts,
+  hasMore,
+  isLoading,
+  isLoadingMore,
+  hasError,
+  onRetry,
+  onFetchNextPage,
+  onSelectPost,
+  onCreatePost,
+  bottomPadding = 0,
+}: {
+  posts: readonly SocialPost[];
+  hasMore: boolean;
+  isLoading: boolean;
+  isLoadingMore: boolean;
+  hasError: boolean;
+  onRetry: () => void;
+  onFetchNextPage: () => void;
+  onSelectPost: (post: SocialPost) => void;
+  /** Solo si Comunidad ya ofrece abrir el creador; sin esto el estado vacío no dibuja el botón. */
+  onCreatePost?: () => void;
+  bottomPadding?: number;
+}) {
+  const metrics = useRef({ offsetY: 0, viewportHeight: 0, contentHeight: 0 });
+
+  const maybeFetch = useCallback(() => {
+    if (shouldFetchNextPage({ hasMore, isLoading, isLoadingMore, hasError, nearEnd: isNearEnd(metrics.current) })) onFetchNextPage();
+  }, [hasMore, isLoading, isLoadingMore, hasError, onFetchNextPage]);
+
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+    metrics.current = { offsetY: contentOffset.y, viewportHeight: layoutMeasurement.height, contentHeight: contentSize.height };
+    maybeFetch();
+  };
+  const onLayout = (e: LayoutChangeEvent) => {
+    metrics.current.viewportHeight = e.nativeEvent.layout.height;
+    maybeFetch();
+  };
+  const onContentSizeChange = (_w: number, h: number) => {
+    metrics.current.contentHeight = h;
+    maybeFetch();
+  };
+
+  return (
+    <ScrollView
+      onScroll={onScroll}
+      scrollEventThrottle={100}
+      onLayout={onLayout}
+      onContentSizeChange={onContentSizeChange}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: bottomPadding }}
+    >
+      <ProfilePostsView
+        posts={posts.map(toProfilePostItem)}
+        hasMore={hasMore}
+        isLoading={isLoading}
+        isLoadingMore={isLoadingMore}
+        hasError={hasError}
+        isOwnProfile
+        onRetry={onRetry}
+        onCreate={onCreatePost}
+        showComment={SHOW_COMMENT_ACTION}
+        onPressPost={(item) => {
+          const full = posts.find((p) => p.id === item.id);
+          if (full) onSelectPost(full);
+        }}
+      />
+    </ScrollView>
+  );
+}

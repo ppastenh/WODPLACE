@@ -59,15 +59,17 @@ export function ProfilePostsEmpty({ isOwnProfile, onCreate }: { isOwnProfile: bo
         <>
           <Text maxFontSizeMultiplier={MAX_FONT} accessibilityRole="header" style={[styles.title, { color: e.title }]}>{EMPTY_TITLE}</Text>
           <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.description, { color: e.body }]}>{EMPTY_DESCRIPTION}</Text>
+          {onCreate ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={EMPTY_BUTTON}
-            onPress={() => onCreate?.()}
+            onPress={onCreate}
             style={({ pressed }) => [styles.button, { backgroundColor: pressed ? e.buttonPressed : e.buttonBackground }]}
           >
             <Feather name="plus" size={18} color={e.buttonIcon} />
             <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.buttonText, { color: e.buttonText }]}>{EMPTY_BUTTON}</Text>
           </Pressable>
+          ) : null}
           <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.quote, { color: e.quote }]}>{EMPTY_QUOTE}</Text>
         </>
       ) : (

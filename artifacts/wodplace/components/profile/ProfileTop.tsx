@@ -32,7 +32,7 @@ export function ProfileTop({ avatar, name, phrase, status, rank, onEditPhrase }:
       <View style={styles.row}>
         {avatar}
         <View style={styles.info}>
-          <Text style={[styles.name, { color: p.text }]} numberOfLines={1}>
+          <Text style={[styles.name, { color: p.text }]} numberOfLines={2}>
             {name}
           </Text>
           <Pressable
@@ -42,7 +42,7 @@ export function ProfileTop({ avatar, name, phrase, status, rank, onEditPhrase }:
             hitSlop={6}
             style={({ pressed }) => [styles.phraseRow, { backgroundColor: pressed ? a.cardPressed : 'transparent' }]}
           >
-            <Text style={[styles.phrase, { color: p.textMuted }]} numberOfLines={1}>
+            <Text style={[styles.phrase, { color: p.textMuted }]} numberOfLines={2}>
               {phrase ? `"${phrase}"` : '"Inserte texto"'}
             </Text>
             <Feather name="edit-2" size={12} color={p.textMuted} />
@@ -62,13 +62,13 @@ export function ProfileTop({ avatar, name, phrase, status, rank, onEditPhrase }:
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 16, borderRadius: RADIUS.xl, borderWidth: 1, padding: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  info: { flex: 1, gap: 4 },
-  name: { fontSize: 20, fontFamily: 'Inter_700Bold' },
+  card: { gap: 8, borderRadius: RADIUS.xl, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  info: { flex: 1, gap: 2 },
+  name: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   phraseRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 8, paddingVertical: 2, paddingRight: 6 },
-  phrase: { flexShrink: 1, fontSize: 14, fontFamily: 'Inter_400Regular', fontStyle: 'italic' },
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 10, columnGap: 12 },
+  phrase: { flexShrink: 1, fontSize: 13, fontFamily: 'Inter_400Regular', fontStyle: 'italic' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 8, columnGap: 12 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   statusText: { fontSize: 14, fontFamily: 'Inter_600SemiBold' },

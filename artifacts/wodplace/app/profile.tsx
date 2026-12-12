@@ -18,7 +18,9 @@ import { ProfileTop } from '@/components/profile/ProfileTop';
 import { profileTopPalette } from '@/components/profile/profileColors';
 import { useAgendaColors } from '@/components/agenda/useAgendaColors';
 import { Avatar } from '@/components/Avatar';
-import { PostsGrid, PostDetailModal } from '@/components/PostsGrid';
+import { PostDetailModal } from '@/components/PostsGrid';
+import { nameInitials } from '@/components/profile/nameInitials';
+import { ProfileMyPostsTab } from '@/components/profile/ProfileMyPostsTab';
 import { EditPhraseModal } from '@/components/EditPhraseModal';
 import { SideDrawer, DrawerNavItem } from '@/components/SideDrawer';
 import { AttendeesModal } from '@/components/AttendeesModal';
@@ -34,13 +36,6 @@ import { selectCancelledClasses } from '@/lib/cancelledBookings';
 import { nowInChileParts } from '@/lib/dateUtils';
 import { useRefetchOnFocusIfStale } from '@/lib/useRefetchOnFocusIfStale';
 import { getAdminNavItem, shouldShowContracts } from '@/lib/navigation';
-
-// Interruptor de tema: solo en desarrollo, y el require dentro de la condición deja el componente fuera del paquete de
-// producción (el paso (d) del plan lo abre a todos).
-const ThemeSwitch: React.ComponentType | null = __DEV__
-  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require('@/components/ThemeSwitch').ThemeSwitch
-  : null;
 
 const NAV_ITEMS: Omit<DrawerNavItem, 'badge'>[] = [
   { key: 'personal-data', label: 'Datos Personales', icon: 'user', route: '/personal-data' },
@@ -76,7 +71,10 @@ export default function ProfileScreen() {
     isFetchingNextPage: postsLoadingMore,
     hasMore: postsHasMore,
     fetchNextPage: fetchMorePosts,
-  } = useMyPosts(user?.id ?? '');
+    refresh: refreshPosts,
+    isError: postsError,
+    isNextPageError: postsNextPageError,
+  } = useMyPosts(user?.id ?? '', undefined, { keepPostsOnError: true });
 
   // Clases que el box canceló y en las que tenía reserva (GET /class-sessions las esconde). Mientras carga o si falla, la
   // sección simplemente no aparece: nunca se muestra "Canceladas" vacía.
@@ -176,6 +174,8 @@ export default function ProfileScreen() {
             avatar={
               <View>
                 <Avatar
+                  size={52}
+                  initials={{ text: nameInitials(user.name), background: top.tagBackground, color: colors.charcoalAccentLight }}
                   uri={user.avatarUri}
                   onChange={handleAvatarChange}
                   cameraColors={{ background: top.cameraBg, icon: top.cameraIcon, border: top.cameraBorder }}
@@ -193,8 +193,6 @@ export default function ProfileScreen() {
             rank={user.rank}
             onEditPhrase={() => setPhraseVisible(true)}
           />
-
-          {ThemeSwitch ? <ThemeSwitch /> : null}
 
           <SegmentedControl
             options={[
@@ -252,13 +250,14 @@ export default function ProfileScreen() {
             ) : null}
           </ScrollView>
         ) : (
-          <PostsGrid
+          <ProfileMyPostsTab
             posts={myPosts}
-            isLoading={postsLoading}
-            isFetchingNextPage={postsLoadingMore}
             hasMore={postsHasMore}
+            isLoading={postsLoading}
+            isLoadingMore={postsLoadingMore}
+            hasError={postsError || postsNextPageError}
+            onRetry={postsNextPageError ? fetchMorePosts : refreshPosts}
             onFetchNextPage={fetchMorePosts}
-            emptyColors={{ icon: a.surfaceTextMuted, title: a.surfaceText, text: a.surfaceTextMuted }}
             onSelectPost={(post) => {
               setSelectedPost(post);
               setPostDetailVisible(true);
@@ -312,7 +311,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
 
   // Parte de arriba: fija, fuera de los contenedores con scroll
-  profileTopSection: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12, gap: 16 },
+  profileTopSection: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12, gap: 12 },
   avatarUploadingOverlay: {
     position: 'absolute',
     top: 0,

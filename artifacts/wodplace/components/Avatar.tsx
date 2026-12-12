@@ -13,9 +13,11 @@ interface AvatarProps {
   onChange: (uri: string) => void;
   /** Colores de la cámara (círculo, ícono y borde). Sin esto se ve como siempre; Perfil los pasa en cobre. */
   cameraColors?: { background: string; icon: string; border: string };
+  /** Sin foto: si llegan `initials` se dibujan en vez de "Foto" (Perfil). `colors` pinta el círculo y las letras; sin él, los de siempre. */
+  initials?: { text: string; background: string; color: string };
 }
 
-export function Avatar({ uri, size = 88, onChange, cameraColors }: AvatarProps) {
+export function Avatar({ uri, size = 88, onChange, cameraColors, initials }: AvatarProps) {
   const colors = useColors();
 
   const pickImage = async () => {
@@ -51,7 +53,7 @@ export function Avatar({ uri, size = 88, onChange, cameraColors }: AvatarProps) 
             width: size,
             height: size,
             borderRadius: size / 2,
-            backgroundColor: colors.muted,
+            backgroundColor: !uri && initials?.text ? initials.background : colors.muted,
           },
         ]}
       >
@@ -61,6 +63,10 @@ export function Avatar({ uri, size = 88, onChange, cameraColors }: AvatarProps) 
             style={{ width: size, height: size, borderRadius: size / 2 }}
             contentFit="cover"
           />
+        ) : initials?.text ? (
+          <Text maxFontSizeMultiplier={1.3} accessible={false} style={{ color: initials.color, fontFamily: 'Inter_600SemiBold', fontSize: Math.round(size * 0.38) }}>
+            {initials.text}
+          </Text>
         ) : (
           <Text style={[styles.placeholder, { color: colors.mutedForeground }]}>Foto</Text>
         )}

@@ -35,6 +35,8 @@ import type { CancellationNotice } from '../../artifacts/wodplace/lib/cancellati
 import type { WaitlistNotice } from '../../artifacts/wodplace/lib/waitlistNotices';
 import { WAITLIST_NOTICE_ACK_LABEL, WAITLIST_NOTICE_ICON, WAITLIST_NOTICE_NOTE, WAITLIST_NOTICE_TITLE_MANY, WAITLIST_NOTICE_TITLE_ONE, WAITLIST_NOTICE_VIEW_LABEL, shouldShowWaitlistNotice, waitlistNoticeView } from '../../artifacts/wodplace/components/home/waitlistNoticeModel';
 import darkModule from '../../artifacts/wodplace/constants/darkColors';
+import { nameInitials } from '../../artifacts/wodplace/components/profile/nameInitials';
+import { isNearEnd, shouldFetchNextPage } from '../../artifacts/wodplace/components/profile/scrollNearEnd';
 import { contrastRatio as ratio, contrastRatio, mixHex } from '../../artifacts/wodplace/components/home/colorMath';
 import { progressColors, progressMeasure, progressPasses } from '../../artifacts/wodplace/components/home/progressColors';
 import { levelStreakColors, levelStreakMeasure, levelStreakPasses } from '../../artifacts/wodplace/components/home/levelStreakColors';
@@ -3606,7 +3608,7 @@ describe('Perfil v1: colores, contraste y estructura de la parte de arriba', () 
     for (const t of [profile, top, src('components/profile/profileColors.ts')]) {
       assert.ok(!/Agenda Ahora|PROFILE_TOP_VARIANT|PROFILE_SHOW_SCHEDULE_BUTTON|showScheduleButton|onSchedule|variant=/.test(t), 'sin restos de la opción A ni del botón');
     }
-    for (const s of ['uploadAvatarImage(user.id, localUri, mime, nativeUploader)', 'updateProfile({ avatarUri: remoteUrl })', 'onSave={(value) => updateProfile({ phrase: value })}', 'getUpcomingBooked(10)', 'selectCancelledClasses(bookingsQuery.data', 'useMyPosts(user?.id', '<CancelledClassCard key={item.key} item={item} />', "'Agendado'", "'Mis publicaciones'", '<SegmentedControl', '{ThemeSwitch ? <ThemeSwitch /> : null}']) {
+    for (const s of ['uploadAvatarImage(user.id, localUri, mime, nativeUploader)', 'updateProfile({ avatarUri: remoteUrl })', 'onSave={(value) => updateProfile({ phrase: value })}', 'getUpcomingBooked(10)', 'selectCancelledClasses(bookingsQuery.data', 'useMyPosts(user?.id', '<CancelledClassCard key={item.key} item={item} />', "'Agendado'", "'Mis publicaciones'", '<SegmentedControl']) {
       assert.ok(profile.includes(s), `falta: ${s}`);
     }
     assert.ok(!profile.includes('AppHeader') && !/colors\.(primary|secondary|secondaryForeground|primaryForeground|success)\b/.test(profile), 'sin violeta ni verde');
@@ -3790,7 +3792,7 @@ describe('Mis publicaciones v2: colores (solo tokens), contraste y estructura', 
   });
   it('estructura: medidas, sin contadores, sin opacidad, sin navegación ni red', () => {
     const cards = src('components/profile/ProfilePostCards.tsx');
-    for (const s of ['const GAP = 10;', 'const RADIUS = 16;', 'PROFILE_POSTS_SIDE_MARGIN = 20', 'aspectRatio: 16 / 9, maxHeight: 220', 'aspectRatio: 1, flexGrow: 1', "alignItems: 'stretch'", 'name="align-left"', 'name="image"', 'contentFit="cover"', 'letterSpacing: 1.5', 'EDITORIAL_FONT', 'viewBox="0 0 24 24"', 'M12 21v-9', 'M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5z', 'strokeWidth={1.6}', 'paddingTop: 26, paddingBottom: 34', 'width: 46, height: 1', 'Aquí comienza mi historia…']) {
+    for (const s of ['const GAP = 10;', 'const RADIUS = 16;', 'PROFILE_POSTS_SIDE_MARGIN = 20', 'aspectRatio: 16 / 9, maxHeight: 220', 'aspectRatio: 1, flexGrow: 1', "alignItems: 'stretch'", 'name="align-left"', 'name="image"', 'contentFit="cover"', 'letterSpacing: 1.5', 'EDITORIAL_FONT', 'viewBox="0 0 24 24"', 'M12 21v-9', 'M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5z', 'strokeWidth={1.6}', 'paddingTop: 26, paddingBottom: 12', 'width: 56, height: 1', 'Aquí comienza mi historia…']) {
       assert.ok(cards.includes(s), `falta: ${s}`);
     }
     assert.ok(!/\bopacity\s*:/.test(cards), 'sin opacity');
@@ -4122,8 +4124,8 @@ describe('Mis publicaciones: esqueletos, error y pie (colores, contraste, textos
     const home = src('components/home/NextClassCard.tsx');
     assert.ok(home.includes('<Skeleton width={CIRCLE} height={CIRCLE} borderRadius={CIRCLE / 2} />'), 'Inicio lo usa sin props nuevas');
   });
-  it('solo en la Galería (dev): el perfil real y Comunidad no los usan', () => {
-    for (const f of ['app/profile.tsx', 'app/community.tsx', 'app/member/[id].tsx']) {
+  it('solo en la Galería (dev) y en la pestaña de Perfil: Comunidad y member/[id] no los usan', () => {
+    for (const f of ['app/community.tsx', 'app/member/[id].tsx']) {
       assert.ok(!/ProfilePostsView|ProfilePostsStates|PostsLoadingSkeleton/.test(src(f)), f);
     }
     const g = src('app/dev-gallery.tsx');
@@ -4132,5 +4134,98 @@ describe('Mis publicaciones: esqueletos, error y pie (colores, contraste, textos
   it('medidas (se imprimen para el informe)', () => {
     console.log('\nEstados de carga y error — contrastes medidos:\n' + medidas.join('\n'));
     assert.ok(medidas.length >= 11);
+  });
+});
+
+describe('Mis publicaciones conectada al Perfil real (pedido 4)', () => {
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const prof = src('app/profile.tsx');
+  const tab = src('components/profile/ProfileMyPostsTab.tsx');
+  it('Perfil usa los componentes nuevos y ya no la grilla vieja; Agendado queda igual', () => {
+    assert.ok(prof.includes('<ProfileMyPostsTab'), 'usa la pestaña nueva');
+    assert.ok(!/<PostsGrid/.test(prof) && !prof.includes("import { PostsGrid"), 'ya no usa PostsGrid');
+    assert.ok(prof.includes("PostDetailModal } from '@/components/PostsGrid'"), 'sigue el detalle de siempre');
+    for (const t of ['agendadoContent: { paddingHorizontal: 20, paddingBottom: 110, paddingTop: 8 }', "{ key: 'agendado', label: 'Agendado' }", "{ key: 'posts', label: 'Mis publicaciones' }", '<AgendadoBadge', '<CancelledClassCard']) assert.ok(prof.includes(t), t);
+    assert.ok(src('app/member/[id].tsx').includes('PostsGrid'), 'member/[id] sigue con su grilla (pedido 5)');
+  });
+  it('misma consulta de siempre (useMyPosts), sin consultas nuevas ni red en la pestaña', () => {
+    assert.equal(prof.split('useMyPosts(').length - 1, 1);
+    assert.ok(prof.includes("useMyPosts(user?.id ?? '', undefined, { keepPostsOnError: true })"));
+    const imports = tab.split(/\r?\n/).filter((l) => l.startsWith('import '));
+    assert.ok(imports.filter((l) => l.includes('@workspace/')).every((l) => l.startsWith('import type ')), 'de la capa de datos solo trae tipos');
+    assert.ok(imports.every((l) => ['react'+String.fromCharCode(39), 'react-native'+String.fromCharCode(39), '@workspace/', '@/components/profile/'].some((p) => l.includes(p))), 'solo React, presentación y tipos');
+    assert.ok(!/opacity\s*:/.test(tab));
+  });
+  it('error: Reintentar usa lo que ya existe (refresh o la página siguiente); hasError junta los dos errores', () => {
+    assert.ok(prof.includes('hasError={postsError || postsNextPageError}'));
+    assert.ok(prof.includes('onRetry={postsNextPageError ? fetchMorePosts : refreshPosts}'));
+  });
+  it('"Comentar" y "Crear mi primera publicación" apagados mientras no se enciendan', () => {
+    assert.ok(tab.includes('export const SHOW_COMMENT_ACTION = false;'));
+    assert.ok(tab.includes('showComment={SHOW_COMMENT_ACTION}'));
+    assert.ok(!prof.includes('onCreatePost'), 'Perfil no pasa la acción de crear');
+    const cards = src('components/profile/ProfilePostCards.tsx');
+    assert.ok(cards.includes('actions.isOwnProfile && actions.showComment === false ? null'));
+    const empty = src('components/profile/ProfilePostsEmpty.tsx');
+    assert.ok(empty.includes('{onCreate ? ('), 'el botón solo se dibuja con la acción');
+    assert.ok(!/onReact=|myReactions=/.test(tab), 'sin reacciones en mi perfil');
+  });
+  it('lo vacío nunca aparece cargando ni con error (regla compartida)', () => {
+    assert.ok(tab.includes('ProfilePostsView') && !tab.includes('ProfilePostsEmpty'), 'solo decide ProfilePostsView / getPostsViewState');
+  });
+  it('cerca del final pide más; no si no hay más, si ya carga o si hay error', () => {
+    const m = { offsetY: 1000, viewportHeight: 800, contentHeight: 2000 };
+    assert.equal(isNearEnd(m), true);
+    assert.equal(isNearEnd({ ...m, offsetY: 0 }), false);
+    assert.equal(isNearEnd({ offsetY: 0, viewportHeight: 800, contentHeight: 500 }), true, 'contenido corto: sin scroll igual pide');
+    assert.equal(isNearEnd({ offsetY: 0, viewportHeight: 0, contentHeight: 0 }), false, 'sin medidas aún');
+    const ok = { hasMore: true, isLoading: false, isLoadingMore: false, hasError: false, nearEnd: true };
+    assert.equal(shouldFetchNextPage(ok), true);
+    for (const k of ['hasMore', 'nearEnd'] as const) assert.equal(shouldFetchNextPage({ ...ok, [k]: false }), false, k);
+    for (const k of ['isLoading', 'isLoadingMore', 'hasError'] as const) assert.equal(shouldFetchNextPage({ ...ok, [k]: true }), false, k);
+  });
+});
+
+describe('Perfil: tarjeta compacta, sin Apariencia (dev), separación y cierre (ajustes antes del commit del pedido 4)', () => {
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').split(String.fromCharCode(13)).join('');
+  const prof = src('app/profile.tsx');
+  const top = src('components/profile/ProfileTop.tsx');
+  const cards = src('components/profile/ProfilePostCards.tsx');
+  it('sin la fila "Apariencia (dev)" en el Perfil; el sistema de temas no se toca', () => {
+    assert.ok(!/ThemeSwitch/.test(prof), 'Perfil ya no menciona el interruptor');
+    assert.ok(existsSync(new URL('../../artifacts/wodplace/components/ThemeSwitch.tsx', import.meta.url)), 'el componente sigue existiendo');
+  });
+  it('tarjeta compacta: foto 52, relleno 10/12, separación 8; nombre 18 y frase 13 (hasta 2 líneas: nada se corta con letra grande)', () => {
+    assert.ok(prof.includes('size={52}'));
+    for (const t of ["card: { gap: 8, borderRadius: RADIUS.xl, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 12 }", "name: { fontSize: 18, fontFamily: 'Inter_700Bold' }", 'fontSize: 13,', 'numberOfLines={2}']) assert.ok(top.includes(t), t);
+    assert.ok(top.includes('<LevelTag rank={rank} background={p.tagBackground} />'), 'el cuadro "Tu nivel" no cambia');
+  });
+  it('12 dp entre la tarjeta y el selector', () => {
+    assert.ok(prof.includes('paddingTop: 20, paddingBottom: 12, gap: 12 }'));
+  });
+  it('cierre del diario: 12 dp abajo, brote de 28 dp, líneas de 56 dp; la pestaña no suma otro relleno inferior', () => {
+    assert.ok(cards.includes('<Svg width={28} height={28} viewBox="0 0 24 24"') && cards.includes('strokeWidth={1.6}'), 'el grosor va en unidades del dibujo: crece en proporción');
+    assert.ok(cards.includes('paddingTop: 26, paddingBottom: 12') && cards.includes('ornamentLine: { width: 56, height: 1 }'));
+    assert.ok(src('components/profile/ProfileMyPostsTab.tsx').includes('bottomPadding = 0,'));
+  });
+  it('iniciales sin foto: máx. 2 letras (primera y última palabra), mayúsculas, solo letras', () => {
+    assert.equal(nameInitials('Camila Prueba'), 'CP');
+    assert.equal(nameInitials('ana'), 'A');
+    assert.equal(nameInitials('María José Pérez Soto'), 'MS');
+    assert.equal(nameInitials('  álvaro   núñez '), 'ÁN');
+    assert.equal(nameInitials('Juan - 2 Pablo'), 'JP');
+    assert.equal(nameInitials(''), '');
+    assert.equal(nameInitials(null), '');
+    assert.equal(nameInitials('123 !!'), '');
+  });
+  it('iniciales: cobre #C79A6B sobre el círculo grafito #0D0F10 (contraste medido) y Inter SemiBold; la cámara se mantiene; sin foto y sin nombre sigue "Foto"', () => {
+    const cr = contrastRatio('#C79A6B', '#0D0F10');
+    console.log('Iniciales #C79A6B sobre #0D0F10: ' + cr.toFixed(2) + ':1');
+    assert.ok(cr >= 4.5, 'contraste ' + cr);
+    assert.equal(colors.light.charcoalAccentLight.toUpperCase(), '#C79A6B');
+    assert.equal(colors.light.charcoal.toUpperCase(), '#0D0F10');
+    const av = src('components/Avatar.tsx');
+    for (const t of ["fontFamily: 'Inter_600SemiBold'", 'name="camera"', '>Foto</Text>', 'initials?.text ? initials.background : colors.muted']) assert.ok(av.includes(t), t);
+    assert.ok(prof.includes('initials={{ text: nameInitials(user.name), background: top.tagBackground, color: colors.charcoalAccentLight }}'));
   });
 });

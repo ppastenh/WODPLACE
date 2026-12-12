@@ -31,6 +31,8 @@ export type TextCardActions = {
   myReactions?: Readonly<Record<string, string | null>>;
   onReact?: (post: ProfilePostItem, emoji: string) => void;
   onComment?: (post: ProfilePostItem) => void;
+  /** Mostrar "Comentar" en mi perfil (por defecto sí). El perfil real lo apaga hasta que Comunidad ofrezca los comentarios (PLAN-COMENTARIOS.md). */
+  showComment?: boolean;
 };
 
 /**
@@ -82,6 +84,7 @@ export function TextPostCard({ post, colors, onPress, actions }: { post: Profile
           </Text>
         ) : null}
       </Pressable>
+      {actions.isOwnProfile && actions.showComment === false ? null : (
       <View style={styles.textFooter}>
         <PostActions
           colors={colors}
@@ -91,6 +94,7 @@ export function TextPostCard({ post, colors, onPress, actions }: { post: Profile
           onComment={() => actions.onComment?.(post)}
         />
       </View>
+      )}
     </View>
   );
 }
@@ -153,7 +157,7 @@ function JournalEnd({ oldestCreatedAt, colors }: { oldestCreatedAt: string; colo
     <View style={styles.end} importantForAccessibility="no-hide-descendants">
       <View style={styles.ornament} pointerEvents="none" accessible={false}>
         <View style={[styles.ornamentLine, { backgroundColor: colors.ornament }]} />
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.ornament} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+        <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke={colors.ornament} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
           <Path d="M12 21v-9" />
           <Path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5z" />
         </Svg>
@@ -195,11 +199,11 @@ function rowMarginTop(rows: readonly ProfilePostRow[], i: number): number {
 }
 
 /** Lista agrupada. `total` es el total REAL (el encabezado solo se dibuja si se conoce; en la Galería es la cantidad de ejemplos). `reachedEnd` = ya no hay más páginas. */
-export function ProfilePostRows({ posts, reachedEnd, holdLonePhoto, footer, total, onPressPost, isOwnProfile, myReactions, onReact, onComment }: { posts: readonly ProfilePostItem[]; reachedEnd: boolean; /** Ver `groupProfilePosts`: por defecto se retiene la última foto sola si no se llegó al final. */ holdLonePhoto?: boolean; /** Lo que va al final de la lista (indicador o aviso de error). */ footer?: React.ReactNode; total?: number; onPressPost?: OnPressPost } & TextCardActions) {
+export function ProfilePostRows({ posts, reachedEnd, holdLonePhoto, footer, total, onPressPost, isOwnProfile, myReactions, onReact, onComment, showComment }: { posts: readonly ProfilePostItem[]; reachedEnd: boolean; /** Ver `groupProfilePosts`: por defecto se retiene la última foto sola si no se llegó al final. */ holdLonePhoto?: boolean; /** Lo que va al final de la lista (indicador o aviso de error). */ footer?: React.ReactNode; total?: number; onPressPost?: OnPressPost } & TextCardActions) {
   const palette = useColors();
   const colors = profilePostsColors(palette);
   const rows = groupProfilePosts(posts, reachedEnd, { holdLonePhoto });
-  const actions: TextCardActions = { isOwnProfile, myReactions, onReact, onComment };
+  const actions: TextCardActions = { isOwnProfile, myReactions, onReact, onComment, showComment };
   return (
     <View style={styles.list}>
       {typeof total === 'number' ? (
@@ -244,9 +248,9 @@ const styles = StyleSheet.create({
   strip: { paddingVertical: 10, paddingHorizontal: 12 },
   preview: { fontFamily: 'Inter_600SemiBold' },
 
-  end: { alignItems: 'center', paddingTop: 26, paddingBottom: 34 },
+  end: { alignItems: 'center', paddingTop: 26, paddingBottom: 12 },
   ornament: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  ornamentLine: { width: 46, height: 1 },
+  ornamentLine: { width: 56, height: 1 },
   story: { marginTop: 12, fontFamily: EDITORIAL_FONT, fontStyle: 'italic', fontSize: 22, lineHeight: 28, textAlign: 'center' },
   firstPost: { marginTop: 8, fontSize: 11, lineHeight: 14, fontFamily: 'Inter_600SemiBold', letterSpacing: 1.5, textAlign: 'center' },
 });

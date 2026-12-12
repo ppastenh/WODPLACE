@@ -22,6 +22,7 @@ export function ProfilePostsView({
   myReactions,
   onReact,
   onComment,
+  showComment,
   total,
 }: {
   posts: readonly ProfilePostItem[];
@@ -50,6 +51,7 @@ export function ProfilePostsView({
       myReactions={myReactions}
       onReact={onReact}
       onComment={onComment}
+      showComment={showComment}
     />
   );
 }
