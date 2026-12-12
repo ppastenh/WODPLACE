@@ -1014,6 +1014,20 @@ export default function CommunityScreen() {
   // Drawer
   const [drawerVisible, setDrawerVisible] = useState(false);
 
+  // Los hooks van ANTES del return de abajo: si no, al abrir /community directo (user aún sin cargar) React cambia la cantidad de hooks entre dibujos y se cae.
+  const handleDelta = useCallback((postId: string, delta: number) => {
+    const post = posts.find((p: SocialPost) => p.id === postId);
+    if (post) updatePost(postId, { commentCount: Math.max(0, post.commentCount + delta) });
+  }, [posts, updatePost]);
+
+  const handleAnnouncementDelta = useCallback((announcementId: string, delta: number) => {
+    setBannerAnnouncements((current) =>
+      current.map((a) =>
+        a.id === announcementId ? { ...a, commentCount: Math.max(0, a.commentCount + delta) } : a,
+      ),
+    );
+  }, []);
+
   if (!user) return null;
 
   // Read-only until the account is active (Contratos Activos) — can browse
@@ -1195,19 +1209,6 @@ export default function CommunityScreen() {
       },
     ]);
   };
-
-  const handleDelta = useCallback((postId: string, delta: number) => {
-    const post = posts.find((p: SocialPost) => p.id === postId);
-    if (post) updatePost(postId, { commentCount: Math.max(0, post.commentCount + delta) });
-  }, [posts, updatePost]);
-
-  const handleAnnouncementDelta = useCallback((announcementId: string, delta: number) => {
-    setBannerAnnouncements((current) =>
-      current.map((a) =>
-        a.id === announcementId ? { ...a, commentCount: Math.max(0, a.commentCount + delta) } : a,
-      ),
-    );
-  }, []);
 
   const titleLine =
     hasBoxMembership && myBoxName
