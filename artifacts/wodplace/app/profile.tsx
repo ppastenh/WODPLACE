@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,7 +13,10 @@ import { router, usePathname } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as FileSystem from 'expo-file-system/legacy';
 import { ScreenFrame } from '@/components/ScreenFrame';
-import { SegmentedControl } from '@/components/SegmentedControl';
+import { CollapsingTabs } from '@/components/profile/CollapsingTabs';
+import { BackToTopButton } from '@/components/profile/BackToTopButton';
+import { nextCompact, nextShowBackToTop } from '@/components/profile/profileScroll';
+import { useReduceMotion } from '@/components/profile/useReduceMotion';
 import { ProfileTop } from '@/components/profile/ProfileTop';
 import { profileTopPalette } from '@/components/profile/profileColors';
 import { useAgendaColors } from '@/components/agenda/useAgendaColors';
@@ -61,10 +64,25 @@ export default function ProfileScreen() {
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [attendeesSession, setAttendeesSession] = useState<ClassSession | null>(null);
   const [cancelSession, setCancelSession] = useState<ClassSession | null>(null);
-  const [commentsPost, setCommentsPost] = useState<SocialPost | null>(null);
   const [activeTab, setActiveTab] = useState<'agendado' | 'posts'>('agendado');
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
   const [postDetailVisible, setPostDetailVisible] = useState(false);
+  const [commentsPost, setCommentsPost] = useState<SocialPost | null>(null);
+  const [compactTabs, setCompactTabs] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const agendadoRef = useRef<ScrollView>(null);
+  const postsRef = useRef<ScrollView>(null);
+  const reduceMotion = useReduceMotion();
+  const onScrollMetrics = useCallback((m: { offsetY: number; viewportHeight: number }) => {
+    setCompactTabs((prev) => nextCompact(prev, m.offsetY));
+    setShowBackToTop((prev) => nextShowBackToTop(prev, m.offsetY, m.viewportHeight));
+  }, []);
+  const changeTab = (key: string) => {
+    setActiveTab(key as 'agendado' | 'posts');
+    setCompactTabs(false);
+    setShowBackToTop(false);
+  };
+  const scrollToTop = () => (activeTab === 'agendado' ? agendadoRef : postsRef).current?.scrollTo({ y: 0, animated: !reduceMotion });
   const [avatarUploading, setAvatarUploading] = useState(false);
 
   const {
@@ -178,6 +196,7 @@ export default function ProfileScreen() {
               <View>
                 <Avatar
                   size={52}
+                  cameraSize={20}
                   initials={{ text: nameInitials(user.name), background: top.tagBackground, color: colors.charcoalAccentLight }}
                   uri={user.avatarUri}
                   onChange={handleAvatarChange}
@@ -197,19 +216,27 @@ export default function ProfileScreen() {
             onEditPhrase={() => setPhraseVisible(true)}
           />
 
-          <SegmentedControl
+          <CollapsingTabs
             options={[
-              { key: 'agendado', label: 'Agendado' },
-              { key: 'posts', label: 'Mis publicaciones' },
+              { key: 'agendado', label: 'Agendado', icon: 'calendar' },
+              { key: 'posts', label: 'Mis publicaciones', icon: 'edit-3' },
             ]}
             value={activeTab}
-            onChange={(key) => setActiveTab(key as 'agendado' | 'posts')}
+            onChange={changeTab}
+            compact={compactTabs}
           />
         </View>
 
         {/* ── Contenido de la pestaña (con scroll, bajo la parte de arriba fija) ── */}
+        <View style={styles.tabContent}>
         {activeTab === 'agendado' ? (
-          <ScrollView contentContainerStyle={styles.agendadoContent} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            ref={agendadoRef}
+            contentContainerStyle={styles.agendadoContent}
+            showsVerticalScrollIndicator={false}
+            scrollEventThrottle={100}
+            onScroll={(e) => onScrollMetrics({ offsetY: e.nativeEvent.contentOffset.y, viewportHeight: e.nativeEvent.layoutMeasurement.height })}
+          >
             {bookedSessions.length === 0 ? (
               <View style={styles.emptyState}>
                 <Feather name="calendar" size={26} color={a.surfaceTextMuted} />
@@ -262,12 +289,16 @@ export default function ProfileScreen() {
             onRetry={postsNextPageError ? fetchMorePosts : refreshPosts}
             onFetchNextPage={fetchMorePosts}
             onCommentPost={(post) => setCommentsPost(post)}
+            scrollRef={postsRef}
+            onScrollMetrics={onScrollMetrics}
             onSelectPost={(post) => {
               setSelectedPost(post);
               setPostDetailVisible(true);
             }}
           />
         )}
+        <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
+        </View>
       </ScreenFrame>
 
       <CancelConfirmModal
@@ -312,7 +343,8 @@ export default function ProfileScreen() {
           if (current) updateMyPost(postId, { commentCount: Math.max(0, current.commentCount + delta) });
         }}
         colors={colors}
-      />      <PostDetailModal
+      />
+      <PostDetailModal
         post={selectedPost}
         visible={postDetailVisible}
         onClose={() => {
@@ -328,7 +360,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
 
   // Parte de arriba: fija, fuera de los contenedores con scroll
-  profileTopSection: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12, gap: 12 },
+  tabContent: { flex: 1 },
+  profileTopSection: { paddingHorizontal: 20, paddingTop: 20 },
   avatarUploadingOverlay: {
     position: 'absolute',
     top: 0,

@@ -146,6 +146,7 @@ const darkColors = {
   charcoalMuted: "#A29E94",
   charcoalAccent: "#B98250",
   charcoalAccentLight: "#C79A6B",
+  statusActive: "#6BAA7F",
   cream: "#F2E9DB",
   creamMuted: "#665F55",
   glassBackground: "rgba(0,0,0,0.6)",

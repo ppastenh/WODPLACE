@@ -42,8 +42,8 @@ export function ProfileTop({ avatar, name, phrase, status, rank, onEditPhrase }:
             hitSlop={6}
             style={({ pressed }) => [styles.phraseRow, { backgroundColor: pressed ? a.cardPressed : 'transparent' }]}
           >
-            <Text style={[styles.phrase, { color: p.textMuted }]} numberOfLines={2}>
-              {phrase ? `"${phrase}"` : '"Inserte texto"'}
+            <Text style={[styles.phrase, !phrase && styles.phraseEmpty, { color: p.textMuted }]} numberOfLines={2}>
+              {phrase ? `"${phrase}"` : 'Escribe tu frase'}
             </Text>
             <Feather name="edit-2" size={12} color={p.textMuted} />
           </Pressable>
@@ -68,6 +68,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   phraseRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 8, paddingVertical: 2, paddingRight: 6 },
   phrase: { flexShrink: 1, fontSize: 13, fontFamily: 'Inter_400Regular', fontStyle: 'italic' },
+  phraseEmpty: { fontStyle: 'normal' },
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 8, columnGap: 12 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },

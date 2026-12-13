@@ -30,6 +30,8 @@ export function ProfileMyPostsTab({
   onCommentPost,
   onCreatePost,
   bottomPadding = 0,
+  scrollRef,
+  onScrollMetrics,
 }: {
   posts: readonly SocialPost[];
   hasMore: boolean;
@@ -44,6 +46,10 @@ export function ProfileMyPostsTab({
   /** Solo si Comunidad ya ofrece abrir el creador; sin esto el estado vacío no dibuja el botón. */
   onCreatePost?: () => void;
   bottomPadding?: number;
+  /** Para que la pantalla pueda llevar la lista al inicio ("Volver arriba"). */
+  scrollRef?: React.Ref<ScrollView>;
+  /** Posición del scroll y alto visible, para el selector que se achica y el botón de volver arriba. */
+  onScrollMetrics?: (m: { offsetY: number; viewportHeight: number }) => void;
 }) {
   const metrics = useRef({ offsetY: 0, viewportHeight: 0, contentHeight: 0 });
 
@@ -54,6 +60,7 @@ export function ProfileMyPostsTab({
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
     metrics.current = { offsetY: contentOffset.y, viewportHeight: layoutMeasurement.height, contentHeight: contentSize.height };
+    onScrollMetrics?.({ offsetY: contentOffset.y, viewportHeight: layoutMeasurement.height });
     maybeFetch();
   };
   const onLayout = (e: LayoutChangeEvent) => {
@@ -67,6 +74,7 @@ export function ProfileMyPostsTab({
 
   return (
     <ScrollView
+      ref={scrollRef}
       onScroll={onScroll}
       scrollEventThrottle={100}
       onLayout={onLayout}

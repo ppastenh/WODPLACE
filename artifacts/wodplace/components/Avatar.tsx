@@ -15,9 +15,11 @@ interface AvatarProps {
   cameraColors?: { background: string; icon: string; border: string };
   /** Sin foto: si llegan `initials` se dibujan en vez de "Foto" (Perfil). `colors` pinta el círculo y las letras; sin él, los de siempre. */
   initials?: { text: string; background: string; color: string };
+  /** Tamaño de la insignia de la cámara (por defecto 26). Es solo dibujo: el toque es todo el círculo de la foto (≥ 44 dp). */
+  cameraSize?: number;
 }
 
-export function Avatar({ uri, size = 88, onChange, cameraColors, initials }: AvatarProps) {
+export function Avatar({ uri, size = 88, onChange, cameraColors, initials, cameraSize = 26 }: AvatarProps) {
   const colors = useColors();
 
   const pickImage = async () => {
@@ -64,7 +66,11 @@ export function Avatar({ uri, size = 88, onChange, cameraColors, initials }: Ava
             contentFit="cover"
           />
         ) : initials?.text ? (
-          <Text maxFontSizeMultiplier={1.3} accessible={false} style={{ color: initials.color, fontFamily: 'Inter_600SemiBold', fontSize: Math.round(size * 0.38) }}>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            accessible={false}
+            style={{ color: initials.color, fontFamily: 'Inter_600SemiBold', fontSize: Math.round(size * 0.34), marginRight: Math.round(size * 0.06), marginBottom: Math.round(size * 0.08) }}
+          >
             {initials.text}
           </Text>
         ) : (
@@ -73,9 +79,9 @@ export function Avatar({ uri, size = 88, onChange, cameraColors, initials }: Ava
       </View>
       <View
         pointerEvents="none"
-        style={[styles.badge, { backgroundColor: cameraColors?.background ?? colors.primary, borderColor: cameraColors?.border ?? colors.background }]}
+        style={[styles.badge, { width: cameraSize, height: cameraSize, borderRadius: cameraSize / 2, right: cameraSize < 26 ? -4 : -2, bottom: cameraSize < 26 ? -4 : -2, backgroundColor: cameraColors?.background ?? colors.primary, borderColor: cameraColors?.border ?? colors.background }]}
       >
-        <Feather name="camera" size={13} color={cameraColors?.icon ?? colors.primaryForeground} />
+        <Feather name="camera" size={Math.round(cameraSize * 0.5)} color={cameraColors?.icon ?? colors.primaryForeground} />
       </View>
     </Pressable>
   );

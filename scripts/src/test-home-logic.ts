@@ -35,6 +35,7 @@ import type { CancellationNotice } from '../../artifacts/wodplace/lib/cancellati
 import type { WaitlistNotice } from '../../artifacts/wodplace/lib/waitlistNotices';
 import { WAITLIST_NOTICE_ACK_LABEL, WAITLIST_NOTICE_ICON, WAITLIST_NOTICE_NOTE, WAITLIST_NOTICE_TITLE_MANY, WAITLIST_NOTICE_TITLE_ONE, WAITLIST_NOTICE_VIEW_LABEL, shouldShowWaitlistNotice, waitlistNoticeView } from '../../artifacts/wodplace/components/home/waitlistNoticeModel';
 import darkModule from '../../artifacts/wodplace/constants/darkColors';
+import { BACK_TO_TOP_EXIT, COMPACT_ENTER, COMPACT_EXIT, nextCompact, nextShowBackToTop } from '../../artifacts/wodplace/components/profile/profileScroll';
 import { nameInitials } from '../../artifacts/wodplace/components/profile/nameInitials';
 import { isNearEnd, shouldFetchNextPage } from '../../artifacts/wodplace/components/profile/scrollNearEnd';
 import { contrastRatio as ratio, contrastRatio, mixHex } from '../../artifacts/wodplace/components/home/colorMath';
@@ -3579,8 +3580,8 @@ describe('Perfil v1: colores, contraste y estructura de la parte de arriba', () 
   it('tarjeta de grafito: texto ≥ 4,5:1 y puntos, cámara y etiqueta ≥ 3:1', () => {
     const p = profileTopPalette(light);
     check('nombre', p.text, p.surface, TEXT);
-    check('frase y su lápiz (también "Inserte texto")', p.textMuted, p.surface, TEXT);
-    check('"Cuenta Activa" / "Cuenta no activa" (texto)', p.text, p.surface, TEXT);
+    check('frase y su lápiz (también "Escribe tu frase")', p.textMuted, p.surface, TEXT);
+    check('"Cuenta Activa" / "Cuenta inactiva" (texto)', p.text, p.surface, TEXT);
     check('punto de cuenta activa', p.dotActive, p.surface, NONTEXT);
     check('punto de cuenta no activa', p.dotInactive, p.surface, NONTEXT);
     check('ícono de la cámara sobre el cobre', p.cameraIcon, p.cameraBg, NONTEXT);
@@ -3593,10 +3594,15 @@ describe('Perfil v1: colores, contraste y estructura de la parte de arriba', () 
     assert.ok(!/rgba|opacity/.test(JSON.stringify(p)));
   });
 
-  it('estado de la cuenta: sin verde, con texto propio', () => {
+  it('estado de la cuenta: punto verde (statusActive) y rojo, con texto propio', () => {
+    const pp = profileTopPalette(light);
+    assert.equal(pp.dotActive, '#6BAA7F');
+    assert.equal(pp.dotActive, (light as Record<string, string>).statusActive);
+    assert.equal(pp.text, '#F6F1E8');
+    assert.notEqual(pp.dotActive, pp.dotInactive);
     assert.deepEqual(accountStatusLabel('active'), { active: true, label: 'Cuenta Activa' });
-    assert.deepEqual(accountStatusLabel('pending'), { active: false, label: 'Cuenta no activa' });
-    assert.deepEqual(accountStatusLabel(undefined), { active: false, label: 'Cuenta no activa' });
+    assert.deepEqual(accountStatusLabel('pending'), { active: false, label: 'Cuenta inactiva' });
+    assert.deepEqual(accountStatusLabel(undefined), { active: false, label: 'Cuenta inactiva' });
     const top = src('components/profile/ProfileTop.tsx');
     assert.ok(!/success|#[0-9A-Fa-f]{3,8}\b/.test(top), 'sin verde ni hex a mano');
   });
@@ -3608,7 +3614,7 @@ describe('Perfil v1: colores, contraste y estructura de la parte de arriba', () 
     for (const t of [profile, top, src('components/profile/profileColors.ts')]) {
       assert.ok(!/Agenda Ahora|PROFILE_TOP_VARIANT|PROFILE_SHOW_SCHEDULE_BUTTON|showScheduleButton|onSchedule|variant=/.test(t), 'sin restos de la opción A ni del botón');
     }
-    for (const s of ['uploadAvatarImage(user.id, localUri, mime, nativeUploader)', 'updateProfile({ avatarUri: remoteUrl })', 'onSave={(value) => updateProfile({ phrase: value })}', 'getUpcomingBooked(10)', 'selectCancelledClasses(bookingsQuery.data', 'useMyPosts(user?.id', '<CancelledClassCard key={item.key} item={item} />', "'Agendado'", "'Mis publicaciones'", '<SegmentedControl']) {
+    for (const s of ['uploadAvatarImage(user.id, localUri, mime, nativeUploader)', 'updateProfile({ avatarUri: remoteUrl })', 'onSave={(value) => updateProfile({ phrase: value })}', 'getUpcomingBooked(10)', 'selectCancelledClasses(bookingsQuery.data', 'useMyPosts(user?.id', '<CancelledClassCard key={item.key} item={item} />', "'Agendado'", "'Mis publicaciones'", '<CollapsingTabs']) {
       assert.ok(profile.includes(s), `falta: ${s}`);
     }
     assert.ok(!profile.includes('AppHeader') && !/colors\.(primary|secondary|secondaryForeground|primaryForeground|success)\b/.test(profile), 'sin violeta ni verde');
@@ -4145,7 +4151,7 @@ describe('Mis publicaciones conectada al Perfil real (pedido 4)', () => {
     assert.ok(prof.includes('<ProfileMyPostsTab'), 'usa la pestaña nueva');
     assert.ok(!/<PostsGrid/.test(prof) && !prof.includes("import { PostsGrid"), 'ya no usa PostsGrid');
     assert.ok(prof.includes("PostDetailModal } from '@/components/PostsGrid'"), 'sigue el detalle de siempre');
-    for (const t of ['agendadoContent: { paddingHorizontal: 20, paddingBottom: 110, paddingTop: 8 }', "{ key: 'agendado', label: 'Agendado' }", "{ key: 'posts', label: 'Mis publicaciones' }", '<AgendadoBadge', '<CancelledClassCard']) assert.ok(prof.includes(t), t);
+    for (const t of ['agendadoContent: { paddingHorizontal: 20, paddingBottom: 110, paddingTop: 8 }', "{ key: 'agendado', label: 'Agendado', icon: 'calendar' }", "{ key: 'posts', label: 'Mis publicaciones', icon: 'edit-3' }", '<AgendadoBadge', '<CancelledClassCard']) assert.ok(prof.includes(t), t);
     assert.ok(src('app/member/[id].tsx').includes('PostsGrid'), 'member/[id] sigue con su grilla (pedido 5)');
   });
   it('misma consulta de siempre (useMyPosts), sin consultas nuevas ni red en la pestaña', () => {
@@ -4160,9 +4166,11 @@ describe('Mis publicaciones conectada al Perfil real (pedido 4)', () => {
     assert.ok(prof.includes('hasError={postsError || postsNextPageError}'));
     assert.ok(prof.includes('onRetry={postsNextPageError ? fetchMorePosts : refreshPosts}'));
   });
-  it('"Comentar" y "Crear mi primera publicación" apagados mientras no se enciendan', () => {
-    assert.ok(tab.includes('export const SHOW_COMMENT_ACTION = false;'));
-    assert.ok(tab.includes('showComment={SHOW_COMMENT_ACTION}'));
+  it('"Comentar" encendido y conectado a PostCommentsSheet; "Crear mi primera publicación" sigue apagado', () => {
+    assert.ok(tab.includes('export const SHOW_COMMENT_ACTION = true;'));
+    assert.ok(tab.includes('showComment={SHOW_COMMENT_ACTION && !!onCommentPost}'));
+    for (const t of ['onCommentPost={(post) => setCommentsPost(post)}', '<PostCommentsSheet', 'visible={!!commentsPost}', 'onClose={() => setCommentsPost(null)}', "isActive={user.status === 'active'}"]) assert.ok(prof.includes(t), t);
+    assert.ok(!src('app/member/[id].tsx').includes('PostCommentsSheet'), 'member/[id] no se toca (pedido 5)');
     assert.ok(!prof.includes('onCreatePost'), 'Perfil no pasa la acción de crear');
     const cards = src('components/profile/ProfilePostCards.tsx');
     assert.ok(cards.includes('actions.isOwnProfile && actions.showComment === false ? null'));
@@ -4201,7 +4209,7 @@ describe('Perfil: tarjeta compacta, sin Apariencia (dev), separación y cierre (
     assert.ok(top.includes('<LevelTag rank={rank} background={p.tagBackground} />'), 'el cuadro "Tu nivel" no cambia');
   });
   it('12 dp entre la tarjeta y el selector', () => {
-    assert.ok(prof.includes('paddingTop: 20, paddingBottom: 12, gap: 12 }'));
+    assert.ok(prof.includes('paddingTop: 20 }'));
   });
   it('cierre del diario: 12 dp abajo, brote de 28 dp, líneas de 56 dp; la pestaña no suma otro relleno inferior', () => {
     assert.ok(cards.includes('<Svg width={28} height={28} viewBox="0 0 24 24"') && cards.includes('strokeWidth={1.6}'), 'el grosor va en unidades del dibujo: crece en proporción');
@@ -4227,5 +4235,76 @@ describe('Perfil: tarjeta compacta, sin Apariencia (dev), separación y cierre (
     const av = src('components/Avatar.tsx');
     for (const t of ["fontFamily: 'Inter_600SemiBold'", 'name="camera"', '>Foto</Text>', 'initials?.text ? initials.background : colors.muted']) assert.ok(av.includes(t), t);
     assert.ok(prof.includes('initials={{ text: nameInitials(user.name), background: top.tagBackground, color: colors.charcoalAccentLight }}'));
+  });
+  it('selector que se achica: umbrales con histéresis (baja > 40 dp, vuelve < 10 dp)', () => {
+    assert.deepEqual([COMPACT_ENTER, COMPACT_EXIT], [40, 10]);
+    assert.equal(nextCompact(false, 40), false);
+    assert.equal(nextCompact(false, 41), true);
+    assert.equal(nextCompact(true, 25), true, 'entre 10 y 40 se queda como estaba');
+    assert.equal(nextCompact(false, 25), false);
+    assert.equal(nextCompact(true, 10), false);
+    assert.equal(nextCompact(true, 0), false);
+  });
+  it('Volver arriba: aparece al bajar más de una pantalla y se va al llegar arriba', () => {
+    assert.equal(BACK_TO_TOP_EXIT, 10);
+    assert.equal(nextShowBackToTop(false, 500, 600), false);
+    assert.equal(nextShowBackToTop(false, 601, 600), true);
+    assert.equal(nextShowBackToTop(true, 300, 600), true, 'una vez visible, sigue hasta llegar arriba');
+    assert.equal(nextShowBackToTop(true, 10, 600), false);
+    assert.equal(nextShowBackToTop(true, 0, 600), false);
+    assert.equal(nextShowBackToTop(false, 900, 0), false, 'sin medida de pantalla todavía, no se muestra');
+  });
+  it('estructura: selector compacto (íconos calendar y edit-3, 44 dp, labels, sin opacidad al presionar, reducir movimiento) y botón Volver arriba', () => {
+    const tabs = src('components/profile/CollapsingTabs.tsx');
+    for (const t of ['const TOUCH = 44;', 'accessibilityLabel={option.label}', 'useReduceMotion()', 'progress.setValue(compact ? 1 : 0)', 'useNativeDriver: false', 'a.buttonPressed', 'a.cardPressed', 'size={COMPACT_ICON}']) assert.ok(tabs.includes(t), t);
+    assert.ok(!tabs.includes('opacity: pressed') && !tabs.includes('pressed && {'), 'sin opacidad en el estado presionado (la opacidad solo anima el cambio de texto a ícono)');
+    const btn = src('components/profile/BackToTopButton.tsx');
+    for (const t of ['accessibilityLabel="Volver arriba"', 'width: 44, height: 44, borderRadius: 22', 'name="arrow-up" size={20} color={colors.charcoalAccentLight}', 'colors.nextClassCardPressed : colors.nextClassCard']) assert.ok(btn.includes(t), t);
+    assert.ok(!/opacity/.test(btn), 'sin opacidad');
+    assert.equal(colors.light.nextClassCard.toUpperCase(), '#18191A');
+    assert.equal(colors.light.nextClassCardPressed.toUpperCase(), '#2E2F35');
+    assert.equal(colors.light.charcoalAccentLight.toUpperCase(), '#C79A6B');
+    for (const t of ['scrollTo({ y: 0, animated: !reduceMotion })', '<BackToTopButton visible={showBackToTop} onPress={scrollToTop} />', 'onScrollMetrics={onScrollMetrics}']) assert.ok(prof.includes(t), t);
+  });
+  it('cámara más chica (20 dp, solo dibujo; el toque sigue siendo todo el círculo de 52 dp) e iniciales más chicas y subidas', () => {
+    const av = src('components/Avatar.tsx');
+    for (const t of ['cameraSize = 26', 'Math.round(size * 0.34)', 'marginRight: Math.round(size * 0.06), marginBottom: Math.round(size * 0.08)', 'size={Math.round(cameraSize * 0.5)}', 'pointerEvents="none"']) assert.ok(av.includes(t), t);
+    assert.ok(prof.includes('cameraSize={20}') && prof.includes('size={52}'), '52 dp ≥ 44 dp de área táctil');
+  });
+  it('selector compacto más chico: ícono 16, píldora 36x32, cápsula 40, área táctil 44 (hitSlop), sin opacidad al presionar', () => {
+    const t = src('components/profile/CollapsingTabs.tsx');
+    assert.ok(t.includes('const TOUCH = 44;'));
+    assert.ok(t.includes('const COMPACT_SEGMENT_HEIGHT = 32;'));
+    assert.ok(t.includes('const COMPACT_ICON = 16;'));
+    assert.ok(t.includes('const COMPACT_SEGMENT_MARGIN = 4;'));
+    assert.ok(t.includes('hitSlop={HIT_SLOP}'));
+    assert.ok(!t.includes('overflow:'));
+    assert.equal(32 + 4 * 2, 40);
+    assert.equal(36 + 4 * 2, 44);
+    assert.equal(6 + 32 + 6, 44);
+    assert.ok(t.includes('const FULL_MARGIN = 12;') && t.includes('const COMPACT_MARGIN = 6;'));
+    assert.ok(t.includes('marginTop: outerMargin, marginBottom: outerMargin'));
+    assert.equal(6 + 40 + 6, 52);
+    assert.equal(12 + 40 + 12, 64);
+    const prof = src('app/profile.tsx');
+    assert.ok(prof.includes('profileTopSection: { paddingHorizontal: 20, paddingTop: 20 }'));
+    assert.ok(t.includes('top: (TOUCH - COMPACT_SEGMENT_HEIGHT) / 2'));
+  });
+  it('frase vacía: "Escribe tu frase" sin comillas, gris secundario (≥ 4,5:1), con el lápiz; con frase escrita, igual que antes', () => {
+    const top2 = src('components/profile/ProfileTop.tsx');
+    assert.ok(top2.includes("{phrase ? `\"${phrase}\"` : 'Escribe tu frase'}"));
+    assert.ok(!top2.includes('Inserte texto'));
+    assert.ok(top2.includes('<Feather name="edit-2" size={12} color={p.textMuted} />'));
+    const p2 = profileTopPalette(light);
+    const cr = contrastRatio(p2.textMuted, p2.surface);
+    console.log('"Escribe tu frase" ' + p2.textMuted + ' sobre ' + p2.surface + ': ' + cr.toFixed(2) + ':1');
+    assert.ok(cr >= 4.5);
+  });
+  it('contrastes del botón Volver arriba: flecha cobre sobre grafito, y grafito presionado', () => {
+    const arrow = contrastRatio('#C79A6B', '#18191A');
+    const arrowPressed = contrastRatio('#C79A6B', '#2E2F35');
+    const bgOnCream = contrastRatio('#18191A', '#F6F1E8');
+    console.log('Volver arriba: flecha sobre #18191A ' + arrow.toFixed(2) + ':1; presionado sobre #2E2F35 ' + arrowPressed.toFixed(2) + ':1; botón sobre la crema ' + bgOnCream.toFixed(2) + ':1');
+    assert.ok(arrow >= 3 && arrowPressed >= 3 && bgOnCream >= 3);
   });
 });

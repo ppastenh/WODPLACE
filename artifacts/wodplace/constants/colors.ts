@@ -149,6 +149,8 @@ const colors = {
     // Enmienda de (p): la opción seleccionada y el borde de Agenda usan el cobre más claro (el #B98250 se veía naranjo): 7,56:1 sobre carbón,
     // 5,76:1 sobre charcoalPressed. charcoalAccent queda sin uso por ahora (no se borra).
     charcoalAccentLight: '#C79A6B',
+    // Punto de "Cuenta Activa" en Perfil (decisión (as)): verde sobrio sobre grafito #18191A, 6,44:1. Token NUEVO, igual en las dos paletas.
+    statusActive: '#6BAA7F',
     // Tarjeta "Medallas" de Inicio (decisión (y), Copper Achievement). Tokens NUEVOS: no cambian ningún valor existente y valen lo mismo en las dos paletas (Inicio es de claro fijo).
     medalCopper: '#A86C3C', // cobre base (borde fino de la tarjeta)
     medalCopperDeep: '#754522', // cobre profundo (extremo izquierdo del degradado, medalla y pista de la barra)

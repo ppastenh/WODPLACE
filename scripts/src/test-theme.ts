@@ -156,6 +156,7 @@ const LIGHT_AGREGADOS_IGUAL_A: Record<string, string> = {
 
 // Tokens agregados que reemplazan un color escrito a mano: su valor claro es EXACTAMENTE el de antes.
 const LIGHT_AGREGADOS_VALOR: Record<string, string> = {
+  statusActive: '#6BAA7F',
   imagePlaceholder: '#E0E0E0',
   quoteInk: '#292724',
   quoteCream: '#F6F1E8',

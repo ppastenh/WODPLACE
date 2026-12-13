@@ -1,6 +1,6 @@
 /**
  * Colores PUROS de la parte de arriba de Perfil (v1, 2026-12): solo tokens de la paleta (sin hex a mano) y, como en Agenda, sin opacidad.
-Dentro de una tarjeta de grafito tipo Inicio (opción B, elegida el 2026-12-08). El estado de la cuenta NO usa verde: punto de cobre claro cuando está activa, y rojo cuando no lo está; el texto va en el color de texto de la superficie. Los contrastes de cada par
+Dentro de una tarjeta de grafito tipo Inicio (opción B, elegida el 2026-12-08). El estado de la cuenta: punto verde (token statusActive, decisión (as)) cuando está activa, y rojo cuando no lo está; el texto va en el color de texto de la superficie. Los contrastes de cada par
  * se miden en scripts/src/test-home-logic.ts.
  */
 export type ProfileTopPalette = {
@@ -10,7 +10,7 @@ export type ProfileTopPalette = {
   textMuted: string;
   /** Punto de "Cuenta Activa". */
   dotActive: string;
-  /** Punto de "Cuenta no activa". */
+  /** Punto de "Cuenta inactiva". */
   dotInactive: string;
   /** Cámara de la foto: círculo de cobre (oscuro sobre la crema, normal sobre el grafito), ícono y borde del color de la superficie. */
   cameraBg: string;
@@ -30,6 +30,7 @@ type Source = {
   charcoal: string;
   charcoalAccent: string;
   charcoalAccentLight: string;
+  statusActive: string;
   charcoalMuted: string;
   nextClassCard: string;
   nextClassCardForeground: string;
@@ -40,7 +41,7 @@ export function profileTopPalette(p: Source): ProfileTopPalette {
     surface: p.nextClassCard,
     text: p.nextClassCardForeground,
     textMuted: p.charcoalMuted,
-    dotActive: p.charcoalAccentLight,
+    dotActive: p.statusActive,
     dotInactive: p.destructive,
     cameraBg: p.charcoalAccent,
     cameraIcon: p.charcoal,
@@ -51,5 +52,5 @@ export function profileTopPalette(p: Source): ProfileTopPalette {
 
 /** Texto del estado de la cuenta (sin color: el color lo da el punto). */
 export function accountStatusLabel(status: string | null | undefined): { active: boolean; label: string } {
-  return status === 'active' ? { active: true, label: 'Cuenta Activa' } : { active: false, label: 'Cuenta no activa' };
+  return status === 'active' ? { active: true, label: 'Cuenta Activa' } : { active: false, label: 'Cuenta inactiva' };
 }
