@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { loadFeedPage, type FeedPage, type FeedSetters } from '../../lib/api-client-react/src/feedLoader';
+import { loadFeedPage, silentRefreshLoaded, type FeedPage, type FeedSetters } from '../../lib/api-client-react/src/feedLoader';
 
 type SocialPost = { id: string; body: string };
 const post = (id: string): SocialPost => ({ id, body: id });
@@ -104,7 +104,7 @@ describe('feedLoader: los usuarios actuales del hook siguen igual', () => {
   });
   it('el hook sigue devolviendo todo lo de antes (y los dos avisos nuevos)', () => {
     const src = readFileSync(new URL('../../lib/api-client-react/src/social.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-    assert.ok(src.includes('posts, isLoading, isFetchingNextPage, hasMore,\n    isError, isNextPageError,\n    fetchNextPage, refresh, updatePost, removePost, prependPost,'));
+    assert.ok(src.includes('posts, isLoading, isFetchingNextPage, hasMore,\n    isError, isNextPageError,\n    fetchNextPage, refresh, silentRefresh, updatePost, removePost, prependPost,'));
     assert.ok(src.includes('useEffect(() => { load(undefined); }, [trigger]);'));
   });
   it('Comunidad y member/[id] llaman al hook igual que antes (sin la opción nueva)', () => {
@@ -117,5 +117,47 @@ describe('feedLoader: los usuarios actuales del hook siguen igual', () => {
   it('la consulta y el servidor no cambian: mismas direcciones y mismo límite', () => {
     const src = readFileSync(new URL('../../lib/api-client-react/src/social.ts', import.meta.url), 'utf8');
     assert.ok(src.includes('`/api/social/feed?${p}`') && src.includes('`/api/social/posts/mine?${p}`') && src.includes('limit: "15"'));
+  });
+});
+
+describe('feedLoader: refresco en silencio al volver a Comunidad', () => {
+  const rich = (id: string, n: number) => ({ id, body: id + ':' + n });
+  it('actualiza en su lugar lo ya cargado (mismas posiciones, sin duplicados) y no agrega ni quita nada', async () => {
+    const { st, s } = fake({ posts: [post('a'), post('b'), post('c')] });
+    st.isLoading = false;
+    const pages = [{ posts: [rich('z', 1), rich('a', 2), rich('b', 2)], nextCursor: 'k', hasMore: true }];
+    await silentRefreshLoaded(async () => pages[0], 3, 15, s.setPosts);
+    assert.deepEqual(ids(st.posts), ['a', 'b', 'c'], 'mismo orden y mismos elementos (z, nueva, no se agrega)');
+    assert.deepEqual(st.posts.map((p) => p.body), ['a:2', 'b:2', 'c']);
+    assert.equal(new Set(ids(st.posts)).size, st.posts.length, 'sin duplicados');
+  });
+  it('no toca cursor, hasMore ni los indicadores de carga/error', async () => {
+    const { st, s } = fake({ posts: [post('a')], hasMore: true });
+    st.isLoading = false; st.nextCursor = 'c9';
+    await silentRefreshLoaded(ok(page(['a'], 'otro', false)), 1, 15, s.setPosts);
+    assert.deepEqual([st.isLoading, st.isFetchingNextPage, st.isError, st.isNextPageError, st.nextCursor, st.hasMore], [false, false, false, false, 'c9', true]);
+  });
+  it('pide tantas páginas como cubren lo cargado (con tope) y sigue el cursor', async () => {
+    const { st, s } = fake({ posts: Array.from({ length: 31 }, (_, i) => post('p' + i)) });
+    const pedidos: (string | undefined)[] = [];
+    await silentRefreshLoaded(async (c) => { pedidos.push(c); return page(['p0'], 'sig' + pedidos.length, true); }, 31, 15, s.setPosts);
+    assert.deepEqual(pedidos, [undefined, 'sig1', 'sig2'], '31 publicaciones = 3 páginas');
+    pedidos.length = 0;
+    await silentRefreshLoaded(async (c) => { pedidos.push(c); return page([], 'x', true); }, 500, 15, s.setPosts);
+    assert.equal(pedidos.length, 5, 'tope de 5 páginas');
+    assert.equal(st.posts.length, 31);
+  });
+  it('si el servidor falla, la lista queda exactamente como estaba; sin lista cargada no pide nada', async () => {
+    const { st, s } = fake({ posts: [post('a'), post('b')] });
+    await silentRefreshLoaded(fail, 2, 15, s.setPosts);
+    assert.deepEqual(ids(st.posts), ['a', 'b']);
+    let llamadas = 0;
+    await silentRefreshLoaded(async () => { llamadas++; return page([], null, false); }, 0, 15, s.setPosts);
+    assert.equal(llamadas, 0);
+  });
+  it('el hook lo ofrece como silentRefresh y no corre si ya hay una carga en curso', () => {
+    const src = readFileSync(new URL('../../lib/api-client-react/src/social.ts', import.meta.url), 'utf8');
+    assert.ok(src.includes('silentRefresh,') && src.includes('if (busyRef.current) return;'));
+    assert.ok(src.includes('busyRef.current = isLoading || isFetchingNextPage;'));
   });
 });

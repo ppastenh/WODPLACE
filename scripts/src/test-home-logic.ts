@@ -4308,3 +4308,22 @@ describe('Perfil: tarjeta compacta, sin Apariencia (dev), separación y cierre (
     assert.ok(arrow >= 3 && arrowPressed >= 3 && bgOnCream >= 3);
   });
 });
+
+describe('Comunidad: refresco en silencio al volver y hook usePostReactions', () => {
+  const src = (p: string) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
+  it('community.tsx refresca en silencio al recuperar el foco, y no en el primer montaje', () => {
+    const c = src('artifacts/wodplace/app/community.tsx');
+    assert.ok(c.includes('useFocusEffect('));
+    assert.ok(c.includes('const firstFocus = useRef(true);'));
+    assert.ok(c.includes('if (firstFocus.current) {') && c.includes('firstFocus.current = false;') && c.includes('silentRefresh();'));
+    assert.ok(c.includes('} = useSocialFeed(user?.id);') && c.includes('silentRefresh,'));
+    assert.equal(c.split('useSocialFeed(').length - 1, 1, 'la misma consulta de siempre');
+  });
+  it('usePostReactions envuelve toggleReaction sin cambiarlo (mismo patrón que useMyPlans)', () => {
+    const h = src('artifacts/wodplace/lib/usePostReactions.ts');
+    assert.ok(h.includes("import { useSocialMutations } from '@workspace/api-client-react';"));
+    assert.ok(h.includes("useSocialMutations(userId ?? '', authorName ?? '')"));
+    assert.ok(h.includes('return { toggleReaction };'));
+    assert.ok(!h.includes('async') && !h.includes('await') && !h.includes('toggleReaction ='), 'no agrega lógica: solo reexporta la función');
+  });
+});
