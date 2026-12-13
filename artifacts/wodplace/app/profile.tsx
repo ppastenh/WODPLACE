@@ -21,7 +21,7 @@ import { ProfileTop } from '@/components/profile/ProfileTop';
 import { profileTopPalette } from '@/components/profile/profileColors';
 import { useAgendaColors } from '@/components/agenda/useAgendaColors';
 import { Avatar } from '@/components/Avatar';
-import { PostDetailModal } from '@/components/PostsGrid';
+import { PostDetailModal } from '@/components/PostDetailModal';
 import { nameInitials } from '@/components/profile/nameInitials';
 import { ProfileMyPostsTab } from '@/components/profile/ProfileMyPostsTab';
 import { PostCommentsSheet } from '@/components/comments/PostCommentsSheet';
@@ -65,8 +65,7 @@ export default function ProfileScreen() {
   const [attendeesSession, setAttendeesSession] = useState<ClassSession | null>(null);
   const [cancelSession, setCancelSession] = useState<ClassSession | null>(null);
   const [activeTab, setActiveTab] = useState<'agendado' | 'posts'>('agendado');
-  const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
-  const [postDetailVisible, setPostDetailVisible] = useState(false);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [commentsPost, setCommentsPost] = useState<SocialPost | null>(null);
   const [compactTabs, setCompactTabs] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -96,6 +95,8 @@ export default function ProfileScreen() {
     isError: postsError,
     isNextPageError: postsNextPageError,
   } = useMyPosts(user?.id ?? '', undefined, { keepPostsOnError: true });
+  // El detalle se lee de la lista viva: lo que cambie en la tarjeta (o al revés) se ve sin recargar.
+  const selectedPost = myPosts.find((p) => p.id === selectedPostId) ?? null;
 
   // Clases que el box canceló y en las que tenía reserva (GET /class-sessions las esconde). Mientras carga o si falla, la
   // sección simplemente no aparece: nunca se muestra "Canceladas" vacía.
@@ -291,10 +292,7 @@ export default function ProfileScreen() {
             onCommentPost={(post) => setCommentsPost(post)}
             scrollRef={postsRef}
             onScrollMetrics={onScrollMetrics}
-            onSelectPost={(post) => {
-              setSelectedPost(post);
-              setPostDetailVisible(true);
-            }}
+            onSelectPost={(post) => setSelectedPostId(post.id)}
           />
         )}
         <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
@@ -346,10 +344,13 @@ export default function ProfileScreen() {
       />
       <PostDetailModal
         post={selectedPost}
-        visible={postDetailVisible}
-        onClose={() => {
-          setPostDetailVisible(false);
-          setSelectedPost(null);
+        visible={!!selectedPost}
+        onClose={() => setSelectedPostId(null)}
+        isOwnProfile
+        onComment={(post) => {
+          // La ventana de comentarios no puede abrirse sobre otra ventana: se cierra el detalle y luego se abre.
+          setSelectedPostId(null);
+          setTimeout(() => setCommentsPost(post), 350);
         }}
       />
     </View>

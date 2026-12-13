@@ -2,7 +2,7 @@
  * SET DE REACCIONES (presentación; un solo archivo para reutilizarlo después en Comunidad). Lógica pura, con pruebas.
  * Son 4, en este orden. Cada una tiene emoji, nombre (lo que se ve en el botón y bajo el emoji de la burbuja) y descripción (pista de
  * accesibilidad). El servidor funciona como interruptor: mandar el MISMO emoji que ya tienes quita la reacción; mandar otro la cambia.
- * OJO: hoy el servidor (api-server `ALLOWED_EMOJIS`) solo acepta 💪🔥👏❤️🎉; 🤘 y 🏆 todavía no — ver DECISIONES-DISENO.md (an).
+ * El servidor ya acepta estos 4 (`REACTION_EMOJIS` de api-server) — ver DECISIONES-DISENO.md (an).
  */
 export const POST_REACTIONS = [
   { emoji: '❤️', name: 'Apoyar', description: 'Reconocer, acompañar y demostrar apoyo.' },
@@ -47,4 +47,28 @@ export function bubblePosition(anchor: { x: number; y: number; height: number },
   const above = anchor.y - BUBBLE_HEIGHT - BUBBLE_GAP;
   const top = above >= topInset + SCREEN_MARGIN ? above : anchor.y + anchor.height + BUBBLE_GAP;
   return { left, top };
+}
+
+type PostReactions = { reactions: { emoji: string; count: number }[]; myReaction: string | null };
+
+/**
+ * Efecto INMEDIATO de mandar `emoji` (lo mismo que hará el servidor, que funciona como interruptor): si ya es la tuya, se quita; si tenías
+ * otra, se cambia; si no tenías, se agrega. Devuelve el estado nuevo sin tocar el original (sirve para mostrar el cambio al instante y, si el
+ * servidor falla, volver al original). Las reacciones quedan en el orden del set y sin contadores en cero.
+ */
+export function applyReactionLocally(post: PostReactions, emoji: string): PostReactions {
+  const counts = new Map<string, number>();
+  for (const r of post.reactions) counts.set(r.emoji, r.count);
+  const dec = (e: string) => counts.set(e, Math.max(0, (counts.get(e) ?? 0) - 1));
+  let myReaction: string | null;
+  if (post.myReaction === emoji) {
+    dec(emoji);
+    myReaction = null;
+  } else {
+    if (post.myReaction) dec(post.myReaction);
+    counts.set(emoji, (counts.get(emoji) ?? 0) + 1);
+    myReaction = emoji;
+  }
+  const reactions = POST_REACTIONS.filter((r) => (counts.get(r.emoji) ?? 0) > 0).map((r) => ({ emoji: r.emoji as string, count: counts.get(r.emoji)! }));
+  return { reactions, myReaction };
 }

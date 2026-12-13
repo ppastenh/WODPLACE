@@ -5,7 +5,8 @@ import { Image } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import { EDITORIAL_FONT } from '@/components/home/DailyQuoteCard';
 import { groupProfilePosts, type ProfilePostItem, type ProfilePostRow } from '@/components/profile/groupProfilePosts';
-import { firstPostLabel, formatPostDate, monthLabel, postA11yLabel, postsCountLabel } from '@/components/profile/profilePostFormat';
+import { firstPostLabel, formatPostDate, journalEndStory, monthLabel, postA11yLabel, postsCountLabel } from '@/components/profile/profilePostFormat';
+import { extraPhotosBadge } from '@/components/profile/photoMosaicLayout';
 import { PostActions } from '@/components/profile/PostActions';
 import { profilePostsColors, type ProfilePostsColors } from '@/components/profile/profilePostsColors';
 import { useColors } from '@/hooks/useColors';
@@ -105,6 +106,7 @@ export function MediaPostCard({ post, variant, colors, onPress }: { post: Profil
   const [failed, setFailed] = useState(false);
   const pair = variant === 'pair';
   const hasText = post.body.trim().length > 0;
+  const extraBadge = extraPhotosBadge(post.extraPhotos);
   return (
     <Pressable
       testID={pair ? 'profile-post-pair-card' : 'profile-post-full-card'}
@@ -123,6 +125,11 @@ export function MediaPostCard({ post, variant, colors, onPress }: { post: Profil
             ) : (
               <Image source={typeof post.imageUri === 'string' ? { uri: post.imageUri } : post.imageUri} style={StyleSheet.absoluteFill} contentFit="cover" onError={() => setFailed(true)} />
             )}
+            {extraBadge ? (
+              <View style={[styles.extraBadge, { backgroundColor: c.badgeBackground }]} pointerEvents="none">
+                <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.extraBadgeText, { color: c.badgeText }]}>{extraBadge}</Text>
+              </View>
+            ) : null}
           </View>
           {hasText ? (
             <View style={[styles.strip, { backgroundColor: pressed ? c.pressed : c.background }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -152,7 +159,7 @@ function MonthHeader({ year, month, colors }: { year: number; month: number; col
 }
 
 /** Cierre del diario: adorno (línea + brote + línea), frase en serif cursiva y fecha de la primera publicación. */
-function JournalEnd({ oldestCreatedAt, colors }: { oldestCreatedAt: string; colors: ProfilePostsColors }) {
+function JournalEnd({ oldestCreatedAt, colors, isOwnProfile }: { oldestCreatedAt: string; colors: ProfilePostsColors; isOwnProfile: boolean }) {
   return (
     <View style={styles.end} importantForAccessibility="no-hide-descendants">
       <View style={styles.ornament} pointerEvents="none" accessible={false}>
@@ -163,7 +170,7 @@ function JournalEnd({ oldestCreatedAt, colors }: { oldestCreatedAt: string; colo
         </Svg>
         <View style={[styles.ornamentLine, { backgroundColor: colors.ornament }]} />
       </View>
-      <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.story, { color: colors.journalText }]}>Aquí comienza mi historia…</Text>
+      <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.story, { color: colors.journalText }]}>{journalEndStory(isOwnProfile)}</Text>
       <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.firstPost, { color: colors.journalText }]}>{firstPostLabel(oldestCreatedAt)}</Text>
     </View>
   );
@@ -185,7 +192,7 @@ function Row({ row, colors, onPress, actions }: { row: ProfilePostRow; colors: P
         </View>
       );
     case 'journal-end':
-      return <JournalEnd oldestCreatedAt={row.oldestCreatedAt} colors={colors} />;
+      return <JournalEnd oldestCreatedAt={row.oldestCreatedAt} colors={colors} isOwnProfile={actions.isOwnProfile} />;
   }
 }
 
@@ -245,6 +252,8 @@ const styles = StyleSheet.create({
   imageSquare: { aspectRatio: 1, flexGrow: 1 },
   imageWide: { aspectRatio: 16 / 9, maxHeight: 220 },
   fallback: { alignItems: 'center', justifyContent: 'center' },
+  extraBadge: { position: 'absolute', top: 8, right: 8, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 8 },
+  extraBadgeText: { fontSize: 12, lineHeight: 16, fontFamily: 'Inter_600SemiBold' },
   strip: { paddingVertical: 10, paddingHorizontal: 12 },
   preview: { fontFamily: 'Inter_600SemiBold' },
 

@@ -28,6 +28,8 @@ export function ProfileMyPostsTab({
   onFetchNextPage,
   onSelectPost,
   onCommentPost,
+  onReactPost,
+  isOwnProfile = true,
   onCreatePost,
   bottomPadding = 0,
   scrollRef,
@@ -43,6 +45,10 @@ export function ProfileMyPostsTab({
   onSelectPost: (post: SocialPost) => void;
   /** "Comentar" de una tarjeta de texto: la pantalla abre la ventana de comentarios de esa publicación. */
   onCommentPost?: (post: SocialPost) => void;
+  /** Perfil de OTRA persona: "Apoyar" (un toque o burbuja) avisa con el emoji a mandar. Solo se usa con `isOwnProfile` falso. */
+  onReactPost?: (post: SocialPost, emoji: string) => void;
+  /** Por defecto es mi perfil. Con falso: "Apoyar" + "Comentar", cierre en tercera persona y vacío de otra persona. */
+  isOwnProfile?: boolean;
   /** Solo si Comunidad ya ofrece abrir el creador; sin esto el estado vacío no dibuja el botón. */
   onCreatePost?: () => void;
   bottomPadding?: number;
@@ -51,6 +57,7 @@ export function ProfileMyPostsTab({
   /** Posición del scroll y alto visible, para el selector que se achica y el botón de volver arriba. */
   onScrollMetrics?: (m: { offsetY: number; viewportHeight: number }) => void;
 }) {
+  const myReactions = Object.fromEntries(posts.map((p) => [p.id, p.myReaction]));
   const metrics = useRef({ offsetY: 0, viewportHeight: 0, contentHeight: 0 });
 
   const maybeFetch = useCallback(() => {
@@ -88,10 +95,15 @@ export function ProfileMyPostsTab({
         isLoading={isLoading}
         isLoadingMore={isLoadingMore}
         hasError={hasError}
-        isOwnProfile
+        isOwnProfile={isOwnProfile}
+        myReactions={myReactions}
+        onReact={(item, emoji) => {
+          const full = posts.find((p) => p.id === item.id);
+          if (full) onReactPost?.(full, emoji);
+        }}
         onRetry={onRetry}
         onCreate={onCreatePost}
-        showComment={SHOW_COMMENT_ACTION && !!onCommentPost}
+        showComment={isOwnProfile ? SHOW_COMMENT_ACTION && !!onCommentPost : true}
         onComment={(item) => {
           const full = posts.find((p) => p.id === item.id);
           if (full) onCommentPost?.(full);

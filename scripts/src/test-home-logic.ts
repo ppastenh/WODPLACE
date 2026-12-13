@@ -3741,7 +3741,7 @@ describe('Mis publicaciones v2: textos y conversión', () => {
   });
   it('conversión: primera foto, sin contadores', () => {
     const base = { id: 'p1', createdAt: '2026-12-07T15:00:00.000Z', body: 'hola' };
-    assert.deepEqual(toProfilePostItem({ ...base, imageUris: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'] }), { ...base, imageUri: 'a.jpg' });
+    assert.deepEqual(toProfilePostItem({ ...base, imageUris: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'] }), { ...base, imageUri: 'a.jpg', extraPhotos: 3 });
     assert.equal(toProfilePostItem({ ...base, imageUris: [] }).imageUri, null);
     assert.ok(!('reactionCount' in toProfilePostItem({ ...base, imageUris: [] })));
   });
@@ -3872,21 +3872,32 @@ describe('Mis publicaciones v2: acciones (colores, contraste y estructura)', () 
   it('valores = tokens existentes', () => {
     assert.equal(c.text.action, '#8B5E34');
     assert.equal(c.text.actionPressed, '#F6F1E8');
-    assert.equal(c.text.reactedCapsule, '#F6F1E8');
-    assert.equal(c.text.reactedCapsulePressed, light.cream);
+    assert.ok(!('reactedCapsule' in c.text) && !('reactedCapsulePressed' in c.text), 'ya no existe la cápsula de Apoyado');
     assert.equal(c.bubble.background, '#18191A');
     assert.equal(c.bubble.highlight, '#2E2F35');
     assert.equal(c.bubble.label, '#F6F1E8');
   });
   it('contraste del texto de las acciones: reposo, cápsula y presionados (sólidos)', () => {
     check('acción (#8B5E34) sobre blanco', c.text.action, c.text.background, 4.5);
-    check('acción sobre #F6F1E8 (cápsula "Apoyado" y presionado)', c.text.action, c.text.actionPressed, 4.5);
-    check('acción sobre la crema (cápsula presionada)', c.text.action, c.text.reactedCapsulePressed, 4.5);
+    check('acción sobre #F6F1E8 (solo mientras el dedo está encima)', c.text.action, c.text.actionPressed, 4.5);
+    check('corazón lleno rojo sobre blanco, sin cápsula (ícono ≥ 3)', c.text.heartFilled, c.text.background, 3);
     check('acción sobre #F6F1E8 con la tarjeta presionada (fondo #F6F1E8)', c.text.action, c.text.pressed, 4.5);
     check('ícono de comentar (#8B5E34) sobre blanco', c.text.action, c.text.background, 3);
     check('burbuja: nombre bajo el emoji (#F6F1E8) sobre grafito (#18191A)', c.bubble.label, c.bubble.background, 4.5);
     check('burbuja: nombre sobre el círculo del emoji elegido (#2E2F35)', c.bubble.label, c.bubble.highlight, 4.5);
     check('burbuja: emoji presionado, fondo #2E2F35 vs burbuja #18191A (decorativo, informativo ≥ 1,2)', c.bubble.highlight, c.bubble.background, 1.2);
+  });
+  it('Apoyar: sin fondo (ni en reposo ni al presionar), señal = latido del ícono, sin sombra ni opacidad; Comentar conserva su presionado', () => {
+    const a = src('components/profile/PostActions.tsx');
+    const code = a.replace(/\/\*[^]*?\*\//g, '');
+    assert.ok(code.includes('style={styles.button}'), 'Apoyar sin fondo en ningún estado');
+    assert.equal((code.match(/backgroundColor: pressed \? c.actionPressed/g) ?? []).length, 1, 'solo Comentar mantiene el presionado sólido');
+    assert.ok(!code.includes('reactedCapsule') && !/shadow|elevation|borderWidth|opacity/i.test(code), 'sin sombra, borde ni opacidad');
+    assert.ok(code.includes('withSequence(withTiming(1.25, { duration: BEAT_MS / 2 }), withTiming(1, { duration: BEAT_MS / 2 }))') && code.includes('export const BEAT_MS = 250;'), 'latido 1 → 1,25 → 1 en 250 ms');
+    assert.ok(code.includes('myReaction && myReaction !== before && !reduce'), 'solo al apoyar o cambiar de emoji, y no con reducir movimiento');
+    assert.ok(code.includes('else beat.value = 1;'), 'al quitar, sin animación');
+    assert.ok(code.includes('useAnimatedStyle(() => ({ transform: [{ scale: beat.value }] }))'), 'el estilo animado solo lee el valor compartido (sin llamar funciones: regla worklet)');
+    assert.ok(code.includes('useReduceMotion()'));
   });
   it('estructura: 44 dp, 18 de separación, burbuja 22/26/44, accesibilidad, sin opacidad, sin red', () => {
     const a = src('components/profile/PostActions.tsx');
@@ -4150,9 +4161,9 @@ describe('Mis publicaciones conectada al Perfil real (pedido 4)', () => {
   it('Perfil usa los componentes nuevos y ya no la grilla vieja; Agendado queda igual', () => {
     assert.ok(prof.includes('<ProfileMyPostsTab'), 'usa la pestaña nueva');
     assert.ok(!/<PostsGrid/.test(prof) && !prof.includes("import { PostsGrid"), 'ya no usa PostsGrid');
-    assert.ok(prof.includes("PostDetailModal } from '@/components/PostsGrid'"), 'sigue el detalle de siempre');
+    assert.ok(prof.includes("PostDetailModal } from '@/components/PostDetailModal'"), 'sigue el detalle de siempre (ahora en su propio archivo)');
     for (const t of ['agendadoContent: { paddingHorizontal: 20, paddingBottom: 110, paddingTop: 8 }', "{ key: 'agendado', label: 'Agendado', icon: 'calendar' }", "{ key: 'posts', label: 'Mis publicaciones', icon: 'edit-3' }", '<AgendadoBadge', '<CancelledClassCard']) assert.ok(prof.includes(t), t);
-    assert.ok(src('app/member/[id].tsx').includes('PostsGrid'), 'member/[id] sigue con su grilla (pedido 5)');
+    assert.ok(!existsSync(new URL('../../artifacts/wodplace/components/PostsGrid.tsx', import.meta.url)), 'PostsGrid se retiró (nadie lo usa)');
   });
   it('misma consulta de siempre (useMyPosts), sin consultas nuevas ni red en la pestaña', () => {
     assert.equal(prof.split('useMyPosts(').length - 1, 1);
@@ -4168,15 +4179,15 @@ describe('Mis publicaciones conectada al Perfil real (pedido 4)', () => {
   });
   it('"Comentar" encendido y conectado a PostCommentsSheet; "Crear mi primera publicación" sigue apagado', () => {
     assert.ok(tab.includes('export const SHOW_COMMENT_ACTION = true;'));
-    assert.ok(tab.includes('showComment={SHOW_COMMENT_ACTION && !!onCommentPost}'));
+    assert.ok(tab.includes('showComment={isOwnProfile ? SHOW_COMMENT_ACTION && !!onCommentPost : true}'));
     for (const t of ['onCommentPost={(post) => setCommentsPost(post)}', '<PostCommentsSheet', 'visible={!!commentsPost}', 'onClose={() => setCommentsPost(null)}', "isActive={user.status === 'active'}"]) assert.ok(prof.includes(t), t);
-    assert.ok(!src('app/member/[id].tsx').includes('PostCommentsSheet'), 'member/[id] no se toca (pedido 5)');
+    assert.ok(src('app/member/[id].tsx').includes('PostCommentsSheet'), 'member/[id] ya usa la ventana de comentarios (pedido 5)');
     assert.ok(!prof.includes('onCreatePost'), 'Perfil no pasa la acción de crear');
     const cards = src('components/profile/ProfilePostCards.tsx');
     assert.ok(cards.includes('actions.isOwnProfile && actions.showComment === false ? null'));
     const empty = src('components/profile/ProfilePostsEmpty.tsx');
     assert.ok(empty.includes('{onCreate ? ('), 'el botón solo se dibuja con la acción');
-    assert.ok(!/onReact=|myReactions=/.test(tab), 'sin reacciones en mi perfil');
+    assert.ok(!/onReactPost|myReactions=/.test(prof), 'mi perfil no conecta reacciones (la pestaña solo las usa si no es mi perfil)');
   });
   it('lo vacío nunca aparece cargando ni con error (regla compartida)', () => {
     assert.ok(tab.includes('ProfilePostsView') && !tab.includes('ProfilePostsEmpty'), 'solo decide ProfilePostsView / getPostsViewState');
@@ -4325,5 +4336,304 @@ describe('Comunidad: refresco en silencio al volver y hook usePostReactions', ()
     assert.ok(h.includes("useSocialMutations(userId ?? '', authorName ?? '')"));
     assert.ok(h.includes('return { toggleReaction };'));
     assert.ok(!h.includes('async') && !h.includes('await') && !h.includes('toggleReaction ='), 'no agrega lógica: solo reexporta la función');
+  });
+});
+
+import { applyReactionLocally, POST_REACTIONS } from '../../artifacts/wodplace/components/profile/postReactions';
+import { journalEndStory } from '../../artifacts/wodplace/components/profile/profilePostFormat';
+
+describe('Pedido 5: Mis publicaciones en el perfil de otra persona (member/[id])', () => {
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const member = src('app/member/[id].tsx');
+  const tab = src('components/profile/ProfileMyPostsTab.tsx');
+  const modal = src('components/PostDetailModal.tsx');
+  const prof = src('app/profile.tsx');
+
+  it('member/[id] usa los componentes nuevos y ya no la grilla', () => {
+    assert.ok(member.includes('<ProfileMyPostsTab') && member.includes('isOwnProfile={false}'));
+    assert.ok(member.includes("PostDetailModal } from '@/components/PostDetailModal'"));
+    assert.ok(member.includes('<PostCommentsSheet'));
+    assert.ok(member.includes("import { usePostReactions } from '@/lib/usePostReactions';") && member.includes('usePostReactions(user?.id, user?.name)'));
+    assert.ok(!member.includes('useSocialMutations'), 'member/[id] ya no importa useSocialMutations');
+    assert.ok(!member.includes('PostsGrid'));
+    assert.ok(!/<PostsGrid/.test(prof) && !/PostsGrid/.test(modal));
+  });
+  it('sin consultas nuevas: las mismas tres de siempre', () => {
+    assert.equal(member.split('useMyPosts(').length - 1, 1);
+    assert.ok(member.includes('useMyPosts(memberId, user?.id)'));
+    assert.equal(member.split('usePublicProfile(').length - 1, 1);
+    assert.equal(member.split('useListPrs(').length - 1, 1);
+    for (const f of [tab, modal, src('components/profile/BriefNotice.tsx')]) {
+      assert.ok(!f.includes('customF' + 'etch') && !f.includes('supa' + 'base') && !/\bfetch\(/.test(f), 'sin red en los componentes');
+    }
+  });
+  it('cierre en tercera persona (y en mi perfil sigue en primera)', () => {
+    assert.equal(journalEndStory(false), 'Aquí comienza su historia…');
+    assert.equal(journalEndStory(true), 'Aquí comienza mi historia…');
+    const cards = src('components/profile/ProfilePostCards.tsx');
+    assert.ok(cards.includes('{journalEndStory(isOwnProfile)}') && !cards.includes('>Aquí comienza mi historia…<'));
+    assert.ok(tab.includes('isOwnProfile = true'), 'por defecto es mi perfil');
+  });
+  it('en mi perfil no aparece "Apoyar"; en el de otra persona sí', () => {
+    const actions = src('components/profile/PostActions.tsx');
+    assert.ok(actions.includes('{!isOwnProfile ? ('), 'Apoyar solo si no es mi perfil');
+    assert.ok(!prof.includes('onReactPost') && !prof.includes('onReact='), 'mi perfil no conecta reacciones');
+    assert.ok(member.includes('onReactPost={handleReact}'));
+    assert.ok(modal.includes('isOwnProfile = true') && modal.includes('isOwnProfile={isOwnProfile}'));
+    assert.ok(prof.includes('isOwnProfile\n'), 'el detalle de mi perfil es el propio');
+  });
+  it('reversión: la reacción se ve al instante y vuelve al estado anterior si el servidor falla, con aviso', () => {
+    const i = member.indexOf('const handleReact');
+    const body = member.slice(i, member.indexOf('const commentFromDetail'));
+    assert.ok(body.indexOf('updatePost(post.id, applyReactionLocally(before, emoji))') < body.indexOf('await toggleReaction'), 'primero el cambio inmediato');
+    assert.ok(body.includes('catch {') && body.includes('updatePost(post.id, before)') && body.includes('setNotice('), 'revierte y avisa');
+    assert.ok(body.includes('pendingReactions'), 'no se pisan dos toques seguidos');
+  });
+  it('applyReactionLocally: agrega, quita y cambia, sin tocar el original y sin contadores en cero', () => {
+    const base = { reactions: [{ emoji: '🔥', count: 2 }], myReaction: null as string | null };
+    const added = applyReactionLocally(base, '❤️');
+    assert.deepEqual(added, { reactions: [{ emoji: '❤️', count: 1 }, { emoji: '🔥', count: 2 }], myReaction: '❤️' });
+    assert.deepEqual(applyReactionLocally(added, '❤️'), { reactions: [{ emoji: '🔥', count: 2 }], myReaction: null });
+    assert.deepEqual(applyReactionLocally(added, '🏆'), { reactions: [{ emoji: '🔥', count: 2 }, { emoji: '🏆', count: 1 }], myReaction: '🏆' });
+    assert.deepEqual(base, { reactions: [{ emoji: '🔥', count: 2 }], myReaction: null });
+    assert.deepEqual(POST_REACTIONS.map((r) => r.emoji), ['❤️', '🔥', '🤘', '🏆']);
+  });
+  it('detalle: lista viva (por id), acciones bajo el contenido y "Comentar" cierra el detalle antes de abrir la ventana', () => {
+    assert.ok(member.includes('posts.find((p) => p.id === selectedPostId)') && prof.includes('myPosts.find((p) => p.id === selectedPostId)'));
+    assert.ok(modal.includes('<PostActions') && modal.indexOf('detailMeta') < modal.indexOf('<PostActions'));
+    assert.ok(member.includes('setSelectedPostId(null);') && member.includes('setCommentsPostId(post.id)'));
+  });
+  it('contrastes de las acciones dentro del detalle (franja blanca sobre el fondo crema) y del aviso', () => {
+    const white = '#FFFFFF';
+    const out: string[] = [];
+    const m = (name: string, fg: string, bg: string, min: number) => {
+      const r = contrastRatio(fg, bg);
+      out.push(name + ' ' + r.toFixed(2) + ':1');
+      assert.ok(r >= min, name + ' ' + r.toFixed(2));
+    };
+    m('acción (#8B5E34) sobre la franja blanca', '#8B5E34', white, 4.5);
+    m('acción presionada (#8B5E34) sobre #F6F1E8', '#8B5E34', '#F6F1E8', 4.5);
+    m('acción apoyada (#8B5E34) sobre #F6F1E8', '#8B5E34', '#F6F1E8', 4.5);
+    m('acción apoyada presionada (#8B5E34) sobre #F2E9DB', '#8B5E34', '#F2E9DB', 4.5);
+    m('ícono de Comentar (#8B5E34) sobre la franja', '#8B5E34', white, 3);
+    m('borde de la franja (#E3D9C2) contra el fondo del detalle', '#E3D9C2', '#F6F1E8', 1);
+    m('texto del detalle (#18191A) sobre #F6F1E8', '#18191A', '#F6F1E8', 4.5);
+    m('fecha y contadores (#706B63) sobre #F6F1E8', '#706B63', '#F6F1E8', 4.5);
+    m('aviso breve (#F6F1E8) sobre #18191A', '#F6F1E8', '#18191A', 4.5);
+    console.log(out.join('\n'));
+  });
+});
+
+import { MOSAIC_GAP, MOSAIC_RADIUS, extraPhotosA11y, extraPhotosBadge, mosaicCorners, mosaicRows } from '../../artifacts/wodplace/components/profile/photoMosaicLayout';
+import { postA11yLabel } from '../../artifacts/wodplace/components/profile/profilePostFormat';
+
+describe('Pedido 5, ajustes: corazón de Apoyar, acciones a los lados y varias fotos', () => {
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const actions = src('components/profile/PostActions.tsx');
+  const modal = src('components/PostDetailModal.tsx');
+  const cards = src('components/profile/ProfilePostCards.tsx');
+
+  it('Apoyar: corazón vacío sin reacción, lleno rojo con la reacción por defecto y emoji + nombre con otra', () => {
+    assert.ok(actions.includes("fill={filled ? fill : 'none'}") && actions.includes('stroke={filled ? fill : outline}'));
+    assert.ok(actions.includes('filled={myReaction === DEFAULT_REACTION}') && actions.includes('outline={c.action} fill={c.heartFilled}'));
+    assert.ok(actions.includes('myReaction && myReaction !== DEFAULT_REACTION'), 'con otra reacción se ve su emoji');
+    assert.ok(actions.includes('reactionName(myReaction ?? DEFAULT_REACTION)'), 'el nombre sigue en el botón');
+    assert.equal(profilePostsColors(light).text.heartFilled, light.destructive);
+  });
+  it('Comentar a la derecha y Apoyar a la izquierda (tarjetas y detalle); en mi perfil Comentar también a la derecha', () => {
+    assert.ok(actions.includes("justifyContent: isOwnProfile ? 'flex-end' : 'space-between'") && actions.includes("alignSelf: 'stretch'"));
+    assert.ok(!modal.includes("alignSelf: 'flex-start'"), 'la franja del detalle ocupa todo el ancho');
+  });
+  it('contrastes: corazón lleno ≥ 3:1 sobre blanco y sobre los fondos del botón y del detalle; marca +N ≥ 4,5:1', () => {
+    const red = light.destructive;
+    const out: string[] = [];
+    for (const [name, bg] of [['blanco (tarjeta y franja del detalle)', '#FFFFFF'], ['#F6F1E8 (fondo del detalle y cápsula apoyada)', '#F6F1E8'], ['#F2E9DB (cápsula apoyada presionada)', '#F2E9DB']] as const) {
+      const r = contrastRatio(red, bg);
+      out.push('corazón lleno ' + red + ' sobre ' + name + ' ' + r.toFixed(2) + ':1');
+      assert.ok(r >= 3, name + ' ' + r.toFixed(2));
+    }
+    const badge = contrastRatio('#F6F1E8', '#18191A');
+    out.push('marca +N (#F6F1E8 sobre #18191A) ' + badge.toFixed(2) + ':1');
+    assert.ok(badge >= 4.5);
+    const c = profilePostsColors(light).media;
+    assert.deepEqual([c.badgeBackground, c.badgeText], ['#18191A', '#F6F1E8']);
+    console.log(out.join('\n'));
+  });
+  it('mosaico: 2 lado a lado, 3 = dos arriba y una ancha, 4 = 2×2; separación 4, radio 12 solo en las esquinas exteriores', () => {
+    assert.deepEqual(mosaicRows(1), []);
+    assert.deepEqual(mosaicRows(2), [{ photos: [0, 1], aspectRatio: 1 }]);
+    assert.deepEqual(mosaicRows(3), [{ photos: [0, 1], aspectRatio: 1 }, { photos: [2], aspectRatio: 2 }]);
+    assert.deepEqual(mosaicRows(4), [{ photos: [0, 1], aspectRatio: 1 }, { photos: [2, 3], aspectRatio: 1 }]);
+    assert.deepEqual(mosaicRows(9), mosaicRows(4), 'más de 4 se recortan a 4');
+    assert.equal(MOSAIC_GAP, 4);
+    assert.deepEqual(mosaicCorners(2, 0), [12, 4, 4, 12]);
+    assert.deepEqual(mosaicCorners(2, 1), [4, 12, 12, 4]);
+    assert.deepEqual(mosaicCorners(3, 2), [4, 4, 12, 12], 'la ancha de abajo tiene las dos esquinas de abajo exteriores');
+    assert.deepEqual(mosaicCorners(4, 0), [12, 4, 4, 4]);
+    assert.deepEqual(mosaicCorners(4, 3), [4, 4, 12, 4]);
+    assert.equal(MOSAIC_RADIUS, 12);
+  });
+  it('detalle: 1 foto = la grande de siempre; 2 a 4 = mosaico; fotos con cover, proporción reservada y fallback', () => {
+    assert.ok(modal.includes('post.imageUris.length === 1') && modal.includes('<PostPhotoMosaic uris={post.imageUris} onOpen='));
+    const mosaic = src('components/profile/PostPhotoMosaic.tsx');
+    assert.ok(mosaic.includes('contentFit="cover"') && mosaic.includes('aspectRatio') && mosaic.includes('onError={() => setFailed(true)}') && mosaic.includes('colors.postMediaFallback'));
+    assert.ok(mosaic.includes('onPress={onOpen}') && mosaic.includes('disabled={failed}'), 'cada foto abre el visor; si no carga, no');
+  });
+  it('tarjeta de la lista: primera foto con marca "+N" decorativa y label "y N fotos más"', () => {
+    assert.equal(extraPhotosBadge(0), null);
+    assert.equal(extraPhotosBadge(undefined), null);
+    assert.equal(extraPhotosBadge(3), '+3');
+    assert.equal(extraPhotosA11y(1), ' y 1 foto más');
+    assert.equal(extraPhotosA11y(2), ' y 2 fotos más');
+    assert.equal(extraPhotosA11y(0), '');
+    const post = { id: 'x', createdAt: '2026-12-07T15:00:00.000Z', body: 'Dos fotos', imageUri: 'a.jpg', extraPhotos: 1 };
+    assert.ok(postA11yLabel(post, new Date('2026-12-10T15:00:00.000Z')).endsWith('. y 1 foto más'.slice(0)) || postA11yLabel(post, new Date('2026-12-10T15:00:00.000Z')).includes('y 1 foto más'));
+    assert.ok(cards.includes('pointerEvents="none"') && cards.includes("fontFamily: 'Inter_600SemiBold'") && cards.includes('top: 8, right: 8'));
+    assert.ok(cards.indexOf('extraBadge ?') < cards.indexOf('{hasText ? ('), 'la marca va dentro de la caja de la foto, oculta al lector');
+  });
+});
+
+import { DOUBLE_TAP_SCALE, MAX_SCALE, clampScale, clampTranslate, doubleTapTarget, fitContain, maxTranslate, positionLabel, positionText, stepIndex, viewPhotoLabel } from '../../artifacts/wodplace/components/profile/photoViewerLayout';
+
+describe('Pedido 5, ajustes 2: sin contadores de reacciones y visor de fotos', () => {
+  const src = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const modal = src('components/PostDetailModal.tsx');
+  const viewer = src('components/profile/PhotoViewer.tsx');
+  const mosaic = src('components/profile/PostPhotoMosaic.tsx');
+  const cards = src('components/profile/ProfilePostCards.tsx');
+  const actions = src('components/profile/PostActions.tsx');
+
+  it('ni las tarjetas, ni las acciones, ni el detalle muestran cuántas reacciones hay (ni número ni emojis con cantidades)', () => {
+    for (const [name, code] of [['tarjetas', cards], ['acciones', actions], ['detalle', modal]] as const) {
+      assert.ok(!/post.reactions|.reactions\b|r.count|reactionCount/.test(code), name + ' no lee las cantidades de reacciones');
+    }
+    assert.ok(!modal.includes('detailMetaText, { color') || !modal.includes('{r.emoji} {r.count}'), 'el detalle ya no lista emojis con números');
+    assert.ok(modal.includes('{post.commentCount} comentario'), 'el detalle SÍ muestra el número de comentarios');
+  });
+  it('visor: fondo #0D0F10, foto completa (contain), X de 24 dp en #F6F1E8 con área de 44 y label "Cerrar foto", cierra tocando fuera', () => {
+    assert.equal((light as Record<string, string>).charcoal, '#0D0F10');
+    assert.equal((light as Record<string, string>).nextClassCardForeground, '#F6F1E8');
+    assert.ok(viewer.includes('backgroundColor: colors.charcoal') && viewer.includes('contentFit="contain"') && !viewer.includes('contentFit="cover"'));
+    assert.ok(viewer.includes('<Feather name="x" size={24} color={colors.nextClassCardForeground} />') && viewer.includes('width: 44, height: 44'));
+    assert.ok(viewer.includes('accessibilityLabel="Cerrar foto"') && viewer.includes('onPress={onClose}'));
+    assert.ok(viewer.includes('colors.charcoalPressed'), 'presionado sólido, sin opacidad');
+    assert.ok(!/opacity/i.test(viewer.replace(/\/\*[\s\S]*?\*\//g, '')));
+    const c = contrastRatio('#F6F1E8', '#0D0F10');
+    console.log('X del visor #F6F1E8 sobre #0D0F10: ' + c.toFixed(2) + ':1');
+    assert.ok(c >= 3);
+    assert.ok(contrastRatio('#F6F1E8', '#25292D') >= 3, 'X sobre su presionado #25292D');
+  });
+  it('visor sin modal propio ni dependencias nuevas: una capa dentro del Modal del detalle; "atrás" cierra primero el visor', () => {
+    assert.ok(!viewer.includes('<Modal'), 'el visor no es un Modal (nunca dos modales a la vez)');
+    assert.equal(modal.split('<Modal ').length - 1, 1, 'el detalle tiene un solo Modal');
+    assert.ok(modal.includes('onRequestClose={() => (viewerIndex !== null ? setViewerIndex(null) : onClose())}'));
+    assert.ok(modal.includes('{viewerIndex !== null ? <PhotoViewer uris={post.imageUris} startIndex={viewerIndex} onClose={() => setViewerIndex(null)} /> : null}'));
+    const allowed = ['react', 'react-native', 'expo-image', '@expo/vector-icons', 'react-native-safe-area-context', 'react-native-gesture-handler', 'react-native-reanimated'];
+    for (const f of [viewer, mosaic]) for (const l of f.split('\n').filter((x) => x.startsWith('imp' + 'ort '))) { const mod = l.split(String.fromCharCode(39))[1]; assert.ok(allowed.includes(mod) || mod.startsWith('@/'), l); }
+  });
+  it('cada foto del mosaico (y la sola) es un botón "Ver foto N de M"; una foto que no carga no abre el visor', () => {
+    assert.equal(viewPhotoLabel(0, 4), 'Ver foto 1 de 4');
+    assert.equal(viewPhotoLabel(2, 3), 'Ver foto 3 de 3');
+    assert.equal(viewPhotoLabel(0, 1), 'Ver foto 1 de 1');
+    assert.ok(mosaic.includes('accessibilityLabel={label}') && mosaic.includes('viewPhotoLabel(index, count)'));
+    assert.ok(modal.includes('accessibilityLabel={viewPhotoLabel(0, 1)}') && modal.includes('disabled={failedUri === post.imageUris[0]}'));
+    assert.ok(viewer.includes('onError={() => setFailed(true)}'), 'si una foto del visor falla, muestra el ícono de imagen (no se queda en negro)');
+    assert.ok(modal.includes('onOpen={(i) => setViewerIndex(i)}'));
+  });
+  it('fitContain: la foto completa dentro del espacio, sin recortes y sin deformarse', () => {
+    assert.deepEqual(fitContain(4000, 3000, 390, 800), { width: 390, height: 293 });
+    assert.deepEqual(fitContain(3000, 4000, 390, 800), { width: 390, height: 520 });
+    assert.deepEqual(fitContain(1000, 4000, 390, 800), { width: 200, height: 800 });
+    assert.deepEqual(fitContain(0, 0, 390, 800), { width: 390, height: 800 }, 'sin tamaño conocido ocupa el espacio');
+  });
+});
+
+describe('Pedido 5, visor: deslizar entre fotos, zoom y accesibilidad', () => {
+  const rd = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
+  const viewer = rd('components/profile/PhotoViewer.tsx');
+  const modal = rd('components/PostDetailModal.tsx');
+  const pkgJson = JSON.parse(rd('package.json')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+  const pkg = { dependencies: { ...pkgJson.dependencies, ...pkgJson.devDependencies } };
+
+  it('las dos librerías de gestos YA estaban instaladas y en uso (no se instaló nada)', () => {
+    assert.ok(pkg.dependencies['react-native-gesture-handler'] && pkg.dependencies['react-native-reanimated']);
+    assert.ok(rd('components/SideDrawer.tsx').includes('react-native-gesture-handler') && rd('components/rm/PercentSlider.tsx').includes('react-native-reanimated'));
+  });
+  it('lógica del zoom: tope 1× a 3×, límites de movimiento y doble toque entre 1× y 2× en el punto tocado', () => {
+    assert.equal(MAX_SCALE, 3);
+    assert.equal(DOUBLE_TAP_SCALE, 2);
+    assert.equal(clampScale(0.4), 1);
+    assert.equal(clampScale(2.2), 2.2);
+    assert.equal(clampScale(7), 3);
+    assert.equal(maxTranslate(390, 390, 1), 0, 'a 1× no hay movimiento');
+    assert.equal(maxTranslate(390, 390, 3), 390, 'a 3× la foto se pasa 780 y se puede mover 390 a cada lado');
+    assert.equal(maxTranslate(200, 390, 1.5), 0, 'si la foto agrandada sigue cabiendo, no se mueve');
+    assert.equal(clampTranslate(500, 390), 390);
+    assert.equal(clampTranslate(-500, 390), -390);
+    const fit = { width: 390, height: 293 };
+    const box = { width: 390, height: 700 };
+    assert.deepEqual(doubleTapTarget(2, { x: 10, y: 10 }, fit, box), { scale: 1, tx: 0, ty: 0 }, 'agrandada vuelve a 1×');
+    const t = doubleTapTarget(1, { x: 390, y: 350 }, fit, box);
+    assert.equal(t.scale, 2);
+    assert.equal(t.tx, -195, 'zoom hacia el borde derecho: la foto se corre a la izquierda');
+    assert.equal(t.ty, 0, 'en el centro vertical no se corre');
+    const c = doubleTapTarget(1, { x: 195, y: 350 }, fit, box);
+    assert.deepEqual([c.tx, c.ty], [0, 0], 'tocar el centro agranda sin mover');
+  });
+  it('paso entre fotos e indicador: "2 / 4", label "Foto 2 de 4", sin dar la vuelta', () => {
+    assert.equal(stepIndex(0, 4, 1), 1);
+    assert.equal(stepIndex(3, 4, 1), null);
+    assert.equal(stepIndex(0, 4, -1), null);
+    assert.equal(stepIndex(2, 4, -1), 1);
+    assert.equal(positionText(1, 4), '2 / 4');
+    assert.equal(positionLabel(1, 4), 'Foto 2 de 4');
+  });
+  it('contraste del indicador: #F6F1E8 sobre la cápsula #18191A', () => {
+    const c = contrastRatio('#F6F1E8', '#18191A');
+    console.log('Indicador "2 / 4" #F6F1E8 sobre #18191A: ' + c.toFixed(2) + ':1');
+    assert.ok(c >= 4.5);
+    assert.ok(viewer.includes("fontFamily: 'Inter_600SemiBold'") && viewer.includes('fontSize: 13') && viewer.includes('backgroundColor: colors.nextClassCard') && viewer.includes('color: colors.nextClassCardForeground'));
+    assert.ok(viewer.includes('accessibilityLabel={positionLabel(index, total)}'));
+  });
+  it('visor: ScrollView horizontal paginado desde la foto tocada; con zoom no cambia de foto; al cambiar, la anterior vuelve a 1×', () => {
+    assert.ok(viewer.includes('horizontal') && viewer.includes('pagingEnabled') && viewer.includes('scrollEnabled={!zoomed && total > 1}'));
+    assert.ok(viewer.includes('contentOffset={{ x: index * win.width, y: 0 }}') && viewer.includes('useState(Math.min(Math.max(startIndex, 0), total - 1))'));
+    assert.ok(viewer.includes('.enabled(zoomed && active)'), 'mover la foto solo si está agrandada');
+    assert.ok(viewer.includes('if (!active) {') && viewer.includes('scale.value = 1; tx.value = 0; ty.value = 0;'), 'al cambiar de foto la anterior vuelve a 1×');
+    assert.ok(viewer.includes('Gesture.Pinch()') && viewer.includes('Gesture.Tap()') && viewer.includes('.numberOfTaps(2)') && viewer.includes('Gesture.Simultaneous(pinch, pan, doubleTap)'));
+  });
+  it('se mantiene: X de 44 dp con label, cerrar fuera de la foto solo a 1×, fondo #0D0F10, contain, atrás de Android; con "reducir movimiento" el zoom es inmediato', () => {
+    assert.ok(viewer.includes('accessibilityLabel="Cerrar foto"') && viewer.includes('width: 44, height: 44') && viewer.includes('backgroundColor: colors.charcoal') && viewer.includes('contentFit="contain"'));
+    assert.ok(viewer.includes('onPress={() => (!zoomed ? onClose() : undefined)}'), 'tocar fuera cierra solo a 1×');
+    assert.ok(viewer.includes('useReduceMotion()') && viewer.includes('return dur === 0 ? v : withTiming('), 'reducir movimiento: sin animación');
+    assert.ok(modal.includes('onRequestClose={() => (viewerIndex !== null ? setViewerIndex(null) : onClose())}'));
+  });
+  it('accesibilidad: acciones "Foto siguiente" y "Foto anterior" y un GestureHandlerRootView propio (los gestos dentro de un Modal de Android lo necesitan)', () => {
+    assert.ok(viewer.includes("{ name: 'next', label: 'Foto siguiente' }") && viewer.includes("{ name: 'previous', label: 'Foto anterior' }"));
+    assert.ok(viewer.includes("if (e.nativeEvent.actionName === 'next') step(1);") && viewer.includes("if (e.nativeEvent.actionName === 'previous') step(-1);"));
+    assert.ok(viewer.includes('<GestureHandlerRootView'));
+    assert.ok(!viewer.includes('<Modal'));
+  });
+  it('visor: toda función usada dentro de un gesto o de useAnimatedStyle lleva la directiva worklet (si no, Reanimated falla en el teléfono: Remote Function)', () => {
+    const layout = readFileRaw(fileURLToPath(new URL('../../artifacts/wodplace/components/profile/photoViewerLayout.ts', import.meta.url)), 'utf8');
+    const bodyOf = (name: string): string => {
+      const i = layout.indexOf('export function ' + name + '(');
+      assert.ok(i >= 0, name + ' existe');
+      const j = layout.indexOf('\nexport ', i + 1);
+      return layout.slice(i, j < 0 ? undefined : j);
+    };
+    const inGestures = ['clampScale', 'maxTranslate', 'clampTranslate', 'doubleTapTarget'];
+    const gestureStart = viewer.indexOf('Gesture.Pinch()');
+    assert.ok(gestureStart > 0);
+    const gestureZone = viewer.slice(gestureStart);
+    for (const name of inGestures) {
+      assert.ok(gestureZone.includes(name + '('), name + ' se usa dentro de los gestos');
+      assert.ok(/{\s*'worklet';/.test(bodyOf(name)), name + ' debe empezar con la directiva worklet');
+    }
+    assert.ok(/const anim = \(v: number\) => {\s*'worklet';/.test(viewer), 'anim (local) es worklet');
+    // Las que corren en el hilo de JS (al dibujar o en un manejador normal) no se usan dentro de los gestos.
+    for (const name of ['fitContain', 'stepIndex', 'positionText', 'positionLabel']) assert.ok(!gestureZone.includes(name + '('), name + ' no se usa dentro de los gestos');
+    // Lo que debe volver al hilo de JS pasa por runOnJS.
+    assert.ok(viewer.includes('runOnJS(onZoomed)(false)') && viewer.includes('runOnJS(onZoomed)(true)') && viewer.includes('runOnJS(onZoomed)(t.scale > 1)'));
   });
 });

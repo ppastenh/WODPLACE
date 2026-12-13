@@ -1,3 +1,4 @@
+import { extraPhotosA11y } from './photoMosaicLayout';
 import type { ProfilePostItem } from './groupProfilePosts';
 
 /** Textos de "Mis publicaciones" estilo diario (puro, con pruebas). Todo en HORA DE CHILE y 24 h. */
@@ -59,7 +60,7 @@ export function postA11yLabel(post: ProfilePostItem, now: Date = new Date()): st
   const p = chileParts(new Date(post.createdAt));
   const n = chileParts(now);
   const when = p && n && sameDay(p, n) ? 'de hoy' : `del ${longDate(post.createdAt, now)}`;
-  return `Publicación ${when}. ${firstWords(post.body)}.`;
+  return `Publicación ${when}. ${firstWords(post.body)}.${extraPhotosA11y(post.extraPhotos)}`;
 }
 
 /** Encabezado: "1 publicación" / "N publicaciones". */
@@ -74,4 +75,9 @@ export function firstPostLabel(iso: string): string {
   // Espacios duros dentro de la fecha: si no cabe en una línea, el corte cae en el "·" y la fecha no se parte.
   const NB = ' ';
   return `PRIMERA PUBLICACIÓN · ${[p.day, 'DE', MONTHS[p.month - 1].toUpperCase(), 'DE', p.year].join(NB)}`;
+}
+
+/** Frase del cierre del diario: en mi perfil "mi historia", en el de otra persona "su historia". */
+export function journalEndStory(isOwnProfile: boolean): string {
+  return isOwnProfile ? 'Aquí comienza mi historia…' : 'Aquí comienza su historia…';
 }

@@ -21,6 +21,7 @@ export type ProfilePostsPalette = {
   cream: string;
   input: string;
   charcoalAccentLight: string;
+  destructive: string;
   noticeBodyGray: string;
   postMediaFallback: string;
 };
@@ -46,11 +47,10 @@ export function profilePostsColors(p: ProfilePostsPalette) {
       readMore: p.navActiveTextSmall,
       /** Acciones ("Apoyar", "Comentar"): texto en cobre oscuro, 5,6:1 sobre blanco. */
       action: p.navActiveTextSmall,
+      /** Corazón LLENO de "Apoyar" (token destructive #E0524A): 3,84:1 sobre blanco, 3,41:1 sobre #F6F1E8 y 3,19:1 sobre #F2E9DB. */
+      heartFilled: p.destructive,
       /** Presionado SÓLIDO de un botón de acción. */
       actionPressed: p.background,
-      /** Cápsula de "Apoyado" (sólida) y su presionado sólido. */
-      reactedCapsule: p.background,
-      reactedCapsulePressed: p.cream,
     },
     /** Estado vacío: título #18191A, textos #4C3D33, botón grafito con ícono #C79A6B y texto #F6F1E8 (presionado #2E2F35, sólido). */
     empty: {
@@ -97,6 +97,9 @@ export function profilePostsColors(p: ProfilePostsPalette) {
       /** Presionado SÓLIDO de la franja (o del fondo si no hay franja); la imagen no se toca. */
       pressed: p.nextClassCardPressed,
       preview: p.nextClassCardForeground,
+      /** Marca "+N" de fotos extra: cápsula grafito #18191A con texto crema #F6F1E8 (15,65:1). Decorativa. */
+      badgeBackground: p.nextClassCard,
+      badgeText: p.nextClassCardForeground,
       fallbackBackground: p.postMediaFallback,
       fallbackIcon: p.noticeBodyGray,
     },

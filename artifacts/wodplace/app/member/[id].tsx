@@ -1,10 +1,15 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useListPrs, useMyPosts, usePublicProfile, SKILL_LEVEL_LABELS, type SocialPost } from '@workspace/api-client-react';
 import { AppHeader } from '@/components/AppHeader';
-import { PostsGrid, PostDetailModal } from '@/components/PostsGrid';
+import { PostDetailModal } from '@/components/PostDetailModal';
+import { PostCommentsSheet } from '@/components/comments/PostCommentsSheet';
+import { BriefNotice } from '@/components/profile/BriefNotice';
+import { ProfileMyPostsTab } from '@/components/profile/ProfileMyPostsTab';
+import { applyReactionLocally } from '@/components/profile/postReactions';
+import { usePostReactions } from '@/lib/usePostReactions';
 import { useAuth } from '@/context/AuthContext';
 import { useColors } from '@/hooks/useColors';
 
@@ -12,7 +17,7 @@ import { useColors } from '@/hooks/useColors';
  * Public member profile — reached by tapping someone's name/avatar in
  * Comunidad (or "Ver perfil" from box-admin). Deliberately built to look
  * and feel like the athlete's own Perfil screen (app/profile.tsx) — same
- * avatar/name treatment, same rank badge, same posts grid — minus
+ * avatar/name treatment, same rank badge, same posts list (diario de Mis publicaciones, con Apoyar y Comentar) — minus
  * everything that's private to the account owner:
  *   - no "Cuenta Activa/Inactiva" badge (reads as account standing)
  *   - no "Agenda Ahora" / "Agregar código de box" (own-account actions)
@@ -35,11 +40,15 @@ export default function MemberProfileScreen() {
   const { id, name: nameParam } = useLocalSearchParams<{ id: string; name?: string }>();
   const memberId = String(id);
   const colors = useColors();
-  const { user } = useAuth();
+  const { user, adminStatus } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'posts' | 'prs'>('posts');
-  const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
-  const [postDetailVisible, setPostDetailVisible] = useState(false);
+  // El detalle y la ventana de comentarios se guardan por id y se leen de la lista viva: lo que cambie en la tarjeta se ve en el detalle y al revés.
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const pendingReactions = useRef(new Set<string>());
+  const clearNotice = useCallback(() => setNotice(null), []);
 
   const { profile, isLoading: profileLoading } = usePublicProfile(memberId);
   const prs = useListPrs({ userId: memberId }, { query: { enabled: !!memberId } as never });
@@ -49,7 +58,41 @@ export default function MemberProfileScreen() {
     isFetchingNextPage: postsLoadingMore,
     hasMore: postsHasMore,
     fetchNextPage: fetchMorePosts,
+    refresh: refreshPosts,
+    updatePost,
+    isError: postsError,
+    isNextPageError: postsNextPageError,
   } = useMyPosts(memberId, user?.id);
+  const { toggleReaction } = usePostReactions(user?.id, user?.name);
+  const selectedPost = posts.find((p) => p.id === selectedPostId) ?? null;
+  const commentsPost = posts.find((p) => p.id === commentsPostId) ?? null;
+  const isActive = user?.status === 'active';
+
+  // "Apoyar": el cambio se ve de inmediato; si el servidor falla vuelve al estado anterior y sale un aviso breve.
+  const handleReact = async (post: SocialPost, emoji: string) => {
+    if (!isActive) {
+      Alert.alert('Cuenta no activa', 'Activa tu cuenta completando el registro en Contratos Activos para poder publicar, comentar o reaccionar.');
+      return;
+    }
+    if (pendingReactions.current.has(post.id)) return;
+    pendingReactions.current.add(post.id);
+    const before = { reactions: post.reactions, myReaction: post.myReaction };
+    updatePost(post.id, applyReactionLocally(before, emoji));
+    try {
+      const result = await toggleReaction(post.id, emoji);
+      updatePost(post.id, { reactions: result.reactions, myReaction: result.myReaction });
+    } catch {
+      updatePost(post.id, before);
+      setNotice('No se pudo guardar tu reacción. Intenta de nuevo.');
+    } finally {
+      pendingReactions.current.delete(post.id);
+    }
+  };
+  // "Comentar" desde el detalle: la ventana de comentarios no puede abrirse sobre otra ventana, así que se cierra el detalle y luego se abre.
+  const commentFromDetail = (post: SocialPost) => {
+    setSelectedPostId(null);
+    setTimeout(() => setCommentsPostId(post.id), 350);
+  };
 
   const displayName = profile?.name ?? nameParam ?? '—';
   const memberSince = formatMemberSince(profile?.memberSince ?? null);
@@ -109,18 +152,19 @@ export default function MemberProfileScreen() {
       </View>
 
       {activeTab === 'posts' ? (
-        <PostsGrid
+        <ProfileMyPostsTab
+          isOwnProfile={false}
           posts={posts}
-          isLoading={postsLoading}
-          isFetchingNextPage={postsLoadingMore}
           hasMore={postsHasMore}
+          isLoading={postsLoading}
+          isLoadingMore={postsLoadingMore}
+          hasError={postsError || postsNextPageError}
+          onRetry={postsNextPageError ? fetchMorePosts : refreshPosts}
           onFetchNextPage={fetchMorePosts}
-          onSelectPost={(post) => {
-            setSelectedPost(post);
-            setPostDetailVisible(true);
-          }}
-          emptyTitle="Sin publicaciones aún"
-          emptyText={`${displayName} todavía no compartió nada en Comunidad.`}
+          onReactPost={handleReact}
+          onCommentPost={(post) => setCommentsPostId(post.id)}
+          onSelectPost={(post) => setSelectedPostId(post.id)}
+          bottomPadding={40}
         />
       ) : (
         <View style={styles.prsContent}>
@@ -148,12 +192,29 @@ export default function MemberProfileScreen() {
 
       <PostDetailModal
         post={selectedPost}
-        visible={postDetailVisible}
-        onClose={() => {
-          setPostDetailVisible(false);
-          setSelectedPost(null);
-        }}
+        visible={!!selectedPost}
+        onClose={() => setSelectedPostId(null)}
+        isOwnProfile={false}
+        onReact={handleReact}
+        onComment={commentFromDetail}
+        notice={selectedPost ? notice : null}
+        onNoticeDone={clearNotice}
       />
+      <PostCommentsSheet
+        post={commentsPost}
+        userId={user?.id ?? ''}
+        authorName={user?.name ?? ''}
+        isAdmin={!!adminStatus?.roles.some((r) => r === 'box_admin' || r === 'super_admin')}
+        isActive={isActive}
+        visible={!!commentsPost}
+        onClose={() => setCommentsPostId(null)}
+        onDelta={(postId, delta) => {
+          const current = posts.find((p) => p.id === postId);
+          if (current) updatePost(postId, { commentCount: Math.max(0, current.commentCount + delta) });
+        }}
+        colors={colors}
+      />
+      <BriefNotice message={selectedPost ? null : notice} onDone={clearNotice} />
     </View>
   );
 }

@@ -22,6 +22,8 @@ export type ProfilePostItem = {
   body: string;
   /** Primera foto (una publicación puede tener hasta 4; solo se muestra la primera). null = solo texto. Un número es un archivo local (solo los ejemplos de desarrollo). */
   imageUri: string | number | null;
+  /** Fotos ADEMÁS de la primera (0 o ausente = una sola). La tarjeta lo muestra como "+N". */
+  extraPhotos?: number;
 };
 
 export type ProfilePostRow =
