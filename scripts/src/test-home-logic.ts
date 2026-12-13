@@ -310,3 +310,14 @@ describe('useMyPlans: misma consulta que Inicio', () => {
     assert.ok(home.includes('queryFn: () => getMyPlans(user!.id)'));
   });
 });
+
+describe('Hook usePostReactions', () => {
+  const src = (p: string) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
+  it('usePostReactions envuelve toggleReaction sin cambiarlo (mismo patrón que useMyPlans)', () => {
+    const h = src('artifacts/wodplace/lib/usePostReactions.ts');
+    assert.ok(h.includes("import { useSocialMutations } from '@workspace/api-client-react';"));
+    assert.ok(h.includes("useSocialMutations(userId ?? '', authorName ?? '')"));
+    assert.ok(h.includes('return { toggleReaction };'));
+    assert.ok(!h.includes('async') && !h.includes('await') && !h.includes('toggleReaction ='), 'no agrega lógica: solo reexporta la función');
+  });
+});
