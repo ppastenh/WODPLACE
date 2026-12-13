@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { customFetch } from "./custom-fetch";
 import { putImageToPresignedUrl, type NativeUploader } from "./imageUpload";
-import { loadFeedPage, type FeedPage } from "./feedLoader";
+import { loadFeedPage, silentRefreshLoaded, type FeedPage } from "./feedLoader";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -47,6 +47,8 @@ export function useBoxName() {
 
 // ─── Paginated feed helper ────────────────────────────────────────────────────
 
+const FEED_PAGE_SIZE = 15;
+
 function usePaginatedFeed(
   buildUrl: (cursor?: string) => string,
   trigger: unknown,
@@ -80,6 +82,21 @@ function usePaginatedFeed(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(undefined); }, [trigger]);
 
+  // Refresco en silencio (ver feedLoader.ts): no corre si ya hay una carga en curso; lee el estado actual por referencias para ser estable.
+  const busyRef = useRef(true);
+  busyRef.current = isLoading || isFetchingNextPage;
+  const countRef = useRef(0);
+  countRef.current = posts.length;
+  const silentRefresh = useCallback(() => {
+    if (busyRef.current) return;
+    void silentRefreshLoaded(
+      (c) => customFetch<FeedPage<SocialPost>>(buildUrlRef.current(c)),
+      countRef.current,
+      FEED_PAGE_SIZE,
+      setPosts,
+    );
+  }, []);
+
   const refresh = useCallback(() => {
     setNextCursor(null);
     setHasMore(true);
@@ -105,7 +122,7 @@ function usePaginatedFeed(
   return {
     posts, isLoading, isFetchingNextPage, hasMore,
     isError, isNextPageError,
-    fetchNextPage, refresh, updatePost, removePost, prependPost,
+    fetchNextPage, refresh, silentRefresh, updatePost, removePost, prependPost,
   };
 }
 

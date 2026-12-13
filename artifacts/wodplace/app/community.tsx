@@ -19,7 +19,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, usePathname } from 'expo-router';
+import { router, useFocusEffect, usePathname } from 'expo-router';
 import { AppHeader } from '@/components/AppHeader';
 import { SideDrawer, DrawerNavItem } from '@/components/SideDrawer';
 import { useAuth } from '@/context/AuthContext';
@@ -745,8 +745,21 @@ export default function CommunityScreen() {
 
   const {
     posts, isLoading, isFetchingNextPage, hasMore,
-    fetchNextPage, updatePost, removePost, prependPost,
+    fetchNextPage, silentRefresh, updatePost, removePost, prependPost,
   } = useSocialFeed(user?.id);
+
+  // Al VOLVER a la pantalla (por ejemplo desde el perfil de alguien, donde se pudo reaccionar o comentar) se refresca el feed en silencio:
+  // sin esqueletos ni saltos, y no en el primer montaje (esa carga ya está en curso).
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      silentRefresh();
+    }, [silentRefresh]),
+  );
 
   // Real posts + avisos, merged and sorted together by createdAt — an aviso
   // from a few days ago lands where it chronologically belongs, not pinned
