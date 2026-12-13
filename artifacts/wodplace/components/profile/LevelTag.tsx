@@ -15,14 +15,15 @@ import { useColors } from '@/hooks/useColors';
 const SHIELD_PATH = 'M17 2 L31 7 V19 C31 28 25 34 17 36.5 C9 34 3 28 3 19 V7 Z';
 const SHIELD = { w: 28, h: 31 };
 
-export function LevelTag({ rank, background }: { rank: string; background: string }) {
+/** `label`: "Tu nivel" en mi Perfil; "Nivel" en el de otra persona. */
+export function LevelTag({ rank, background, label = 'Tu nivel' }: { rank: string | null | undefined; background: string; label?: string }) {
   const colors = useColors();
   const c = levelStreakColors(colors);
   const text = levelText(levelView(rank));
   return (
     <View
       accessible
-      accessibilityLabel={`Tu nivel: ${text}`}
+      accessibilityLabel={`${label}: ${text}`}
       style={[styles.tag, { backgroundColor: background, borderColor: c.detail }]}
     >
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.shield}>
@@ -34,7 +35,7 @@ export function LevelTag({ rank, background }: { rank: string; background: strin
         </View>
       </View>
       <View importantForAccessibility="no-hide-descendants">
-        <Text style={[styles.label, { color: c.secondary }]}>Tu nivel</Text>
+        <Text style={[styles.label, { color: c.secondary }]}>{label}</Text>
         <Text style={[styles.value, { color: c.primary, fontSize: rankFontSize(text, 17) }]} numberOfLines={1} ellipsizeMode="clip">
           {text}
         </Text>

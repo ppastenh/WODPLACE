@@ -17,9 +17,11 @@ interface AvatarProps {
   initials?: { text: string; background: string; color: string };
   /** Tamaño de la insignia de la cámara (por defecto 26). Es solo dibujo: el toque es todo el círculo de la foto (≥ 44 dp). */
   cameraSize?: number;
+  /** Perfil de OTRA persona: solo se ve (foto o iniciales), sin cámara y sin ningún toque. */
+  readOnly?: boolean;
 }
 
-export function Avatar({ uri, size = 88, onChange, cameraColors, initials, cameraSize = 26 }: AvatarProps) {
+export function Avatar({ uri, size = 88, onChange, cameraColors, initials, cameraSize = 26, readOnly = false }: AvatarProps) {
   const colors = useColors();
 
   const pickImage = async () => {
@@ -42,6 +44,40 @@ export function Avatar({ uri, size = 88, onChange, cameraColors, initials, camer
       onChange(result.assets[0].uri);
     }
   };
+
+  const circle = (
+    <View
+      style={[
+        styles.circle,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: !uri && initials?.text ? initials.background : colors.muted,
+        },
+      ]}
+    >
+      {uri ? (
+        <Image
+          source={{ uri }}
+          style={{ width: size, height: size, borderRadius: size / 2 }}
+          contentFit="cover"
+        />
+      ) : initials?.text ? (
+        <Text
+          maxFontSizeMultiplier={1.3}
+          accessible={false}
+          style={{ color: initials.color, fontFamily: 'Inter_600SemiBold', fontSize: Math.round(size * 0.34), marginRight: Math.round(size * 0.06), marginBottom: Math.round(size * 0.08) }}
+        >
+          {initials.text}
+        </Text>
+      ) : (
+        <Text style={[styles.placeholder, { color: colors.mutedForeground }]}>Foto</Text>
+      )}
+    </View>
+  );
+  // Sin cámara ni toque: solo la foto o las iniciales.
+  if (readOnly) return circle;
 
   return (
     <Pressable

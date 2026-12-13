@@ -4358,11 +4358,11 @@ describe('Pedido 5: Mis publicaciones en el perfil de otra persona (member/[id])
     assert.ok(!member.includes('PostsGrid'));
     assert.ok(!/<PostsGrid/.test(prof) && !/PostsGrid/.test(modal));
   });
-  it('sin consultas nuevas: las mismas tres de siempre', () => {
+  it('sin consultas nuevas: solo perfil y publicaciones (los PRs ajenos ya no se piden: el servidor responde 403)', () => {
     assert.equal(member.split('useMyPosts(').length - 1, 1);
     assert.ok(member.includes('useMyPosts(memberId, user?.id)'));
     assert.equal(member.split('usePublicProfile(').length - 1, 1);
-    assert.equal(member.split('useListPrs(').length - 1, 1);
+    assert.equal(member.split('useListPrs(').length - 1, 0);
     for (const f of [tab, modal, src('components/profile/BriefNotice.tsx')]) {
       assert.ok(!f.includes('customF' + 'etch') && !f.includes('supa' + 'base') && !/\bfetch\(/.test(f), 'sin red en los componentes');
     }
@@ -4635,5 +4635,42 @@ describe('Pedido 5, visor: deslizar entre fotos, zoom y accesibilidad', () => {
     for (const name of ['fitContain', 'stepIndex', 'positionText', 'positionLabel']) assert.ok(!gestureZone.includes(name + '('), name + ' no se usa dentro de los gestos');
     // Lo que debe volver al hilo de JS pasa por runOnJS.
     assert.ok(viewer.includes('runOnJS(onZoomed)(false)') && viewer.includes('runOnJS(onZoomed)(true)') && viewer.includes('runOnJS(onZoomed)(t.scale > 1)'));
+  });
+});
+
+describe('Pedido 6, perfil de otra persona con el estilo de mi Perfil', () => {
+  const rd = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
+  const member = rd('app/member/[id].tsx');
+  const top = rd('components/profile/ProfileTop.tsx');
+  it('la pantalla reutiliza los componentes de mi Perfil (no los duplica) y NO tiene pestaña PRs ni selector', () => {
+    for (const s of ['<ScreenFrame onBack={() => router.back()}>', '<ProfileTop', 'isOtherPerson', '<BackToTopButton', 'nextShowBackToTop(prev, m.offsetY, m.viewportHeight)', 'useReduceMotion()', 'readOnly']) assert.ok(member.includes(s), s);
+    for (const s of ['AppHeader', 'TabButton', 'CollapsingTabs', 'DumbbellIcon', 'activeTab', 'nextCompact', 'Sin PRs registrados']) assert.ok(!member.includes(s), 'ya no está: ' + s);
+    // useListPrs y SKILL_LEVEL_LABELS siguen nombrados SOLO en la línea de import (no se puede tocar esa línea sin que check:design-boundary la tome como nueva); no se usan.
+    assert.equal(member.split('useListPrs').length - 1, 1, 'useListPrs solo en el import');
+    assert.equal(member.split('SKILL_LEVEL_LABELS').length - 1, 1, 'SKILL_LEVEL_LABELS solo en el import');
+    assert.ok(!/#[0-9A-Fa-f]{3,8}/.test(member), 'sin hex a mano');
+  });
+  it('título "Publicaciones": Inter SemiBold 13, espaciado 1,5, #4C3D33 (token birthdayListMuted) como los separadores de mes; contraste medido', () => {
+    assert.ok(member.includes('>Publicaciones</Text>') && member.includes('color: colors.birthdayListMuted'));
+    assert.ok(member.includes("fontSize: 13, lineHeight: 17, fontFamily: 'Inter_600SemiBold', letterSpacing: 1.5"));
+    assert.equal(colors.light.birthdayListMuted, '#4C3D33');
+    const c = contrastRatio('#4C3D33', colors.light.cream);
+    console.log('Título "Publicaciones" #4C3D33 sobre crema: ' + c.toFixed(2) + ':1');
+    assert.ok(c >= 4.5);
+  });
+  it('la tarjeta de otra persona: sin cámara, sin lápiz, sin estado de cuenta, "Nivel", "Miembro desde"', () => {
+    assert.ok(top.includes('isOtherPerson = false') && top.includes('label="Nivel"'));
+    assert.ok(top.includes('phrase ? (') && top.includes('            ) : null'), 'sin frase no se muestra nada (nunca Escribe tu frase)');
+    assert.ok(top.includes('Miembro desde {memberSince}'));
+    assert.ok(top.includes("levelOnly: { justifyContent: 'flex-start' }"), 'en otra persona el cuadro Nivel va a la IZQUIERDA');
+    assert.ok(top.includes('statusRow: {') && top.includes("justifyContent: 'space-between'"), 'en mi Perfil sigue: estado a la izquierda y Tu nivel a la derecha');
+    assert.ok(member.includes('phrase={profile?.phrase}'), 'la frase llega del perfil público');
+    const av = rd('components/Avatar.tsx');
+    assert.ok(av.includes('readOnly = false') && av.includes('if (readOnly) return circle;'), 'foto sin cámara ni toque');
+    assert.ok(rd('components/profile/LevelTag.tsx').includes("label = 'Tu nivel'"), 'mi Perfil sigue con "Tu nivel"');
+  });
+  it('el ícono de PRs en el selector compacto es la pesa de Progreso (la misma del menú inferior)', () => {
+    assert.ok(rd('components/BottomNavBar.tsx').includes('export function DumbbellIcon('));
+    assert.ok(rd('components/profile/CollapsingTabs.tsx').includes('option.renderIcon ? option.renderIcon(fg, COMPACT_ICON)'));
   });
 });

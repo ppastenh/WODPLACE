@@ -10,7 +10,13 @@ import { SPACING } from '@/constants/spacing';
  * (calendar / edit-3), cada uno con área táctil de 44 dp (ícono 16, píldora visible 36x32, cápsula de 40 de alto; el resto del área es hitSlop) y su label de accesibilidad. Mismos colores; la pestaña activa en cobre; presionado
  * SÓLIDO, nunca opacidad. `compact` lo decide la pantalla según el scroll. Con "reducir movimiento" el cambio es inmediato.
  */
-export type CollapsingTabOption = { key: string; label: string; icon: React.ComponentProps<typeof Feather>['name'] };
+export type CollapsingTabOption = {
+  key: string;
+  label: string;
+  icon: React.ComponentProps<typeof Feather>['name'];
+  /** Ícono propio (p. ej. la pesa de Progreso) en vez del de Feather; recibe el color y el tamaño del ícono compacto. */
+  renderIcon?: (color: string, size: number) => React.ReactNode;
+};
 
 const TOUCH = 44;
 const FULL_SEGMENT_HEIGHT = 37; // 10 + línea de 17 + 10, como el selector de siempre
@@ -76,7 +82,7 @@ export function CollapsingTabs({ options, value, onChange, compact }: { options:
                     <Text numberOfLines={1} style={[styles.label, { color: fg }]}>{option.label}</Text>
                   </Animated.View>
                   <Animated.View style={[styles.iconWrap, { opacity: iconOpacity }]} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                    <Feather name={option.icon} size={COMPACT_ICON} color={fg} />
+                    {option.renderIcon ? option.renderIcon(fg, COMPACT_ICON) : <Feather name={option.icon} size={COMPACT_ICON} color={fg} />}
                   </Animated.View>
                 </Animated.View>
               )}
