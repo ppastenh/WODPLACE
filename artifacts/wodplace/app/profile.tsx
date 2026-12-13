@@ -21,6 +21,7 @@ import { Avatar } from '@/components/Avatar';
 import { PostDetailModal } from '@/components/PostsGrid';
 import { nameInitials } from '@/components/profile/nameInitials';
 import { ProfileMyPostsTab } from '@/components/profile/ProfileMyPostsTab';
+import { PostCommentsSheet } from '@/components/comments/PostCommentsSheet';
 import { EditPhraseModal } from '@/components/EditPhraseModal';
 import { SideDrawer, DrawerNavItem } from '@/components/SideDrawer';
 import { AttendeesModal } from '@/components/AttendeesModal';
@@ -60,6 +61,7 @@ export default function ProfileScreen() {
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [attendeesSession, setAttendeesSession] = useState<ClassSession | null>(null);
   const [cancelSession, setCancelSession] = useState<ClassSession | null>(null);
+  const [commentsPost, setCommentsPost] = useState<SocialPost | null>(null);
   const [activeTab, setActiveTab] = useState<'agendado' | 'posts'>('agendado');
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
   const [postDetailVisible, setPostDetailVisible] = useState(false);
@@ -72,6 +74,7 @@ export default function ProfileScreen() {
     hasMore: postsHasMore,
     fetchNextPage: fetchMorePosts,
     refresh: refreshPosts,
+    updatePost: updateMyPost,
     isError: postsError,
     isNextPageError: postsNextPageError,
   } = useMyPosts(user?.id ?? '', undefined, { keepPostsOnError: true });
@@ -258,6 +261,7 @@ export default function ProfileScreen() {
             hasError={postsError || postsNextPageError}
             onRetry={postsNextPageError ? fetchMorePosts : refreshPosts}
             onFetchNextPage={fetchMorePosts}
+            onCommentPost={(post) => setCommentsPost(post)}
             onSelectPost={(post) => {
               setSelectedPost(post);
               setPostDetailVisible(true);
@@ -295,7 +299,20 @@ export default function ProfileScreen() {
         session={attendeesSession}
         names={attendeesSession ? getAttendeeNames(attendeesSession, user.name) : []}
       />
-      <PostDetailModal
+      <PostCommentsSheet
+        post={commentsPost}
+        userId={user.id}
+        authorName={user.name}
+        isAdmin={!!adminStatus?.roles.some((r) => r === 'box_admin' || r === 'super_admin')}
+        isActive={user.status === 'active'}
+        visible={!!commentsPost}
+        onClose={() => setCommentsPost(null)}
+        onDelta={(postId, delta) => {
+          const current = myPosts.find((p) => p.id === postId);
+          if (current) updateMyPost(postId, { commentCount: Math.max(0, current.commentCount + delta) });
+        }}
+        colors={colors}
+      />      <PostDetailModal
         post={selectedPost}
         visible={postDetailVisible}
         onClose={() => {

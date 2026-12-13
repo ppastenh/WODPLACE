@@ -7,10 +7,11 @@ import { isNearEnd, shouldFetchNextPage } from '@/components/profile/scrollNearE
 
 /**
  * Flags del perfil real (rediseño, pedido 4). Se encienden aquí cuando se coordine:
- *  - SHOW_COMMENT_ACTION: "Comentar" en las tarjetas de texto (hoy PostDetailModal no muestra comentarios; ver PLAN-COMENTARIOS.md).
+ *  - SHOW_COMMENT_ACTION: "Comentar" en las tarjetas de texto; abre la ventana de comentarios (PostCommentsSheet, ver PLAN-COMENTARIOS.md).
+ *    Solo se dibuja si la pantalla pasa `onCommentPost`.
  * "Crear mi primera publicación" NO tiene flag: el botón solo se dibuja si la pantalla pasa `onCreatePost` al componente (hoy no lo pasa).
  */
-export const SHOW_COMMENT_ACTION = false;
+export const SHOW_COMMENT_ACTION = true;
 
 /**
  * Pestaña "Mis publicaciones" del Perfil. No pide nada por su cuenta: recibe los datos y el estado de `useMyPosts` (la consulta de siempre)
@@ -26,6 +27,7 @@ export function ProfileMyPostsTab({
   onRetry,
   onFetchNextPage,
   onSelectPost,
+  onCommentPost,
   onCreatePost,
   bottomPadding = 0,
 }: {
@@ -37,6 +39,8 @@ export function ProfileMyPostsTab({
   onRetry: () => void;
   onFetchNextPage: () => void;
   onSelectPost: (post: SocialPost) => void;
+  /** "Comentar" de una tarjeta de texto: la pantalla abre la ventana de comentarios de esa publicación. */
+  onCommentPost?: (post: SocialPost) => void;
   /** Solo si Comunidad ya ofrece abrir el creador; sin esto el estado vacío no dibuja el botón. */
   onCreatePost?: () => void;
   bottomPadding?: number;
@@ -79,7 +83,11 @@ export function ProfileMyPostsTab({
         isOwnProfile
         onRetry={onRetry}
         onCreate={onCreatePost}
-        showComment={SHOW_COMMENT_ACTION}
+        showComment={SHOW_COMMENT_ACTION && !!onCommentPost}
+        onComment={(item) => {
+          const full = posts.find((p) => p.id === item.id);
+          if (full) onCommentPost?.(full);
+        }}
         onPressPost={(item) => {
           const full = posts.find((p) => p.id === item.id);
           if (full) onSelectPost(full);
