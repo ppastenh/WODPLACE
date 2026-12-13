@@ -284,3 +284,24 @@ Cada decisión lleva su fecha y su estado. Lo que no está aquí no está decidi
 - **Cierre "Aquí comienza mi historia…":** espacio inferior de 34 a 12 dp; la pestaña ya no suma relleno propio (antes 110 dp, medido: dejaba 136 dp hasta la barra; ahora el texto termina a 12 dp del borde del contenido y ese borde queda 14 dp sobre la barra). Brote de 18 a 28 dp, líneas laterales de 46 a 56 dp, mismo color; el trazo del brote crece en proporción (va en unidades del dibujo) y la línea sigue en 1 dp.
 - **Observación (no se tocó):** con letra 1,3 el selector "Agendado / Mis publicaciones" parte "Mis publicaciones" en dos líneas dentro de su pastilla; el selector estaba fuera de este pedido.
 - **Estado:** pendiente de revisión de Pía en el teléfono.
+## (ar) Perfil: selector que se achica, botón "Volver arriba", "Cuenta inactiva" y comentarios sin edición
+
+- **Fecha:** 2026-12-13 (pendiente de revisión de Pía en el teléfono; sin commitear).
+- **Selector que se achica (`CollapsingTabs`, solo Perfil; `SegmentedControl` de Agenda no se tocó):** al bajar más de 40 dp en Agendado o Mis publicaciones pasa, con animación de 220 ms, a una cápsula de solo íconos (Feather `calendar` y `edit-3`, 20 dp, mismos colores, activa en cobre, 96 × 52 dp, cada ícono con área táctil de 44 × 44 y su label "Agendado" / "Mis publicaciones"); vuelve al texto al subir de 10 dp (dos umbrales para que no parpadee). Con "reducir movimiento" el cambio es inmediato. Presionado sólido (los mismos `buttonPressed` / `cardPressed`), sin opacidad (la opacidad solo anima el paso de texto a ícono). Al cambiar de pestaña vuelve a la versión con texto. La tarjeta del alumno sigue fija arriba.
+- **Volver arriba (`BackToTopButton`):** aparece al bajar más de una pantalla (alto visible de la lista) y desaparece al llegar arriba; redondo de 44 dp, fondo #18191A, flecha `arrow-up` de 20 dp en #C79A6B (6,93:1), presionado sólido #2E2F35 (5,25:1), abajo a la derecha (16 dp del borde, 12 dp sobre el borde inferior del contenido); lleva al inicio con scroll suave (inmediato con "reducir movimiento"); label "Volver arriba".
+- **Cuenta:** activa = punto cobre #C79A6B (6,93:1 sobre #18191A) + "Cuenta Activa"; no activa = punto rojo #E0524A (4,59:1) + "Cuenta inactiva" (antes "Cuenta no activa"). Texto 15,65:1.
+- **Comentarios:** NO se pueden editar (ni en Comunidad ni en el Perfil), por moderación y contexto: se borra y se vuelve a escribir. Se borra con las mismas reglas en los dos lugares (autor o administrador), porque es la misma ventana (`PostCommentsSheet`).
+- **Estado:** pendiente de revisión de Pía.
+
+## (as) Perfil: punto verde de "Cuenta Activa" y selector compacto más chico
+
+- **Token nuevo `statusActive` = #6BAA7F** (verde sobrio, en `colors.ts` y `darkColors.ts`, igual en las dos paletas; no cambia ningún valor existente). Contraste del punto sobre el grafito #18191A: **6,44:1** (mínimo 3:1). "Cuenta Activa" sigue en crema #F6F1E8 (15,65:1); "Cuenta inactiva" sigue con el punto rojo #E0524A. Reemplaza al cobre claro en el punto activo (anula esa parte de (ar)).
+- **Selector compacto:** ícono de 20 a 16 dp; píldora visible de 36 × 32 dp (antes 44 × 44); cápsula de 96 × 40 dp (antes 96 × 52). El área táctil de cada ícono sigue en 44 × 44 dp: 44 de ancho por el espacio de la cápsula y 44 de alto con `hitSlop` vertical de 6 (6 + 32 + 6); se quitó el `overflow: hidden` de la cápsula para que ese margen táctil no se recorte. Labels, colores, presionado sólido y animación sin cambios.
+- **Estado:** pendiente de revisión de Pía en el teléfono (el área táctil de 44 dp no se puede medir en la web).
+
+## (at) Perfil: márgenes del selector compacto
+
+- Los márgenes del selector ahora viven dentro de `CollapsingTabs` y se animan con la misma animación (220 ms; inmediatos con "reducir movimiento"): con texto **12 dp** arriba (contra la tarjeta del alumno) y **12 dp** abajo (contra el contenido), como siempre; en la versión de íconos **6 dp** y **6 dp**. `profileTopSection` ya no tiene `gap` ni `paddingBottom`.
+- Alto total del selector compacto con márgenes: **antes 64 dp** (12 + 40 + 12), **ahora 52 dp** (6 + 40 + 6). Íconos (16 dp), píldora (36 × 32) y cápsula (96 × 40) sin cambios.
+- Área táctil de 44 dp intacta: el `hitSlop` vertical de 6 dp llega justo al borde de la tarjeta y del contenido, sin pasarse ni superponerse.
+- **Estado:** pendiente de revisión de Pía en el teléfono.
