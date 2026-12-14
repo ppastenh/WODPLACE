@@ -4765,6 +4765,16 @@ describe('Pedido 7, Comunidad parte 1: tarjeta del feed y menú de tres puntos (
     assert.ok(rd('components/PostDetailModal.tsx').includes('wordBreak'));
     assert.ok(rd('components/community/feedPostExamples.ts').includes('Supercalifragilistico'), 'la Galería (dev) tiene el caso del enlace y la palabra larguísimos');
   });
+  it('foto del autor: la tarjeta la muestra (mismo círculo, cover) y vuelve a las iniciales si no hay o no carga', () => {
+    const f = rd('components/community/FeedPostCard.tsx');
+    assert.ok(f.includes('authorAvatarUri?: string | null;'));
+    assert.ok(f.includes('uri={post.authorAvatarUri && post.authorAvatarUri !== failedAvatar ? post.authorAvatarUri : null}'), 'sin foto o con foto que falló: iniciales');
+    assert.ok(f.includes('onImageError={() => setFailedAvatar(post.authorAvatarUri ?? null)}'));
+    assert.ok(f.includes('size={40}') && f.includes('readOnly') && f.includes('initials={{ text: nameInitials(post.authorName)'));
+    const a = rd('components/Avatar.tsx');
+    assert.ok(a.includes('onError={onImageError}') && a.includes('contentFit="cover"') && a.includes('onImageError?: () => void;'));
+    assert.ok(rd('app/community.tsx').includes('authorAvatarUri: item.post.authorAvatarUrl ?? null'), 'el feed real pasa la foto que manda el servidor');
+  });
   it('contrastes del menú y la cabecera sobre blanco', () => {
     const w = colors.light.card;
     const r = (fg: string) => contrastRatio(fg, w);

@@ -926,6 +926,7 @@ export default function CommunityScreen() {
                 post={{
                   id: item.post.id,
                   authorName: item.post.authorName,
+                  authorAvatarUri: item.post.authorAvatarUrl ?? null,
                   createdAt: item.post.createdAt,
                   body: item.post.body,
                   imageUris: item.post.imageUris,

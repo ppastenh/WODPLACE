@@ -68,6 +68,8 @@ export function FeedPostCard({
   const c = pc.text;
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  // Foto del autor que no carga: se vuelve a las iniciales (se recuerda cuál falló, así una foto nueva se intenta de nuevo).
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
   const [clampedH, setClampedH] = useState(0);
   const [fullH, setFullH] = useState(0);
   const [textLines, setTextLines] = useState<number | null>(null);
@@ -89,7 +91,8 @@ export function FeedPostCard({
             size={40}
             readOnly
             initials={{ text: nameInitials(post.authorName), background: colors.charcoal, color: colors.charcoalAccentLight }}
-            uri={post.authorAvatarUri ?? null}
+            uri={post.authorAvatarUri && post.authorAvatarUri !== failedAvatar ? post.authorAvatarUri : null}
+            onImageError={() => setFailedAvatar(post.authorAvatarUri ?? null)}
             onChange={() => {}}
           />
           <View style={styles.authorText}>

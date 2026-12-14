@@ -19,9 +19,11 @@ interface AvatarProps {
   cameraSize?: number;
   /** Perfil de OTRA persona: solo se ve (foto o iniciales), sin cámara y sin ningún toque. */
   readOnly?: boolean;
+  /** Si la foto no carga, avisa (quien lo usa puede mostrar las iniciales). Sin esto no cambia nada. */
+  onImageError?: () => void;
 }
 
-export function Avatar({ uri, size = 88, onChange, cameraColors, initials, cameraSize = 26, readOnly = false }: AvatarProps) {
+export function Avatar({ uri, size = 88, onChange, cameraColors, initials, cameraSize = 26, readOnly = false, onImageError }: AvatarProps) {
   const colors = useColors();
 
   const pickImage = async () => {
@@ -62,6 +64,7 @@ export function Avatar({ uri, size = 88, onChange, cameraColors, initials, camer
           source={{ uri }}
           style={{ width: size, height: size, borderRadius: size / 2 }}
           contentFit="cover"
+          onError={onImageError}
         />
       ) : initials?.text ? (
         <Text
