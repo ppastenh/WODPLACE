@@ -40,7 +40,7 @@ export function PostPhotoMosaic({ uris, onOpen }: { uris: readonly string[]; onO
   );
 }
 
-function Tile({ uri, aspectRatio, label, onOpen, radii, fallbackBackground, fallbackIcon }: { uri: string; aspectRatio: number; label: string; onOpen: () => void; radii: object; fallbackBackground: string; fallbackIcon: string }) {
+export function Tile({ uri, aspectRatio, label, onOpen, radii, fallbackBackground, fallbackIcon }: { uri: string; aspectRatio: number; label: string; onOpen: () => void; radii: object; fallbackBackground: string; fallbackIcon: string }) {
   const [failed, setFailed] = useState(false);
   return (
     <Pressable

@@ -20,7 +20,14 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect, usePathname } from 'expo-router';
-import { AppHeader } from '@/components/AppHeader';
+import { ScreenFrame } from '@/components/ScreenFrame';
+import { FeedPostCard } from '@/components/community/FeedPostCard';
+import type { FeedMenuKey } from '@/components/community/feedPostMenu';
+import { PhotoViewerModal } from '@/components/profile/PhotoViewerModal';
+import { BriefNotice } from '@/components/profile/BriefNotice';
+import { PostsErrorScreen, PostsFooterError, PostsFooterLoading, PostsLoadingSkeleton } from '@/components/profile/ProfilePostsStates';
+import { applyReactionLocally, topReactionOf } from '@/components/profile/postReactions';
+import { usePostReactions } from '@/lib/usePostReactions';
 import { SideDrawer, DrawerNavItem } from '@/components/SideDrawer';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationsContext';
@@ -72,98 +79,6 @@ const NAV_ITEMS: Omit<DrawerNavItem, 'badge'>[] = [
 type SelectedImage = { uri: string; mimeType?: string; fileSize?: number };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-// ─── ImageCarousel ────────────────────────────────────────────────────────────
-
-function ImageCarousel({ uris, colors }: { uris: string[]; colors: ReturnType<typeof useColors> }) {
-  const [index, setIndex] = useState(0);
-  const cardWidth = POST_IMAGE_WIDTH;
-
-  if (uris.length === 0) return null;
-
-  if (uris.length === 1) {
-    return <AutoFitImage uri={uris[0]} width={cardWidth} borderRadius={14} />;
-  }
-
-  return (
-    <View>
-      <FlatList
-        data={uris}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        decelerationRate="fast"
-        snapToInterval={cardWidth}
-        onMomentumScrollEnd={(e) => {
-          const newIdx = Math.round(e.nativeEvent.contentOffset.x / cardWidth);
-          setIndex(newIdx);
-        }}
-        keyExtractor={(_, i) => String(i)}
-        renderItem={({ item }) => <AutoFitImage uri={item} width={cardWidth} borderRadius={14} />}
-      />
-      {/* Dots */}
-      <View style={styles.dotsRow}>
-        {uris.map((_, i) => (
-          <View
-            key={i}
-            style={[
-              styles.dot,
-              {
-                backgroundColor: i === index ? colors.navActive : colors.navBorder,
-                width: i === index ? 16 : 6,
-              },
-            ]}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
-// ─── PostMenuSheet ────────────────────────────────────────────────────────────
-
-type MenuAction = { label: string; icon: string; destructive?: boolean; onPress: () => void };
-
-function PostMenuSheet({
-  visible,
-  onClose,
-  actions,
-  colors,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  actions: MenuAction[];
-  colors: ReturnType<typeof useColors>;
-}) {
-  return (
-    <Modal transparent animationType="slide" visible={visible} onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <View style={[styles.sheet, { backgroundColor: colors.card }]}>
-          <View style={[styles.handle, { backgroundColor: colors.navBorder }]} />
-          {actions.map((a, i) => (
-            <Pressable
-              key={i}
-              onPress={() => { onClose(); a.onPress(); }}
-              style={({ pressed }) => [styles.sheetItem, pressed && { opacity: 0.6 }]}
-            >
-              <Feather name={a.icon as never} size={18} color={a.destructive ? colors.destructive : colors.foreground} />
-              <Text style={[styles.sheetItemText, { color: a.destructive ? colors.destructiveAccent : colors.foreground }]}>
-                {a.label}
-              </Text>
-            </Pressable>
-          ))}
-          <Pressable
-            onPress={onClose}
-            style={({ pressed }) => [styles.sheetCancel, { borderTopColor: colors.navBorder }, pressed && { opacity: 0.6 }]}
-          >
-            <Text style={[styles.sheetCancelText, { color: colors.navInactive }]}>Cancelar</Text>
-          </Pressable>
-        </View>
-      </Pressable>
-    </Modal>
-  );
-}
 
 // ─── AnnouncementCommentsModal ─────────────────────────────────────────────────
 // Same shape as CommentsModal, pointed at announcement_comments instead of
@@ -472,132 +387,6 @@ function ReportModal({
   );
 }
 
-// ─── PostCard ─────────────────────────────────────────────────────────────────
-
-function PostCard({
-  post,
-  userId,
-  isAdmin,
-  colors,
-  onReact,
-  onDelete,
-  onEdit,
-  onComment,
-  onReport,
-  onBlock,
-}: {
-  post: SocialPost;
-  userId: string;
-  authorName: string;
-  isAdmin: boolean;
-  colors: ReturnType<typeof useColors>;
-  onReact: (postId: string, emoji: string) => void;
-  onDelete: (postId: string) => void;
-  onEdit: (post: SocialPost) => void;
-  onComment: (post: SocialPost) => void;
-  onReport: (postId: string) => void;
-  onBlock: (post: SocialPost) => void;
-}) {
-  const [menuVisible, setMenuVisible] = useState(false);
-  const isAuthor = post.userId === userId;
-  const isBox = post.type === 'announcement';
-
-  const heartItem = post.reactions.find((r) => r.emoji === '❤️');
-  const isLiked = post.myReaction === '❤️';
-
-  const menuActions: MenuAction[] = isAdmin
-    ? [
-        { label: 'Eliminar publicación', icon: 'trash-2', destructive: true, onPress: () => onDelete(post.id) },
-        ...(post.userId ? [{ label: 'Bloquear autor', icon: 'slash', destructive: true, onPress: () => onBlock(post) }] : []),
-      ]
-    : isAuthor
-    ? [
-        ...(post.canEdit ? [{ label: 'Editar', icon: 'edit-2', onPress: () => onEdit(post) }] : []),
-        { label: 'Eliminar', icon: 'trash-2', destructive: true, onPress: () => onDelete(post.id) },
-      ]
-    : [{ label: 'Reportar publicación', icon: 'flag', onPress: () => onReport(post.id) }];
-
-  const canOpenProfile = !isBox && !!post.userId;
-
-  return (
-    <View style={[styles.postCard, { backgroundColor: colors.card, borderColor: colors.navBorder }]}>
-      {/* Header */}
-      <View style={styles.postHeader}>
-        <Pressable
-          style={styles.postAuthorTouchable}
-          disabled={!canOpenProfile}
-          onPress={() => canOpenProfile && goToMemberProfile(post.userId!, post.authorName)}
-        >
-          <PostAvatar name={post.authorName} isBox={isBox} />
-          <View style={styles.postAuthorBlock}>
-            <View style={styles.postAuthorRow}>
-              <Text style={[styles.postAuthor, { color: colors.foreground }]} numberOfLines={1}>
-                {post.authorName}
-              </Text>
-              {isBox && (
-                <View style={[styles.boxTag, { backgroundColor: colors.warningBackground }]}>
-                  <Text style={[styles.boxTagText, { color: colors.warning }]}>BOX</Text>
-                </View>
-              )}
-            </View>
-            <Text style={[styles.postTime, { color: colors.navInactive }]}>{relativeTime(post.createdAt)}</Text>
-          </View>
-        </Pressable>
-        <Pressable
-          onPress={() => setMenuVisible(true)}
-          hitSlop={10}
-          style={({ pressed }) => [styles.menuDotBtn, pressed && { opacity: 0.5 }]}
-        >
-          <Feather name="more-vertical" size={18} color={colors.navInactive} />
-        </Pressable>
-      </View>
-
-      {/* Foto — arriba, completa y sin recortar (estilo Instagram) */}
-      {post.imageUris.length > 0 && (
-        <View style={styles.postImageWrap}>
-          <ImageCarousel uris={post.imageUris} colors={colors} />
-        </View>
-      )}
-
-      {/* ❤️ + 💬 row */}
-      <View style={styles.actionsRow}>
-        <Pressable
-          onPress={() => onReact(post.id, '❤️')}
-          style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.65 }]}
-        >
-          <Feather
-            name="heart"
-            size={21}
-            color={isLiked ? colors.likeAccent : colors.navInactive}
-          />
-          {heartItem && heartItem.count > 0 ? (
-            <Text style={[styles.actionCount, { color: isLiked ? colors.likeAccent : colors.navInactive }]}>
-              {heartItem.count}
-            </Text>
-          ) : null}
-        </Pressable>
-
-        <Pressable
-          onPress={() => onComment(post)}
-          style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.65 }]}
-        >
-          <Feather name="message-circle" size={21} color={colors.navInactive} />
-          {post.commentCount > 0 ? (
-            <Text style={[styles.actionCount, { color: colors.navInactive }]}>
-              {post.commentCount}
-            </Text>
-          ) : null}
-        </Pressable>
-      </View>
-
-      {/* Texto — recién debajo de la foto y las acciones */}
-      {post.body ? <Text style={[styles.postBody, { color: colors.foreground }]}>{post.body}</Text> : null}
-
-      <PostMenuSheet visible={menuVisible} onClose={() => setMenuVisible(false)} actions={menuActions} colors={colors} />
-    </View>
-  );
-}
-
 // ─── AnnouncementFeedCard ───────────────────────────────────────────────────────
 // An "Aviso del box" rendered as a feed card — same structure as a real post
 // (header, photo on top uncropped, then text), but with no like/comment row
@@ -745,8 +534,9 @@ export default function CommunityScreen() {
 
   const {
     posts, isLoading, isFetchingNextPage, hasMore,
-    fetchNextPage, silentRefresh, updatePost, removePost, prependPost,
+    fetchNextPage, refresh, silentRefresh, updatePost, removePost, prependPost, isError, isNextPageError,
   } = useSocialFeed(user?.id);
+  const { toggleReaction } = usePostReactions(user?.id, user?.name);
 
   // Al VOLVER a la pantalla (por ejemplo desde el perfil de alguien, donde se pudo reaccionar o comentar) se refresca el feed en silencio:
   // sin esqueletos ni saltos, y no en el primer montaje (esa carga ya está en curso).
@@ -782,7 +572,7 @@ export default function CommunityScreen() {
     );
   }, [posts, bannerAnnouncements]);
 
-  const { createPost, editPost, deletePost, toggleReaction, uploadSocialImage, blockAuthor } =
+  const { createPost, editPost, deletePost, uploadSocialImage, blockAuthor } =
     useSocialMutations(user?.id ?? '', user?.name ?? '');
   const { toggleReaction: toggleAnnouncementReaction } = useAnnouncementMutations(
     user?.id ?? '',
@@ -801,6 +591,12 @@ export default function CommunityScreen() {
   const [commentsVisible, setCommentsVisible] = useState(false);
   const [commentsAnnouncement, setCommentsAnnouncement] = useState<BoxAnnouncement | null>(null);
   const [commentsAnnouncementVisible, setCommentsAnnouncementVisible] = useState(false);
+
+  // Visor de fotos y aviso breve
+  const [viewer, setViewer] = useState<{ uris: string[]; index: number } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const pendingReactions = useRef(new Set<string>());
+  const clearNotice = useCallback(() => setNotice(null), []);
 
   // Report
   const [reportPostId, setReportPostId] = useState<string | null>(null);
@@ -942,12 +738,30 @@ export default function CommunityScreen() {
     }
   };
 
-  const handleReact = async (postId: string, emoji: string) => {
+  // "Apoyar": el cambio se ve de inmediato; si el servidor falla vuelve al estado anterior y sale un aviso breve.
+  const handleReact = async (post: SocialPost, emoji: string) => {
     if (!isActive) { warnInactive(); return; }
+    if (pendingReactions.current.has(post.id)) return;
+    pendingReactions.current.add(post.id);
+    const before = { reactions: post.reactions, myReaction: post.myReaction };
+    updatePost(post.id, applyReactionLocally(before, emoji));
     try {
-      const result = await toggleReaction(postId, emoji);
-      updatePost(postId, { reactions: result.reactions, myReaction: result.myReaction });
-    } catch { /* silent */ }
+      const result = await toggleReaction(post.id, emoji);
+      updatePost(post.id, { reactions: result.reactions, myReaction: result.myReaction });
+    } catch {
+      updatePost(post.id, before);
+      setNotice('No se pudo guardar tu reacción. Intenta de nuevo.');
+    } finally {
+      pendingReactions.current.delete(post.id);
+    }
+  };
+
+  // Acciones del menú de tres puntos: las mismas funciones de siempre.
+  const handleMenuAction = (post: SocialPost, key: FeedMenuKey) => {
+    if (key === 'edit') handleEdit(post);
+    else if (key === 'delete') handleDelete(post.id);
+    else if (key === 'block') handleBlock(post);
+    else { setReportPostId(post.id); setReportVisible(true); }
   };
 
   const handleAnnouncementReact = async (announcementId: string, emoji: string) => {
@@ -1017,7 +831,7 @@ export default function CommunityScreen() {
   // block: this is now a sibling of the FlatList, not its
   // ListHeaderComponent, which was what made it scroll away before).
   const StickyHeader = (
-    <View style={[styles.stickyHeader, { backgroundColor: colors.background }]}>
+    <View style={styles.stickyHeader}>
       <View style={styles.header}>
         <View style={styles.brand}>
           <Image source={LOGO} style={styles.logo} contentFit="contain" />
@@ -1050,7 +864,7 @@ export default function CommunityScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <AppHeader showBell onMenu={() => setDrawerVisible(true)} menuOpen={drawerVisible} />
+      <ScreenFrame showBell onMenu={() => setDrawerVisible(true)} menuOpen={drawerVisible}>
       {StickyHeader}
 
       {!hasBoxMembership ? (
@@ -1066,19 +880,23 @@ export default function CommunityScreen() {
           </View>
         </View>
       ) : isLoading && posts.length === 0 ? (
-        <ActivityIndicator style={{ flex: 1 }} color={colors.navActive} />
+        <PostsLoadingSkeleton />
+      ) : isError && posts.length === 0 ? (
+        <PostsErrorScreen onRetry={refresh} />
       ) : (
         <FlatList
           data={feedItems}
           keyExtractor={(item) => item.key}
           contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: 122 + insets.bottom }]}
           showsVerticalScrollIndicator={false}
-          onEndReached={hasMore ? () => fetchNextPage() : undefined}
+          onEndReached={hasMore && !isNextPageError ? () => fetchNextPage() : undefined}
           onEndReachedThreshold={0.4}
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           ListFooterComponent={
-            isFetchingNextPage ? (
-              <ActivityIndicator color={colors.navActive} style={{ marginVertical: 16 }} />
+            isNextPageError ? (
+              <PostsFooterError onRetry={() => fetchNextPage()} />
+            ) : isFetchingNextPage ? (
+              <PostsFooterLoading />
             ) : !hasMore && posts.length > 0 ? (
               <Text style={[styles.endText, { color: colors.navInactive }]}>
                 Publicaciones de los últimos 60 días.
@@ -1104,23 +922,35 @@ export default function CommunityScreen() {
                 onComment={(a) => { setCommentsAnnouncement(a); setCommentsAnnouncementVisible(true); }}
               />
             ) : (
-              <PostCard
-                post={item.post}
-                userId={user.id}
-                authorName={user.name}
+              <FeedPostCard
+                post={{
+                  id: item.post.id,
+                  authorName: item.post.authorName,
+                  createdAt: item.post.createdAt,
+                  body: item.post.body,
+                  imageUris: item.post.imageUris,
+                  myReaction: item.post.myReaction,
+                  topReaction: topReactionOf(item.post),
+                }}
                 isAdmin={isAdmin}
-                colors={colors}
-                onReact={handleReact}
-                onDelete={handleDelete}
-                onEdit={handleEdit}
-                onComment={(p) => { setCommentsPost(p); setCommentsVisible(true); }}
-                onReport={(id) => { setReportPostId(id); setReportVisible(true); }}
-                onBlock={handleBlock}
+                isAuthor={item.post.userId === user.id}
+                canEdit={item.post.canEdit}
+                hasAuthorId={!!item.post.userId}
+                onPressAuthor={
+                  item.post.type !== 'announcement' && item.post.userId
+                    ? () => goToMemberProfile(item.post.userId!, item.post.authorName)
+                    : undefined
+                }
+                onOpenPhoto={(index) => setViewer({ uris: item.post.imageUris, index })}
+                onReact={(emoji) => handleReact(item.post, emoji)}
+                onComment={() => { setCommentsPost(item.post); setCommentsVisible(true); }}
+                onMenuAction={(key) => handleMenuAction(item.post, key)}
               />
             )
           }
         />
       )}
+      </ScreenFrame>
 
       {/* ── Composer Modal ── */}
       <Modal animationType="slide" transparent visible={composerVisible} onRequestClose={closeComposer}>
@@ -1247,6 +1077,9 @@ export default function CommunityScreen() {
         onClose={() => { setReportVisible(false); setReportPostId(null); }}
         colors={colors}
       />
+
+      <PhotoViewerModal uris={viewer?.uris ?? []} startIndex={viewer ? viewer.index : null} onClose={() => setViewer(null)} />
+      <BriefNotice message={notice} onDone={clearNotice} />
 
       {/* ── Drawer ── */}
       <SideDrawer

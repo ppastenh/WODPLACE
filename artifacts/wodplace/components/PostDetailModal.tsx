@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import type { SocialPost } from '@workspace/api-client-react';
@@ -8,12 +8,17 @@ import { PhotoViewer } from '@/components/profile/PhotoViewer';
 import { viewPhotoLabel } from '@/components/profile/photoViewerLayout';
 import { PostPhotoMosaic } from '@/components/profile/PostPhotoMosaic';
 import { PostActions } from '@/components/profile/PostActions';
+import { TopReaction } from '@/components/profile/TopReaction';
+import { topReactionOf } from '@/components/profile/postReactions';
 import { profilePostsColors } from '@/components/profile/profilePostsColors';
 import { useColors } from '@/hooks/useColors';
 
+/** Palabras o enlaces larguísimos sin espacios: se cortan dentro del detalle (en el teléfono ya se parten solas). */
+const WRAP_LONG_WORDS = (Platform.OS === 'web' ? { wordBreak: 'break-word', overflowWrap: 'anywhere' } : {}) as TextStyle;
+
 /**
  * Con 2 a 4 fotos muestra un mosaico (`PostPhotoMosaic`); con 1, la foto grande de siempre; tocar una foto la abre en el visor (`PhotoViewer`, una
- * capa DENTRO de este mismo Modal: nunca dos modales a la vez). NO muestra contadores de reacciones (solo el número de comentarios). Detalle de una publicación (se abre al tocar una tarjeta de Mis publicaciones, en mi perfil y en el de otra persona).
+ * capa DENTRO de este mismo Modal: nunca dos modales a la vez). NO muestra cantidades de reacciones ni de comentarios (principio de WODPLACE). Detalle de una publicación (se abre al tocar una tarjeta de Mis publicaciones, en mi perfil y en el de otra persona).
  * Bajo el contenido lleva las MISMAS acciones que las tarjetas de texto: en el perfil de otra persona "Apoyar" (toque o burbuja) y
  * "Comentar"; en el mío solo "Comentar". Van en una franja blanca con borde (la superficie de las tarjetas), así conservan sus contrastes
  * medidos y su presionado sólido sobre el fondo crema del detalle. No pide nada: avisa con `onReact` / `onComment`; quien lo usa decide.
@@ -61,7 +66,7 @@ export function PostDetailModal({
             <Text style={[styles.detailTime, { color: colors.navInactive }]}>
               {new Date(post.createdAt).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })}
             </Text>
-            {post.body ? <Text style={[styles.detailBody, { color: colors.foreground }]}>{post.body}</Text> : null}
+            {post.body ? <Text style={[styles.detailBody, WRAP_LONG_WORDS, { color: colors.foreground }]}>{post.body}</Text> : null}
             {post.imageUris.length === 1 ? (
               <Pressable
                 accessibilityRole="button"
@@ -75,13 +80,7 @@ export function PostDetailModal({
             ) : post.imageUris.length > 1 ? (
               <PostPhotoMosaic uris={post.imageUris} onOpen={(i) => setViewerIndex(i)} />
             ) : null}
-            <View style={styles.detailMeta}>
-              {post.commentCount > 0 && (
-                <Text style={[styles.detailMetaText, { color: colors.navInactive }]}>
-                  {post.commentCount} comentario{post.commentCount !== 1 ? 's' : ''}
-                </Text>
-              )}
-            </View>
+            <TopReaction emoji={topReactionOf(post)} style={{ marginTop: 14 }} />
             {showActions ? (
               <View style={[styles.actionsStrip, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <PostActions
@@ -110,8 +109,6 @@ const styles = StyleSheet.create({
   detailTime: { fontSize: 12, fontFamily: 'Inter_500Medium', marginTop: 2 },
   detailBody: { fontSize: 14, lineHeight: 21, fontFamily: 'Inter_400Regular', marginTop: 14 },
   detailImage: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12 },
-  detailMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 14 },
-  detailMetaText: { fontSize: 12, fontFamily: 'Inter_500Medium' },
   // Franja de acciones: superficie blanca de las tarjetas (6 de relleno = texto alineado con el contenido, como en las tarjetas).
   actionsStrip: { marginTop: 16, borderRadius: 16, borderWidth: 1, paddingHorizontal: 6, paddingBottom: 0 },
 });

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
@@ -8,6 +8,8 @@ import { groupProfilePosts, type ProfilePostItem, type ProfilePostRow } from '@/
 import { firstPostLabel, formatPostDate, journalEndStory, monthLabel, postA11yLabel, postsCountLabel } from '@/components/profile/profilePostFormat';
 import { extraPhotosBadge } from '@/components/profile/photoMosaicLayout';
 import { PostActions } from '@/components/profile/PostActions';
+import { TopReaction } from '@/components/profile/TopReaction';
+import { clampMaxHeight, needsReadMore } from '@/components/community/bodyClamp';
 import { profilePostsColors, type ProfilePostsColors } from '@/components/profile/profilePostsColors';
 import { useColors } from '@/hooks/useColors';
 
@@ -22,6 +24,8 @@ const GAP = 10;
 const RADIUS = 16;
 const MAX_FONT = 1.3;
 const BODY_LINES = 4;
+/** Palabras o enlaces larguísimos sin espacios: se cortan dentro de la tarjeta (en el teléfono ya se parten solas). */
+const WRAP_LONG_WORDS = (Platform.OS === 'web' ? { wordBreak: 'break-word', overflowWrap: 'anywhere' } : {}) as TextStyle;
 
 type OnPressPost = (post: ProfilePostItem) => void;
 
@@ -44,8 +48,9 @@ export function TextPostCard({ post, colors, onPress, actions }: { post: Profile
   const c = colors.text;
   const [clampedH, setClampedH] = useState(0);
   const [fullH, setFullH] = useState(0);
+  const [textLines, setTextLines] = useState<number | null>(null);
   const [pressed, setPressed] = useState(false);
-  const truncated = fullH > clampedH + 1;
+  const truncated = needsReadMore({ body: post.body, maxLines: BODY_LINES, textLines, fullH, clampedH });
   return (
     <View style={[styles.textCard, { backgroundColor: pressed ? c.pressed : c.background, borderColor: c.border }]}>
       <Pressable
@@ -60,21 +65,23 @@ export function TextPostCard({ post, colors, onPress, actions }: { post: Profile
           <Feather name="align-left" size={14} color={pressed ? c.iconPressed : c.icon} />
           <Text maxFontSizeMultiplier={MAX_FONT} style={[styles.date, { color: c.date }]}>{formatPostDate(post.createdAt)}</Text>
         </View>
-        <View style={styles.bodyBox} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <View style={[styles.bodyBox, { maxHeight: clampMaxHeight(BODY_LINES, 22, MAX_FONT) }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <Text
             maxFontSizeMultiplier={MAX_FONT}
             numberOfLines={BODY_LINES}
             onLayout={(e) => setClampedH(e.nativeEvent.layout.height)}
-            style={[styles.body, { color: c.body }]}
+            style={[styles.body, WRAP_LONG_WORDS, { color: c.body }]}
           >
             {post.body}
           </Text>
-          {/* Copia invisible sin límite de líneas, solo para medir; el recuadro la recorta y no tapa toques. */}
+        </View>
+        {/* Copia invisible sin límite de líneas, solo para medir: vive en una caja de alto 0 que la recorta (no ocupa lugar ni tapa toques). */}
+        <View style={styles.measureBox} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <Text
-            pointerEvents="none"
             maxFontSizeMultiplier={MAX_FONT}
             onLayout={(e) => setFullH(e.nativeEvent.layout.height)}
-            style={[styles.body, styles.measure]}
+            onTextLayout={(e) => setTextLines(e.nativeEvent.lines.length)}
+            style={[styles.body, WRAP_LONG_WORDS, styles.measure]}
           >
             {post.body}
           </Text>
@@ -85,6 +92,7 @@ export function TextPostCard({ post, colors, onPress, actions }: { post: Profile
           </Text>
         ) : null}
       </Pressable>
+      {post.topReaction ? <TopReaction emoji={post.topReaction} style={styles.topReaction} /> : null}
       {actions.isOwnProfile && actions.showComment === false ? null : (
       <View style={styles.textFooter}>
         <PostActions
@@ -243,7 +251,9 @@ const styles = StyleSheet.create({
   date: { fontSize: 12, lineHeight: 16, fontFamily: 'Inter_400Regular' },
   bodyBox: { marginTop: 10, overflow: 'hidden' },
   body: { fontSize: 15, lineHeight: 22, fontFamily: 'Inter_400Regular', flexShrink: 1 },
-  measure: { position: 'absolute', top: 0, left: 0, right: 0, color: 'transparent' },
+  measureBox: { height: 0, overflow: 'hidden' },
+  measure: { color: 'transparent' },
+  topReaction: { marginLeft: 16, marginBottom: 2 },
   readMore: { marginTop: 4, fontSize: 13, lineHeight: 18, fontFamily: 'Inter_600SemiBold' },
 
   mediaCard: { borderRadius: RADIUS, overflow: 'hidden' },

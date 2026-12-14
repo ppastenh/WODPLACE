@@ -72,3 +72,25 @@ export function applyReactionLocally(post: PostReactions, emoji: string): PostRe
   const reactions = POST_REACTIONS.filter((r) => (counts.get(r.emoji) ?? 0) > 0).map((r) => ({ emoji: r.emoji as string, count: counts.get(r.emoji)! }));
   return { reactions, myReaction };
 }
+
+/**
+ * REACCIÓN DESTACADA: el emoji con MÁS reacciones; en empate gana el primero del orden fijo del set (❤️ 🔥 🤘 🏆). La cantidad se usa solo por dentro:
+ * nunca se devuelve ni se muestra. Ignora emojis fuera del set y cantidades en cero. Sin reacciones: null.
+ */
+export function topReaction(reactions: readonly { emoji: string; count: number }[] | null | undefined): string | null {
+  let best: string | null = null;
+  let bestCount = 0;
+  for (const r of POST_REACTIONS) {
+    const n = reactions?.find((x) => x.emoji === r.emoji)?.count ?? 0;
+    if (n > bestCount) {
+      best = r.emoji;
+      bestCount = n;
+    }
+  }
+  return best;
+}
+
+/** Lo mismo, a partir de la publicación entera (así las pantallas no tocan la lista de reacciones). */
+export function topReactionOf(post: { reactions?: readonly { emoji: string; count: number }[] | null }): string | null {
+  return topReaction(post.reactions);
+}

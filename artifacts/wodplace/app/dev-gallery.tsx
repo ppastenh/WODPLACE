@@ -1,5 +1,8 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FeedPostCard } from '@/components/community/FeedPostCard';
+import { FEED_EXAMPLES } from '@/components/community/feedPostExamples';
+import { PhotoViewerModal } from '@/components/profile/PhotoViewerModal';
 import { ProfilePostRows } from '@/components/profile/ProfilePostCards';
 import { ProfilePostsEmpty } from '@/components/profile/ProfilePostsEmpty';
 import { ProfilePostsView } from '@/components/profile/ProfilePostsView';
@@ -174,6 +177,7 @@ export default function DevGalleryScreen() {
           </View>
         </Section>
         <MisPublicacionesDev />
+        <ComunidadDev />
       </ScrollView>
     </View>
   );
@@ -221,6 +225,42 @@ function MisPublicacionesDev() {
       <ActionsVariant title="otra persona, con ❤️" initial="❤️" onLog={setLast} />
       <ActionsVariant title="otra persona, con 🔥" initial="🔥" onLog={setLast} />
       <ActionsVariant title="otra persona, con 🏆" initial="🏆" onLog={setLast} />
+    </View>
+  );
+}
+
+/**
+ * "Comunidad (dev)": tarjeta de publicación del FEED (pedido 7) en sus estados, SIN conectar a nada. Los toques son simulados: Apoyar y la burbuja guardan la
+ * reacción en memoria, las fotos abren el visor de verdad y cada acción del menú de tres puntos solo se anota. Va sobre la superficie crema.
+ */
+function ComunidadDev() {
+  const colors = useColors();
+  const [last, setLast] = React.useState('(ninguno todavía)');
+  const [mine, setMine] = React.useState<Record<string, string | null>>(() => Object.fromEntries(FEED_EXAMPLES.map((e) => [e.post.id, e.post.myReaction])));
+  const [viewer, setViewer] = React.useState<{ uris: readonly string[]; index: number } | null>(null);
+  return (
+    <View style={[styles.postsDev, { backgroundColor: colors.cream }]}>
+      <Text style={[styles.screenTitle, styles.postsDevTitle, { color: colors.foreground }]}>Comunidad (dev)</Text>
+      <Text style={[styles.postsDevNote, { color: colors.creamMuted }]}>Toque simulado: {last}</Text>
+      {FEED_EXAMPLES.map((e) => (
+        <View key={e.post.id} style={styles.postsDevScenario}>
+          <Text style={[styles.sectionTitle, styles.postsDevLabel, { color: colors.creamMuted }]}>{e.title}</Text>
+          <View style={styles.feedDevCard}>
+            <FeedPostCard
+              post={{ ...e.post, myReaction: mine[e.post.id] ?? null }}
+              isAdmin={e.isAdmin}
+              isAuthor={e.isAuthor}
+              canEdit={e.canEdit}
+              onPressAuthor={() => setLast(`${e.post.id}: abrir el perfil de ${e.post.authorName}`)}
+              onOpenPhoto={(i) => { setViewer({ uris: e.post.imageUris, index: i }); setLast(`${e.post.id}: foto ${i + 1}`); }}
+              onReact={(emoji) => { setMine((m) => ({ ...m, [e.post.id]: m[e.post.id] === emoji ? null : emoji })); setLast(`${e.post.id}: reacción ${emoji}`); }}
+              onComment={() => setLast(`${e.post.id}: comentar`)}
+              onMenuAction={(key) => setLast(`${e.post.id}: menú → ${key}`)}
+            />
+          </View>
+        </View>
+      ))}
+      <PhotoViewerModal uris={viewer?.uris ?? []} startIndex={viewer ? viewer.index : null} onClose={() => setViewer(null)} />
     </View>
   );
 }
@@ -298,4 +338,5 @@ const styles = StyleSheet.create({
   postsDevNote: { paddingHorizontal: SPACING.xxl, fontSize: 12, fontFamily: 'Inter_500Medium', marginTop: -20 },
   postsDevScenario: { gap: 10 },
   postsDevLabel: { paddingHorizontal: SPACING.xxl },
+  feedDevCard: { paddingHorizontal: 20 },
 });

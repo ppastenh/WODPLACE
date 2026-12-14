@@ -23,6 +23,9 @@ import { WOD_TEXTURE_ALPHA, wodColors, wodMeasure } from '../../artifacts/wodpla
 import { MOVEMENT_ICONS, NEUTRAL_MOVEMENT_ICON, movementIconFor } from '../../artifacts/wodplace/components/home/wodMovementIcons';
 import { NOTICE_BORDER_WIDTH as NOTICE_BORDER_W } from '../../artifacts/wodplace/components/ui/noticeBannerSpec';
 import { AVISO_BORDER_WIDTH, AVISO_KIND_TOKEN, avisoBorderColor, avisoBorderContrasts } from '../../artifacts/wodplace/components/home/avisoBorderSpec';
+import { clampMaxHeight, estimateLines, needsReadMore } from '../../artifacts/wodplace/components/community/bodyClamp';
+import { topReaction, topReactionOf } from '../../artifacts/wodplace/components/profile/postReactions';
+import { feedMenuActions } from '../../artifacts/wodplace/components/community/feedPostMenu';
 import * as ART from '../../artifacts/wodplace/components/home/birthdayV3ArtData';
 import { GLOBOS_DATA, GLOBOS_VIEWBOX } from '../../artifacts/wodplace/components/home/birthdayV3ArtData';
 import * as V3 from '../../artifacts/wodplace/components/home/birthdayV3Spec';
@@ -3740,10 +3743,12 @@ describe('Mis publicaciones v2: textos y conversión', () => {
     assert.equal(postsCountLabel(12), '12 publicaciones');
   });
   it('conversión: primera foto, sin contadores', () => {
-    const base = { id: 'p1', createdAt: '2026-12-07T15:00:00.000Z', body: 'hola' };
-    assert.deepEqual(toProfilePostItem({ ...base, imageUris: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'] }), { ...base, imageUri: 'a.jpg', extraPhotos: 3 });
+    const base = { id: 'p1', createdAt: '2026-12-07T15:00:00.000Z', body: 'hola', reactions: [] };
+    const { reactions: _r, ...vista } = base;
+    assert.deepEqual(toProfilePostItem({ ...base, imageUris: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'] }), { ...vista, imageUri: 'a.jpg', extraPhotos: 3, topReaction: null });
     assert.equal(toProfilePostItem({ ...base, imageUris: [] }).imageUri, null);
     assert.ok(!('reactionCount' in toProfilePostItem({ ...base, imageUris: [] })));
+    assert.equal(toProfilePostItem({ ...base, imageUris: [], reactions: [{ emoji: '🔥', count: 2 }, { emoji: '❤️', count: 1 }] }).topReaction, '🔥', 'solo el emoji destacado, sin cantidad');
   });
 });
 
@@ -4141,10 +4146,9 @@ describe('Mis publicaciones: esqueletos, error y pie (colores, contraste, textos
     const home = src('components/home/NextClassCard.tsx');
     assert.ok(home.includes('<Skeleton width={CIRCLE} height={CIRCLE} borderRadius={CIRCLE / 2} />'), 'Inicio lo usa sin props nuevas');
   });
-  it('solo en la Galería (dev) y en la pestaña de Perfil: Comunidad y member/[id] no los usan', () => {
-    for (const f of ['app/community.tsx', 'app/member/[id].tsx']) {
-      assert.ok(!/ProfilePostsView|ProfilePostsStates|PostsLoadingSkeleton/.test(src(f)), f);
-    }
+  it('solo en la Galería (dev) y en la pestaña de Perfil: member/[id] no los usa; Comunidad (pedido 7) usa solo los estados, no la grilla', () => {
+    assert.ok(!/ProfilePostsView|ProfilePostsStates|PostsLoadingSkeleton/.test(src('app/member/[id].tsx')), 'member/[id]');
+    assert.ok(!/ProfilePostsView/.test(src('app/community.tsx')), 'Comunidad no usa la grilla del perfil');
     const g = src('app/dev-gallery.tsx');
     for (const t of ['title="Cargando"', 'title="Error"', 'title="Cargando más"', 'title="Error al cargar más', 'title="Error al recargar con datos"', 'setTimeout(() => setRetrying(false), 1500)']) assert.ok(g.includes(t), t);
   });
@@ -4508,7 +4512,7 @@ describe('Pedido 5, ajustes 2: sin contadores de reacciones y visor de fotos', (
       assert.ok(!/post.reactions|.reactions\b|r.count|reactionCount/.test(code), name + ' no lee las cantidades de reacciones');
     }
     assert.ok(!modal.includes('detailMetaText, { color') || !modal.includes('{r.emoji} {r.count}'), 'el detalle ya no lista emojis con números');
-    assert.ok(modal.includes('{post.commentCount} comentario'), 'el detalle SÍ muestra el número de comentarios');
+    assert.ok(!modal.includes('commentCount'), 'el detalle ya no muestra el número de comentarios (principio de WODPLACE, pedido 7)');
   });
   it('visor: fondo #0D0F10, foto completa (contain), X de 24 dp en #F6F1E8 con área de 44 y label "Cerrar foto", cierra tocando fuera', () => {
     assert.equal((light as Record<string, string>).charcoal, '#0D0F10');
@@ -4672,5 +4676,100 @@ describe('Pedido 6, perfil de otra persona con el estilo de mi Perfil', () => {
   it('el ícono de PRs en el selector compacto es la pesa de Progreso (la misma del menú inferior)', () => {
     assert.ok(rd('components/BottomNavBar.tsx').includes('export function DumbbellIcon('));
     assert.ok(rd('components/profile/CollapsingTabs.tsx').includes('option.renderIcon ? option.renderIcon(fg, COMPACT_ICON)'));
+  });
+});
+
+describe('Pedido 7, Comunidad parte 1: tarjeta del feed y menú de tres puntos (Galería dev, sin conectar)', () => {
+  const rd = (p: string) => readFileRaw(new URL('../../artifacts/wodplace/' + p, import.meta.url), 'utf8').split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
+  const card = rd('components/community/FeedPostCard.tsx');
+  const labels = (a: ReturnType<typeof feedMenuActions>) => a.map((x) => x.label).join(' | ');
+  it('menú: las mismas reglas de hoy (admin: Borrar y Bloquear autor; autor: Editar si canEdit y Borrar; otro: Reportar)', () => {
+    assert.equal(labels(feedMenuActions({ isAdmin: false, isAuthor: true, canEdit: true, hasAuthorId: true })), 'Editar | Borrar');
+    assert.equal(labels(feedMenuActions({ isAdmin: false, isAuthor: true, canEdit: false, hasAuthorId: true })), 'Borrar');
+    assert.equal(labels(feedMenuActions({ isAdmin: false, isAuthor: false, canEdit: false, hasAuthorId: true })), 'Reportar');
+    assert.equal(labels(feedMenuActions({ isAdmin: true, isAuthor: false, canEdit: false, hasAuthorId: true })), 'Borrar | Bloquear autor');
+    assert.equal(labels(feedMenuActions({ isAdmin: true, isAuthor: false, canEdit: false, hasAuthorId: false })), 'Borrar', 'sin autor no se puede bloquear');
+    assert.equal(labels(feedMenuActions({ isAdmin: true, isAuthor: true, canEdit: true, hasAuthorId: true })), 'Borrar | Bloquear autor', 'el administrador va primero, como hoy');
+    for (const a of feedMenuActions({ isAdmin: true, isAuthor: false, canEdit: false, hasAuthorId: true })) assert.ok(a.destructive);
+  });
+  it('tarjeta: menú de 44 dp con more-horizontal, sin números, sin opacidad ni sombra, sin red', () => {
+    assert.ok(card.includes('name="more-horizontal"') && card.includes('menuButton: { width: 44, height: 44'));
+    assert.ok(!/shadow|elevation|opacity\s*:/i.test(card.replace('rgba(0,0,0,0.55)', '')), 'sin sombra ni opacidad');
+    assert.ok(!card.includes('customF' + 'etch') && !card.includes('supa' + 'base') && !/\bfetch\(/.test(card), 'no llama a ninguna API');
+    assert.ok(!/#[0-9A-Fa-f]{3,8}\b/.test(card), 'sin hex a mano');
+    for (const t of ['onPress={onPressAuthor}', 'onReact={onReact}', 'onComment={onComment}', 'onMenuAction?.(key)', 'onOpenPhoto']) assert.ok(card.includes(t), t);
+  });
+  it('PRINCIPIO DE WODPLACE: ninguna tarjeta ni detalle muestra cantidades de reacciones ni de comentarios', () => {
+    // Las pantallas de avisos del box (app/community.tsx, AnnouncementFeedCard) quedan fuera hasta el pedido 9.
+    const files = ['components/community/FeedPostCard.tsx', 'components/profile/PostActions.tsx', 'components/PostDetailModal.tsx', 'components/profile/ProfilePostCards.tsx', 'components/profile/PostPhotoMosaic.tsx', 'components/comments/PostCommentsSheet.tsx', 'components/profile/TopReaction.tsx'];
+    const forbidden = [/commentCount/, /reactionCount/, /reactions\.length/, /(reaction|reactions|\br)\.count\b/,/\$\{[^}]*\}\s*comentario/, /\{[^}]*\}\s+comentario/, /\{[^}]*\}\s+(apoyo|reacci)/i];
+    for (const f of files) {
+      const src = rd(f);
+      for (const re of forbidden) assert.ok(!re.test(src), f + ' muestra una cantidad: ' + re);
+    }
+    const ex = rd('components/community/feedPostExamples.ts');
+    assert.ok(!/commentCount/.test(ex), 'los ejemplos no llevan conteos');
+    const dm = rd('../../DECISIONES-DISENO.md');
+    assert.ok(/PRINCIPIO DE WODPLACE/.test(dm.slice(0, 1500)), 'el principio está al inicio de DECISIONES-DISENO.md');
+  });
+  it('REACCIÓN DESTACADA: un solo emoji, el más recibido; empate por el orden fijo; la cantidad nunca se muestra', () => {
+    const R = (...p: [string, number][]) => p.map(([emoji, count]) => ({ emoji, count }));
+    assert.equal(topReaction(R()), null);
+    assert.equal(topReaction(null), null);
+    assert.equal(topReaction(undefined), null);
+    assert.equal(topReaction(R(['🏆', 1])), '🏆');
+    assert.equal(topReaction(R(['❤️', 1], ['🔥', 3], ['🤘', 2])), '🔥');
+    assert.equal(topReaction(R(['🏆', 2], ['🔥', 2])), '🔥', 'empate: gana el primero del orden fijo');
+    assert.equal(topReaction(R(['🏆', 2], ['🤘', 2], ['❤️', 2], ['🔥', 2])), '❤️');
+    assert.equal(topReaction(R(['🔥', 0], ['❤️', 0])), null, 'cantidades en cero no cuentan');
+    assert.equal(topReaction(R(['👍', 9], ['🤘', 1])), '🤘', 'un emoji fuera del set se ignora');
+    assert.equal(typeof topReaction(R(['🔥', 5])), 'string', 'devuelve solo el emoji, no la cantidad');
+    assert.equal(topReactionOf({ reactions: R(['🤘', 4]) }), '🤘');
+    // Mi propia reacción no cambia la destacada: sigue en mi botón.
+    assert.equal(topReactionOf({ reactions: R(['❤️', 1], ['🔥', 2]) }), '🔥');
+  });
+  it('reacción destacada: solo el emoji (sin número), sin espacio si no hay, tamaño 16, rótulo "Reacción destacada: nombre", en feed, Perfil y detalle', () => {
+    const tr = rd('components/profile/TopReaction.tsx');
+    assert.ok(tr.includes('if (!emoji) return null;'), 'sin reacciones no existe la fila');
+    assert.ok(tr.includes('fontSize: 16') && tr.includes('Reacción destacada: ') && tr.includes('reactionName(emoji)'));
+    assert.ok(!/count|length|[0-9]+\s*[}]/i.test(tr.replace('fontSize: 16, lineHeight: 22', '').replace('minHeight: 22', '')), 'ningún número junto al emoji');
+    assert.ok(rd('components/community/FeedPostCard.tsx').includes('<TopReaction emoji={post.topReaction}'));
+    assert.ok(rd('components/profile/ProfilePostCards.tsx').includes('<TopReaction emoji={post.topReaction}'));
+    assert.ok(rd('components/PostDetailModal.tsx').includes('<TopReaction emoji={topReactionOf(post)}'));
+    assert.ok(rd('components/profile/profilePostItem.ts').includes('topReaction: topReactionOf(post)'));
+    assert.ok(rd('app/community.tsx').includes('topReaction: topReactionOf(item.post)'));
+    // La fila va ANTES de las acciones (sobre Apoyar / Comentar).
+    const f = rd('components/community/FeedPostCard.tsx');
+    assert.ok(f.indexOf('<TopReaction') < f.indexOf('<PostActions'));
+  });
+  it('texto largo: nunca se sale de la tarjeta (máximo 6 líneas con Leer más; palabras y enlaces largos se cortan dentro)', () => {
+    const LARGO = 'Hoy fue un día largo pero bueno. Llegué cansada, igual calenté con calma y fui subiendo el peso de a poco. El WOD tenía tiempo límite y me costó, pero terminé acompañada por el grupo, que me alentó hasta la última repetición. Gracias por el apoyo de siempre, de verdad ayuda mucho.';
+    // Sin ninguna medición (el caso que se coló): el cálculo por largo igual pide Leer más.
+    assert.ok(needsReadMore({ body: LARGO, maxLines: 6 }), 'texto largo sin medir');
+    assert.ok(!needsReadMore({ body: 'Texto corto.', maxLines: 6 }));
+    const enlace = 'Mira: https://ejemplo.cl/' + 'rutina-de-fuerza-'.repeat(20);
+    assert.ok(estimateLines(enlace) > 6 && needsReadMore({ body: enlace, maxLines: 6 }), 'enlace larguísimo sin espacios');
+    assert.ok(needsReadMore({ body: 'a'.repeat(300), maxLines: 6 }), 'una palabra de 300 letras');
+    assert.ok(needsReadMore({ body: ['uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete'].join(String.fromCharCode(10)), maxLines: 6 }), 'siete saltos de línea');
+    // La medición real manda cuando existe.
+    assert.ok(needsReadMore({ body: 'x', maxLines: 6, textLines: 7 }) && !needsReadMore({ body: LARGO, maxLines: 6, textLines: 6 }));
+    assert.ok(needsReadMore({ body: 'x', maxLines: 4, fullH: 120, clampedH: 88 }) && !needsReadMore({ body: LARGO, maxLines: 4, fullH: 88, clampedH: 88 }));
+    assert.equal(clampMaxHeight(6, 22, 1.3), 174);
+    // Estructura: recuadro con alto máximo y overflow hidden, copia de medida en una caja de alto 0, y corte de palabras largas.
+    const f = rd('components/community/FeedPostCard.tsx');
+    assert.ok(f.includes('bodyBox: { overflow: ' + String.fromCharCode(39) + 'hidden' + String.fromCharCode(39) + ' }') && f.includes('maxHeight: clampMaxHeight(BODY_LINES, 22, MAX_FONT)'));
+    assert.ok(f.includes('measureBox: { height: 0, overflow:') && !/position: 'absolute', top: 0, left: 0, right: 0, color/.test(f), 'la copia de medida ya no flota sobre la tarjeta');
+    assert.ok(f.includes('onTextLayout') && f.includes('wordBreak') && f.includes('overflowWrap') && f.includes("card: { overflow: 'hidden'"));
+    const p = rd('components/profile/ProfilePostCards.tsx');
+    assert.ok(p.includes('clampMaxHeight(BODY_LINES, 22, MAX_FONT)') && p.includes('measureBox: { height: 0') && p.includes('onTextLayout') && p.includes('wordBreak') && !/position: 'absolute', top: 0, left: 0, right: 0, color/.test(p));
+    assert.ok(rd('components/PostDetailModal.tsx').includes('wordBreak'));
+    assert.ok(rd('components/community/feedPostExamples.ts').includes('Supercalifragilistico'), 'la Galería (dev) tiene el caso del enlace y la palabra larguísimos');
+  });
+  it('contrastes del menú y la cabecera sobre blanco', () => {
+    const w = colors.light.card;
+    const r = (fg: string) => contrastRatio(fg, w);
+    console.log('Borrar / Bloquear autor ' + colors.light.destructiveTextSmall + ' sobre blanco: ' + r(colors.light.destructiveTextSmall).toFixed(2) + ':1; fecha ' + colors.light.navInactive + ': ' + r(colors.light.navInactive).toFixed(2) + ':1; ícono ⋯ (≥3): ' + r(colors.light.navInactive).toFixed(2) + ':1');
+    assert.ok(r(colors.light.destructiveTextSmall) >= 4.5 && r(colors.light.navInactive) >= 4.5 && r(colors.light.foreground) >= 4.5 && r(colors.light.navActiveTextSmall) >= 4.5);
+    assert.ok(contrastRatio(colors.light.navActiveTextSmall, colors.light.background) >= 4.5, 'texto de acción sobre el presionado sólido #F6F1E8');
   });
 });

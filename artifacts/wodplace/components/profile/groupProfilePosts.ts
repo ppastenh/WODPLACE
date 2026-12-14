@@ -24,6 +24,8 @@ export type ProfilePostItem = {
   imageUri: string | number | null;
   /** Fotos ADEMÁS de la primera (0 o ausente = una sola). La tarjeta lo muestra como "+N". */
   extraPhotos?: number;
+  /** Reacción destacada (un emoji, sin cantidad) o null/ausente si no hay reacciones. */
+  topReaction?: string | null;
 };
 
 export type ProfilePostRow =
