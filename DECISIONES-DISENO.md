@@ -1,5 +1,13 @@
 Este archivo manda sobre la memoria de cualquier chat.
 
+## PRINCIPIO DE WODPLACE (regla general de toda la app)
+
+- **Fecha:** 2026-12-13
+- **Estado:** VIGENTE
+- **Regla:** no se muestran cantidades de apoyos/reacciones ni de comentarios en ninguna parte de la app (tarjetas, detalles, listas, avisos).
+- **Motivo:** evitar que WODPLACE sea una competencia de popularidad, evitar comparaciones entre alumnos, reducir la presión por interacciones y mantener el foco en compartir y apoyar; la interacción se siente como apoyo, no como métrica.
+- **Prueba:** `test:home-logic` falla si una tarjeta o detalle de publicaciones muestra un conteo. Los avisos del box (`app/community.tsx`) siguen con números hasta el pedido 9.
+
 # Decisiones de diseño — WODPLACEtes
 
 Cada decisión lleva su fecha y su estado. Lo que no está aquí no está decidido.
@@ -356,3 +364,19 @@ El botón "Apoyar" (tarjetas y detalle) no tiene ningún fondo, ni en reposo ni 
 **Maquetas de PRs guardadas para el futuro** (solo si algún día se muestran PRs ajenos; ver ESTADO.md; capturas 07 y 08 en `Documentos/wodplace-capturas/pedido6`). Datos de cada PR: levantamiento, peso, unidad (kg o lb), fecha, y opcionalmente porcentaje y nota. Solo tokens de la paleta, sin violeta ni opacidad:
 - **Opción A, lista de tarjetas:** título "MEJORES MARCAS" (Inter 700, 12, espaciado 2, #4C3D33); una tarjeta blanca por PR (borde #E3D9C2, radio 20, relleno 14/16, separación 12) con círculo de 40 en #F6F1E8 y la pesa en #8B5E34 (4,98:1), nombre en Inter 600 15 #18191A (17,61:1), fecha en Inter 13 #706B63 (5,29:1) y a la derecha el peso en Anton 28 #8B5E34 (5,60:1) con la unidad en Inter 600 13.
 - **Opción B, marcadores de grafito:** mismo título; cuadrícula de 2 columnas (separación 12) de tarjetas #18191A (borde #2E2F35, radio 20, relleno 14) con el nombre en Inter 600 13 #F6F1E8 (15,65:1), el peso en Anton 40 #C79A6B (6,93:1) con la unidad en Inter 600 14 y la fecha en Inter 12 #A29E94 (6,59:1).
+
+## (bb) Reacción destacada: UN solo emoji, sin cantidad, desempate por orden fijo
+
+- **Fecha:** 2026-12-13
+- **Estado:** VIGENTE
+- **Decisión:** bajo el texto o las fotos y sobre la fila Apoyar / Comentar se muestra UN solo emoji: el que más reacciones recibió la publicación (de cualquier persona, incluida la mía). En empate gana el primero del orden fijo ❤️ 🔥 🤘 🏆. La cantidad se usa solo por dentro para elegirlo y NUNCA se muestra. Sin reacciones no se dibuja nada (sin espacio reservado). Tamaño 16, decorativo para el lector, con rótulo "Reacción destacada: [nombre]". Mi propia reacción sigue visible en mi botón aunque sea distinta. Va en el feed de Comunidad, en el Perfil (propio y ajeno) y en el detalle.
+- **Es la ÚNICA excepción de "lo más usado" que permite el PRINCIPIO DE WODPLACE** (arriba): no hay ranking, ni números, ni lista de quién reaccionó.
+- **Código:** `topReaction` / `topReactionOf` en `postReactions.ts`, componente `TopReaction`. Prueba en `test:home-logic`.
+
+## (bc) Texto largo: nunca se sale de la tarjeta
+
+- **Fecha:** 2026-12-13
+- **Estado:** VIGENTE
+- **Causa del error del pedido 7:** la copia invisible que mide el texto (sin límite de líneas) estaba "flotando" (position absolute) sobre la tarjeta del feed, que no recortaba su contenido; el Perfil sí la recortaba.
+- **Regla:** feed y Perfil recortan a 6 y 4 líneas con "Leer más"; el recuadro del texto tiene alto máximo y recorta; la copia de medida vive en una caja de alto 0; "Leer más" se decide con las líneas reales (`onTextLayout`), luego con los altos y, sin medición, por el largo del texto (enlaces y palabras sin espacios incluidos); en la web las palabras largas se parten (`wordBreak`). Lógica pura en `bodyClamp.ts`, con pruebas.
+
