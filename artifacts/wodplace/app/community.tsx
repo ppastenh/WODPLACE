@@ -935,8 +935,11 @@ export default function CommunityScreen() {
       );
       prependPost(created);
       closeComposer();
-    } catch {
-      Alert.alert('Error', 'No se pudo publicar. Intenta de nuevo.');
+    } catch (err: unknown) {
+      // Muestra el mensaje real del servidor (p. ej. "El tiempo de edición
+      // (15 min) ha expirado.") y solo cae al genérico si no viene ninguno.
+      const apiErr = err as { data?: { error?: string } } | null;
+      Alert.alert('Error', apiErr?.data?.error ?? 'No se pudo publicar. Intenta de nuevo.');
     } finally {
       setPublishing(false);
     }

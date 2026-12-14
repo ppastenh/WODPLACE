@@ -55,8 +55,9 @@ export function PostCommentsSheet({
       onDelta(post.id, 1);
       setDraft('');
       refresh();
-    } catch {
-      Alert.alert('Error', 'No se pudo publicar el comentario.');
+    } catch (err: unknown) {
+      const apiErr = err as { data?: { error?: string } } | null;
+      Alert.alert('Error', apiErr?.data?.error ?? 'No se pudo publicar el comentario.');
     } finally {
       setSubmitting(false);
     }
