@@ -14,6 +14,8 @@ export type SocialPost = {
   id: string;
   userId: string | null;
   authorName: string;
+  /** Foto de perfil del autor, o null si no tiene (o si el servidor aún no la manda). */
+  authorAvatarUrl?: string | null;
   body: string;
   imageUris: string[];
   type: string;

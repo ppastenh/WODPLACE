@@ -8,6 +8,7 @@ import {
   socialReactionsTable,
   socialReportsTable,
   wodplaceNotificationsTable,
+  wodplaceUsersTable,
 } from "@workspace/db";
 import {
   and,
@@ -63,6 +64,8 @@ type PostRow = typeof socialPostsTable.$inferSelect;
 
 type EnrichedPost = {
   id: string; userId: string | null; authorName: string;
+  /** Foto de perfil del autor (wodplace_users.avatar_url) o null si no tiene. Es el ÚNICO dato del autor que se agrega. */
+  authorAvatarUrl: string | null;
   body: string; imageUris: string[]; type: string;
   createdAt: string; canEdit: boolean;
   reactions: { emoji: string; count: number }[];
@@ -74,13 +77,19 @@ async function enrichPosts(rows: PostRow[], viewerUserId?: string): Promise<Enri
   const ids = rows.map((r) => r.id);
   const now = Date.now();
 
-  const [reactions, comments] = await Promise.all([
+  const authorIds = [...new Set(rows.map((r) => r.userId).filter((u): u is string => !!u))];
+  const [reactions, comments, authors] = await Promise.all([
     db.select().from(socialReactionsTable).where(inArray(socialReactionsTable.postId, ids)),
     db
       .select({ postId: socialCommentsTable.postId })
       .from(socialCommentsTable)
       .where(and(inArray(socialCommentsTable.postId, ids), isNull(socialCommentsTable.deletedAt))),
+    // Solo las fotos de los autores de ESTAS publicaciones (ya filtradas por box): ningún otro dato del autor sale de aquí.
+    authorIds.length > 0
+      ? db.select({ id: wodplaceUsersTable.id, avatarUrl: wodplaceUsersTable.avatarUrl }).from(wodplaceUsersTable).where(inArray(wodplaceUsersTable.id, authorIds))
+      : Promise.resolve([] as { id: string; avatarUrl: string | null }[]),
   ]);
+  const avatarByUser = new Map(authors.map((a) => [a.id, a.avatarUrl ?? null]));
 
   const reactionsByPost = new Map<string, (typeof reactions)[0][]>();
   const commentCountByPost = new Map<string, number>();
@@ -107,6 +116,7 @@ async function enrichPosts(rows: PostRow[], viewerUserId?: string): Promise<Enri
     const canEdit = !!viewerUserId && row.userId === viewerUserId && ageMs < EDIT_WINDOW_MS;
     return {
       id: row.id, userId: row.userId, authorName: row.authorName,
+      authorAvatarUrl: (row.userId && avatarByUser.get(row.userId)) || null,
       body: row.body, imageUris: parseImageUris(row.imageUris), type: row.type,
       createdAt: row.createdAt.toISOString(), canEdit,
       reactions: reactionsList, myReaction, commentCount: commentCountByPost.get(row.id) ?? 0,
