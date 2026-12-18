@@ -28,10 +28,8 @@ import { z } from "zod";
 import { validateSocialImageUris } from "../lib/socialImageValidation";
 import { canModerateBox, resolveSessionCaller } from "../lib/panelAccess";
 import { resolveBoxIdForAthlete } from "../lib/boxContext";
-import { assertOwnsAccount, resolveSupabaseUser } from "../lib/supabaseAuth";
-import { isAnyStaff } from "../lib/boxOwnership";
-import { isContractAcceptanceEnforced } from "../lib/featureFlags";
-import { computePendingSlugs } from "./contracts";
+import { assertOwnsAccount } from "../lib/supabaseAuth";
+import { rejectIfInactive } from "../lib/accountActive";
 import { REACTION_EMOJIS } from "../lib/reactionSet";
 
 const router: IRouter = Router();
@@ -52,25 +50,6 @@ function paramString(value: string | string[] | undefined): string {
 const EDIT_WINDOW_MS = 15 * 60 * 1000;
 /** Mismo tope que el creador de la app (community.tsx). */
 const MAX_POST_BODY = 1000;
-const INACTIVE_ACCOUNT_ERROR =
-  "Tu cuenta no está activa. Revisa tus contratos pendientes para publicar y comentar.";
-
-/**
- * Misma regla de "cuenta activa" que usa la app (AuthContext): el personal
- * (box_admin, coach, super_admin) siempre está activo; el resto está activo
- * solo si no le quedan contratos pendientes. Responde 403 y devuelve true si
- * la cuenta NO está activa. Respeta el mismo interruptor que las reservas
- * (ENFORCE_CONTRACT_ACCEPTANCE=false lo desactiva sin redeploy).
- */
-async function rejectIfInactive(req: Request, res: Response, userId: string): Promise<boolean> {
-  if (!isContractAcceptanceEnforced()) return false;
-  const callerAal = (await resolveSupabaseUser(req))?.aal ?? null;
-  if (await isAnyStaff(userId, callerAal)) return false;
-  const pending = await computePendingSlugs(userId);
-  if (pending.length === 0) return false;
-  res.status(403).json({ error: INACTIVE_ACCOUNT_ERROR, code: "ACCOUNT_INACTIVE" });
-  return true;
-}
 const REPORT_REASONS = ["spam", "inappropriate", "other"] as const;
 const FEED_DAYS = 60;
 const PAGE = 15;
@@ -426,6 +405,7 @@ router.post("/social/posts/:id/reactions", async (req: Request, res: Response) =
   try {
     const [post] = await db.select().from(socialPostsTable).where(eq(socialPostsTable.id, paramString(req.params.id)));
     if (!post || post.deletedAt) { res.status(404).json({ error: "No encontrado." }); return; }
+    if (await rejectIfInactive(req, res, userId)) return;
     const [existing] = await db.select().from(socialReactionsTable)
       .where(and(eq(socialReactionsTable.postId, paramString(req.params.id)), eq(socialReactionsTable.userId, userId)));
 

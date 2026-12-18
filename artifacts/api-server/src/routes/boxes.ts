@@ -12,6 +12,7 @@ import { countRecentAttempts, getRealClientIp, MAX_ATTEMPTS, recordFailedAttempt
 import { getSupabaseAdmin } from "../lib/supabaseAdmin";
 import { assertOwnsAccount, resolveSupabaseUser } from "../lib/supabaseAuth";
 import { REACTION_EMOJIS } from "../lib/reactionSet";
+import { rejectIfInactive } from "../lib/accountActive";
 
 const router: IRouter = Router();
 
@@ -790,6 +791,7 @@ router.post("/box-memberships/announcements/:id/comments", async (req: Request, 
   const { userId, authorName, body } = parsed.data;
   if (!(await assertOwnsAccount(req, res, userId))) return;
 
+  if (await rejectIfInactive(req, res, userId)) return;
   try {
     const announcementRows = await db.execute<{ box_id: string }>(sql`
       SELECT box_id FROM announcements WHERE id = ${id}
@@ -872,6 +874,7 @@ router.post("/box-memberships/announcements/:id/reactions", async (req: Request,
   const { userId, emoji } = parsed.data;
   if (!(await assertOwnsAccount(req, res, userId))) return;
 
+  if (await rejectIfInactive(req, res, userId)) return;
   try {
     const announcementRows = await db.execute<{ box_id: string }>(sql`
       SELECT box_id FROM announcements WHERE id = ${id}
